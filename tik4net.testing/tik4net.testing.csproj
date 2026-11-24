@@ -17,6 +17,8 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>tik4net-icon.png</PackageIcon>
     <PackageOutputPath>../Build</PackageOutputPath>
+    <!-- A friend assembly of tik4net: the dependency on it is exact (Directory.Build.props). -->
+    <PinProjectReferenceVersions>true</PinProjectReferenceVersions>
   </PropertyGroup>
 
   <ItemGroup>

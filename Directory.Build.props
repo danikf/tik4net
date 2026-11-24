@@ -70,4 +70,30 @@
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" />
   </ItemGroup>
 
+  <!--
+    An exact `tik4net` dependency for the satellite packages (tik4net.ssh, tik4net.testing), which opt in with
+    <PinProjectReferenceVersions>true</PinProjectReferenceVersions>.
+
+    They are friend assemblies: they compile against tik4net's INTERNAL types (InternalsVisibleTo), and internals carry
+    no compatibility promise from one build to the next. NuGet writes a project reference's dependency as a lower
+    bound (`version="5.0.0"` means 5.0.0 or later), so a satellite built against one core would accept any later core
+    and fail at run time, with MissingMethodException or TypeLoadException, the first time it reaches an internal that
+    moved. `[5.0.0]` accepts the core it was built against and no other; the three packages are released together
+    from one tag (publish-nuget.yml), so the matching core always exists.
+
+    NuGet has no ProjectReference metadata for a version range (NuGet/Home#5556), so this rewrites the version the
+    pack targets collected for each project reference into an exact range, between collecting and packing. The pack
+    job in build.yml checks the resulting .nuspec.
+  -->
+  <Target Name="PinProjectReferenceVersionsExactly" AfterTargets="_GetProjectReferenceVersions"
+          Condition=" '$(PinProjectReferenceVersions)' == 'true' ">
+    <ItemGroup>
+      <_PinnedProjectReferenceVersions Include="@(_ProjectReferencesWithVersions)">
+        <ProjectVersion>[%(_ProjectReferencesWithVersions.ProjectVersion)]</ProjectVersion>
+      </_PinnedProjectReferenceVersions>
+      <_ProjectReferencesWithVersions Remove="@(_ProjectReferencesWithVersions)" />
+      <_ProjectReferencesWithVersions Include="@(_PinnedProjectReferenceVersions)" />
+    </ItemGroup>
+  </Target>
+
 </Project>

@@ -47,6 +47,12 @@ Consequently `tik4net.ssh` and `tik4net.testing` reference their compile-time pr
 `tik4net` dependency into their `.nuspec`. Without that split they would declare a dependency on
 a package ID that does not exist on nuget.org.
 
+That dependency is **exact** (`[5.0.0]`, not the lower bound NuGet writes for a project reference): both satellites are
+friend assemblies that compile against tik4net's internals, which carry no compatibility promise between builds, so a
+later core would fail them at run time rather than at install. They opt in with `PinProjectReferenceVersions`, whose
+target in `Directory.Build.props` rewrites the version the pack targets collected, and the pack job in `build.yml`
+checks the `.nuspec`.
+
 Non-shipping: `samples/tik4net.samples` (the demo app — `console`/`torch`/`crud` subcommands, net8.0),
 `tik4net.examples` (compile-check for the wiki snippets, net48) and `tik4net.benchmarks` (BenchmarkDotNet,
 net8.0). All SDK-style.

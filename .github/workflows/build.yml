@@ -119,3 +119,18 @@ jobs:
       - name: Verify the analyzers are in the tik4net package
         run: |
           unzip -Z1 ./Build/tik4net.[0-9]*.nupkg | grep -qx "analyzers/dotnet/cs/tik4net.analyzers.dll" || { echo "MISSING analyzers/dotnet/cs/tik4net.analyzers.dll in the tik4net package"; exit 1; }
+
+      # tik4net.ssh and tik4net.testing compile against tik4net's internals, so each must accept exactly the core it
+      # was built with (PinProjectReferenceVersions in Directory.Build.props). A lower bound still packs and installs,
+      # and fails at run time against the next core whose internals moved.
+      - name: Verify the satellites depend on exactly their own tik4net
+        run: |
+          set -e
+          for pkg in ./Build/tik4net.ssh.*.nupkg ./Build/tik4net.testing.*.nupkg; do
+            deps=$(unzip -p "$pkg" '*.nuspec' | grep -o '<dependency id="tik4net" version="[^"]*"' | sort -u)
+            echo "== $pkg: $deps"
+            [ -n "$deps" ] || { echo "NO tik4net dependency in $pkg"; exit 1; }
+            if echo "$deps" | grep -qv 'version="\[[^],]*\]"'; then
+              echo "NOT an exact [x.y.z] tik4net dependency in $pkg"; exit 1
+            fi
+          done
