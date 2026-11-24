@@ -118,7 +118,8 @@ namespace tik4net.unittests.Winbox
             public byte[] SendReceive(byte[] m2, int timeoutMs) { Send(m2); return Receive(timeoutMs); }
             public byte[] ReceiveNextFrame() => throw new NotSupportedException();
             public void StartIdleServicing() { }
-            public void Dispose() { }
+            internal bool Disposed { get; private set; }
+            public void Dispose() => Disposed = true;
         }
     }
 }

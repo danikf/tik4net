@@ -270,6 +270,13 @@ The split is deliberate: **only text is ever shipped or pinned by the user; ever
 from the router.** Prefer `PathAlias` over `PathOverride` for that reason. Decoded output always comes
 back in canonical API names regardless of how the request was addressed.
 
+So **an open needs the catalog** (`WinboxJgCatalog.EnsureUsable`). The seed table still maps most paths, but which
+windows are singletons, which fields are counters and how a monitor streams come from the catalog alone, and without it
+they read wrong values rather than fail. A catalog that cannot be had — no plugin list and none remembered, nothing that
+parses, or a channel that stopped answering mid-fetch — fails the open (`WinboxCatalogUnavailableException` inside
+`TikConnectionLoginException`), after `TikOpenRetry.IsTransientNativeOpenFailure` has tried a new session. A plugin
+that arrives and does not parse is only left out: that is deterministic, and costs that plugin's windows alone.
+
 The shipped alias table is an explicit list rather than a rule, and deliberately so: tried against the
 live 7.23.2 catalog, a leaf-matching normalizer resolved `/routing/rule` to the routing *filter* rule
 window (both labels end in "rule") — a wrong table, confidently, where the table answers "no mapping".

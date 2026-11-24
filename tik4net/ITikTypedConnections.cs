@@ -150,12 +150,11 @@ namespace tik4net
         bool UseGuiNames { get; set; }
 
         /// <summary>
-        /// How many handlers this connection read from the router's live <c>.jg</c> catalog.
+        /// How many field maps this connection read from the router's live <c>.jg</c> catalog.
         /// </summary>
         /// <remarks>
-        /// <b>Zero means the catalog did not load</b> and the connection is running on the built-in seed
-        /// table. It still opens and still answers most commands, which is why this is worth checking: the
-        /// failure shows up as wrong values rather than as errors. See
+        /// Never zero on an open connection: an open whose catalog cannot be read fails, rather than run on the built-in
+        /// seed table, which answers with wrong values instead of errors. See
         /// <see cref="WinboxNative.WinboxNativeConnection.CatalogHandlerCount"/>.
         /// </remarks>
         int CatalogHandlerCount { get; }

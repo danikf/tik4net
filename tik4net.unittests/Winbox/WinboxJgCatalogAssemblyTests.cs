@@ -99,5 +99,64 @@ namespace tik4net.unittests.Winbox
             Assert.IsFalse(complete);
             Assert.AreEqual(0, cache.Stored.Count, "the load stops at the first plugin it cannot get (P2.20)");
         }
+
+        // ── Which catalogs an open may run on (EnsureUsable) ─────────────────────
+
+        [TestMethod]
+        public void ACompleteCatalogIsUsable()
+        {
+            var cache = new FakeCache();
+            var wol = Plugin("wol");
+            cache.Served[wol.Unique] = WolWindow;
+
+            cache.Assemble(out _, wol).EnsureUsable();
+        }
+
+        [TestMethod]
+        public void AStoppedFetchMakesTheCatalogUnusable()
+        {
+            // The plugins before the stop parsed, so the catalog is not empty — but the channel that stopped never
+            // answers again, and the catalog lacks every plugin after it.
+            var cache = new FakeCache();
+            var wol = Plugin("wol");
+            var roteros = Plugin("roteros");
+            cache.Served[wol.Unique] = WolWindow;   // roteros is served by nobody
+
+            var catalog = cache.Assemble(out _, wol, roteros);
+
+            Assert.AreEqual("roteros.jg", catalog.FetchStoppedAt);
+            Assert.IsTrue(catalog.HandlerCount > 0, "the test needs a catalog that is not empty");
+            var ex = Assert.ThrowsException<WinboxCatalogUnavailableException>(catalog.EnsureUsable);
+            StringAssert.Contains(ex.Message, "roteros.jg");
+        }
+
+        [TestMethod]
+        public void ACatalogWhereNothingParsedIsUnusable()
+        {
+            var cache = new FakeCache();
+            var roteros = Plugin("roteros");
+            cache.Served[roteros.Unique] = Truncated;
+
+            var catalog = cache.Assemble(out _, roteros);
+
+            Assert.IsNull(catalog.FetchStoppedAt, "every plugin arrived; it only did not parse");
+            Assert.ThrowsException<WinboxCatalogUnavailableException>(catalog.EnsureUsable);
+        }
+
+        [TestMethod]
+        public void APluginThatDoesNotParseLeavesTheRestUsable()
+        {
+            // Deterministic, so another attempt would fail the same way; the other plugins' windows are whole.
+            var cache = new FakeCache();
+            var roteros = Plugin("roteros");
+            var wol = Plugin("wol");
+            cache.Served[roteros.Unique] = Truncated;
+            cache.Served[wol.Unique] = WolWindow;
+
+            var catalog = cache.Assemble(out bool complete, roteros, wol);
+
+            Assert.IsFalse(complete, "still not shared as the whole catalog");
+            catalog.EnsureUsable();
+        }
     }
 }

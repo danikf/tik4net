@@ -137,19 +137,21 @@ namespace tik4net.WinboxNative
         public string? CatalogCachePath { get; set; } = TikConnectionSetup.DefaultCatalogCachePath;
 
         /// <summary>
-        /// Number of M2 handlers the <c>.jg</c> catalog supplied for this connection; <c>0</c> until
+        /// Number of field maps the router's <c>.jg</c> catalog supplied for this connection; <c>0</c> until
         /// <see cref="Connection.TikConnectionBase.Open(string, int, string, string)"/> completes.
         /// </summary>
         /// <remarks>
-        /// A catalog load is best-effort, and a connection whose catalog did not load still opens and still
-        /// answers most commands — but it runs on the built-in seed table, where singleton windows, dynamic
-        /// (counter) fields and streaming monitors are all unknown. That returns <i>wrong values</i> rather
-        /// than errors: firewall <c>bytes</c>/<c>packets</c> come back as 0 because the getall stats bit was
-        /// never set. A healthy 7.23.2 CHR reports well over a thousand, so treat <c>0</c> — or a count
-        /// far below a previous connection's — as a degraded connection worth reopening.
-        /// <para>The figure counts every field map the catalog holds, windows and actions included, not one
-        /// per M2 handler. Use it to tell a loaded catalog from an empty one and to compare two connections
-        /// of the SAME build; a catalog change can move the absolute number without anything degrading.</para>
+        /// <para>An open connection always has its catalog. One the open cannot read — no plugin list and none
+        /// remembered for the router, no plugin that parses, or a session that stopped answering during the fetch — fails
+        /// the open with a <see cref="TikConnectionLoginException"/> that names the reason, after the open has tried again
+        /// on a new session. Without the catalog the connection would run on the built-in seed table, where singleton
+        /// windows, dynamic (counter) fields and streaming monitors are all unknown and read <i>wrong values</i> rather
+        /// than fail: firewall <c>bytes</c>/<c>packets</c> would come back as 0, because the getall stats bit is never
+        /// set.</para>
+        /// <para>The figure counts every field map the catalog holds, windows and actions included, not one per M2
+        /// handler; a healthy 7.23.2 CHR reports well over a thousand. Use it to compare two connections of the SAME
+        /// build: a catalog change can move the absolute number without anything degrading. A plugin the router sent
+        /// that did not parse is left out of it, and the wire trace (channel <c>wbx.catalog</c>) names it.</para>
         /// </remarks>
         public int CatalogHandlerCount => _catalog.HandlerCount;
 
@@ -366,16 +368,18 @@ namespace tik4net.WinboxNative
         {
             string host = _host, user = _user, password = _password;
             int port = _port;
-            IWinboxM2Channel? session = null;
-            RomonConnectionInfo = null;
-            // A refused handshake leaves the channel unusable, so the retry builds a fresh one rather
-            // than reopening this one — see TikOpenRetry for why a WinBox login is retried at all.
+            // A refused handshake leaves the channel unusable, and so does a catalog fetch that stopped (the channel
+            // never answers again), so every retry builds a fresh one rather than reopening this one — see TikOpenRetry
+            // for why a WinBox open is retried at all. Whatever fails, the attempt's channel is disposed: the caller of
+            // a failed open gets no connection to dispose it through.
             TikOpenRetry.Run(() =>
             {
-                session = CreateChannel();
+                RomonConnectionInfo = null;
+                IWinboxM2Channel session = CreateChannel();
                 try
                 {
                     session.Open(host, port, user, password, ConnectTimeoutMs, ReceiveTimeoutMs, SendTimeoutMs);
+                    InitAfterAuth(session, RouterKeyAfterAuth(session, host, user));
                 }
                 catch (Exception ex) when (TikOpenGuard.PassesThrough(ex))
                 {
@@ -387,18 +391,18 @@ namespace tik4net.WinboxNative
                     session.Dispose();
                     throw new TikConnectionLoginException(ex);
                 }
-            }, TikOpenRetry.IsTransientRefusal);
-            // Run() either assigns session above or throws, so it is always set here.
-            string routerKey = host;
-            if (session is WinboxRomonChannel relay)
-            {
-                RomonConnectionInfo = TikRomonConnectionInfo.Relayed(RomonTarget!, host, ConnectionType!.Value, user,
-                    relay.AgentRomonId!, TikRomonRelay.Winbox);
-                // The remembered plugin list is the TARGET's: keyed by the agent's host it would answer for every
-                // router reached through that agent.
-                routerKey = "romon-" + RomonTarget!.RomonId + "-via-" + host;
-            }
-            InitAfterAuth(session!, routerKey);
+            }, TikOpenRetry.IsTransientNativeOpenFailure);
+        }
+
+        // Who the authenticated session reached, as the key its remembered plugin list is kept under. Through a RoMON
+        // agent that is the TARGET: keyed by the agent's host, the list would answer for every router behind that agent.
+        private string RouterKeyAfterAuth(IWinboxM2Channel session, string host, string user)
+        {
+            if (!(session is WinboxRomonChannel relay))
+                return host;
+            RomonConnectionInfo = TikRomonConnectionInfo.Relayed(RomonTarget!, host, ConnectionType!.Value, user,
+                relay.AgentRomonId!, TikRomonRelay.Winbox);
+            return "romon-" + RomonTarget!.RomonId + "-via-" + host;
         }
 
         /// <inheritdoc/>
@@ -446,14 +450,10 @@ namespace tik4net.WinboxNative
             // A fresh, empty catalog first: on a reopen the previous router's would otherwise survive a failed load
             // and answer for this one.
             _catalog = new WinboxJgCatalog();
-            try { _catalog = WinboxJgCatalog.Load(_ops, TikCacheFileSystem.ResolveDirectory(CatalogCachePath), routerKey); }
-            catch { /* catalog is best-effort; seeds + normalizer still work */ }
-            // Never silently: a seeds-only catalog answers "no" to singleton/dynamic-field/monitor lookups,
-            // which returns wrong values rather than errors. CatalogHandlerCount makes it visible.
-            if (_catalog.HandlerCount == 0)
-                TikWireTrace.Emit("wbx.catalog", TikWireDir.Note,
-                    "no .jg handlers loaded — running on seed table only, dynamic counters and singleton "
-                    + "reads will be wrong (see WinboxNativeConnection.CatalogHandlerCount)");
+            // Not best-effort: without the catalog singleton windows, counter fields and monitors read wrong values
+            // rather than fail, so a catalog that cannot be had fails the open (WinboxCatalogUnavailableException,
+            // which OpenChannel retries on a new session), and so does anything else that goes wrong reading it.
+            _catalog = WinboxJgCatalog.Load(_ops, TikCacheFileSystem.ResolveDirectory(CatalogCachePath), routerKey);
             // Feed the .jg-derived apiPath→handler map into the handler resolver (after session overrides,
             // before the shipped override tail).
             _handlerMap.SetDerivedPaths(_catalog.GetDerivedPaths());

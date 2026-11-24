@@ -92,9 +92,9 @@ namespace tik4net.Winbox
             catch { return null; }
         }
 
-        // Catalog loading is silent by design (every failure is tolerated), which is exactly how a broken
-        // live fetch stayed hidden behind a stale cache. Route the steps to the wire-trace channel so the
-        // load can be observed without changing its behaviour.
+        // A load that succeeds says nothing about how: a stale cache can stand in for a broken live fetch, a remembered
+        // list for a failed one, and a plugin that did not parse is only left out. Route the steps to the wire-trace
+        // channel so the load can be observed without changing its behaviour.
         private const string TraceChannel = "wbx.catalog";
 
         private static void TraceNote(string note)
@@ -139,9 +139,15 @@ namespace tik4net.Winbox
         /// Returns the catalog for the plugin set this router advertises, reusing an already-parsed one when
         /// another connection has seen the same set and reading each plugin from <paramref name="cacheDir"/>
         /// when it was downloaded before. <paramref name="routerKey"/> (host or MAC) identifies the router
-        /// for the remembered plugin set. Failures are tolerated — an empty catalog just leaves the resolver
-        /// on its seed table and the normalizer.
+        /// for the remembered plugin set.
         /// </summary>
+        /// <remarks>
+        /// A failed plugin <c>list</c> is covered by the set remembered for the router, and a plugin that arrives but does
+        /// not parse leaves the rest of the catalog usable (and keeps it from being shared). What cannot be covered is
+        /// thrown: see <see cref="EnsureUsable"/>.
+        /// </remarks>
+        /// <exception cref="WinboxCatalogUnavailableException">There is no plugin list and none remembered, no plugin
+        /// parsed, or the channel stopped answering during the fetch.</exception>
         internal static WinboxJgCatalog Load(WinboxNativeM2Operations ops, string? cacheDir, string routerKey)
         {
             // The list is ~2 KB and one round trip; it is the only authoritative statement of what this
@@ -152,21 +158,21 @@ namespace tik4net.Winbox
 
             if (plugins == null || plugins.Count == 0)
             {
-                // A failed list must NOT mean an empty catalog. On seeds alone the connection still opens
-                // and most paths still resolve, so nothing looks wrong — but IsSingletonHandler,
-                // HasDynamicFields (the getall stats bit behind firewall bytes/packets), monitor specs and
-                // reference resolution all quietly answer "no", and the caller gets plausible wrong data
-                // instead of an error (which once made a read failure look like a timing problem).
-                // A `list` can fail because the channel it rode on has stopped answering, which is
-                // rare per connection but certain to happen across a long run, so this path must work.
+                // A failed list must NOT mean an empty catalog. On seeds alone most paths still resolve, so
+                // nothing looks wrong — but IsSingletonHandler, HasDynamicFields (the getall stats bit behind
+                // firewall bytes/packets), monitor specs and reference resolution all quietly answer "no", and
+                // the caller gets plausible wrong data instead of an error (which once made a read failure look
+                // like a timing problem). A `list` can fail because the channel it rode on has stopped answering,
+                // which is rare per connection but certain to happen across a long run, so this path must work.
                 // The bodies are already cached content-addressed, so reusing the last known set costs no
                 // mproxy traffic at all — and cross-version safety is intact: `unique` names are
                 // version-stamped, so a real upgrade resolves a new set; only a *failed* list reuses this one.
                 plugins = RecallPluginList(routerKey, cacheDir);
                 if (plugins == null || plugins.Count == 0)
                 {
-                    TraceNote("list unavailable, nothing remembered for '" + routerKey + "' — SEEDS ONLY");
-                    return new WinboxJgCatalog();
+                    TraceNote("list unavailable, nothing remembered for '" + routerKey + "' — no catalog");
+                    throw new WinboxCatalogUnavailableException(
+                        "the router did not answer the plugin list, and no list is remembered for '" + routerKey + "'");
                 }
                 TraceNote("list unavailable — reusing " + plugins.Count + " remembered plugins for '" + routerKey + "'");
             }
@@ -199,11 +205,43 @@ namespace tik4net.Winbox
                 (plugin, text) => StoreCached(plugin, cacheDir, text),
                 plugin => EvictCached(plugin, cacheDir),
                 out bool complete);
+            catalog.EnsureUsable();
 
             // Only publish a complete catalog for reuse; a partial one must be retried next connection.
             if (complete)
                 lock (SharedCatalogsLock) { SharedCatalogs[key] = catalog; }
             return catalog;
+        }
+
+        /// <summary>
+        /// The plugin the fetch stopped at because it could not be had, or <c>null</c> when every plugin was read
+        /// (parsed or not). Set by <see cref="Assemble"/>.
+        /// </summary>
+        internal string? FetchStoppedAt { get; private set; }
+
+        /// <summary>
+        /// Throws when this catalog would answer wrongly rather than incompletely: when the fetch stopped
+        /// (<see cref="FetchStoppedAt"/>), or when not one plugin parsed (<see cref="HandlerCount"/> is <c>0</c>).
+        /// </summary>
+        /// <remarks>
+        /// <para>A stopped fetch means the channel has stopped answering: measured on 7.23.2, a channel that fails a
+        /// fetch never answers again, not even a 26-byte <c>list</c>, while a new connection to the same router works at
+        /// once. A connection left on it would fail its first command; one that carried on with what it had would answer
+        /// from a catalog missing whole packages. The plugins read before the stop are cached, so the next attempt
+        /// starts from disk and gets further.</para>
+        /// <para>A plugin that arrived and did not parse is not a reason: the channel is fine and the other plugins'
+        /// windows are whole. It is deterministic, so another attempt would fail the same way, and it costs that one
+        /// plugin's windows: a path neither another plugin nor the seed table maps is refused as
+        /// <see cref="TikPathNotMappedException"/>. The wire trace names the plugin.</para>
+        /// </remarks>
+        /// <exception cref="WinboxCatalogUnavailableException">The catalog is not usable.</exception>
+        internal void EnsureUsable()
+        {
+            if (FetchStoppedAt != null)
+                throw new WinboxCatalogUnavailableException(
+                    "the channel stopped answering while " + FetchStoppedAt + " was fetched");
+            if (HandlerCount == 0)
+                throw new WinboxCatalogUnavailableException("not one of the router's plugins could be parsed");
         }
 
         /// <summary>
@@ -243,10 +281,10 @@ namespace tik4net.Winbox
                 {
                     TraceNote("stopping at " + plugin.Name + " (no content)");
                     // Stop at the first plugin we could not get rather than keep hammering a channel that
-                    // may already be gone — the connection itself still has to work over it. What has been
-                    // fetched is cached, so the next connection starts from disk and gets further; the
-                    // catalog fills in across connections instead of being lost.
+                    // is very likely gone (EnsureUsable). What has been fetched is cached, so the next attempt
+                    // starts from disk and gets further; the catalog fills in across attempts instead of being lost.
                     complete = false;
+                    catalog.FetchStoppedAt = plugin.Name;
                     break;
                 }
 

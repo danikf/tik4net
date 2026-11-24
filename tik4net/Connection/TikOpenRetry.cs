@@ -135,7 +135,8 @@ namespace tik4net.Connection
                 return;
             var silence = NoAnswer(ex);
             string transport = Refusal(ex)?.Transport ?? silence?.Transport
-                ?? SilentClosure(ex)?.Transport ?? (SessionLimit(ex) != null || LinkSilent(ex) != null ? "WinBox" : "router");
+                ?? SilentClosure(ex)?.Transport
+                ?? (SessionLimit(ex) != null || LinkSilent(ex) != null || CatalogUnavailable(ex) != null ? "WinBox" : "router");
             if (IsApiLoginReset(ex))
                 transport = "API";
             string what = IsApiLoginReset(ex)
@@ -147,7 +148,9 @@ namespace tik4net.Connection
                 : silence != null
                 ? $"login unanswered by the router ({silence.WaitDescription})"
                 : SilentClosure(ex) != null
-                    ? "login ended by the router with nothing on screen (a refusal whose text was lost)"
+                ? "login ended by the router with nothing on screen (a refusal whose text was lost)"
+                : CatalogUnavailable(ex) != null
+                    ? "menu catalog (.jg) not read on this session"
                     : "login refused by the router";
             Diagnostics.TikWireTrace.Emit("login", Diagnostics.TikWireDir.Note,
                 $"{transport} {what}, retrying (attempt {attempt} of {(IsAgentBusy(ex) ? SessionLimitAttempts : MaxAttempts)})");
@@ -159,6 +162,18 @@ namespace tik4net.Connection
         internal static bool IsTransientRefusal(Exception ex)
             => Refusal(ex) != null || NoAnswer(ex) != null || SilentClosure(ex) != null || SessionLimit(ex) != null
                || LinkSilent(ex) != null;
+
+        /// <summary>
+        /// The transient failures of a WinBox native open: <see cref="IsTransientRefusal"/>, and a menu catalog the
+        /// session could not deliver (<see cref="WinboxCatalogUnavailableException"/>). A channel that stops during the
+        /// <c>.jg</c> fetch never answers again while a new one does, and the plugins fetched before the stop are
+        /// cached, so the next attempt starts from disk and gets further.
+        /// </summary>
+        internal static bool IsTransientNativeOpenFailure(Exception ex)
+            => IsTransientRefusal(ex) || CatalogUnavailable(ex) != null;
+
+        private static WinboxCatalogUnavailableException? CatalogUnavailable(Exception ex)
+            => FindInChain<WinboxCatalogUnavailableException>(ex);
 
         private static WinboxRomonLinkSilentException? LinkSilent(Exception ex)
             => FindInChain<WinboxRomonLinkSilentException>(ex);

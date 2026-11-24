@@ -23,7 +23,7 @@ namespace tik4net.Winbox
     /// <c>unique</c> name (<c>&lt;unique&gt;.gz</c>, gzip), then cached content-addressed to
     /// <c>&lt;CatalogCachePath&gt;/plugins/&lt;unique&gt;</c>. The resolved set itself is remembered per router
     /// under <c>&lt;CatalogCachePath&gt;/lists/</c>, so a router that momentarily refuses <c>list</c> still
-    /// yields a full catalog instead of silently degrading the connection to seeds.</para>
+    /// yields a full catalog instead of failing the open (<see cref="EnsureUsable"/>).</para>
     /// <para>The parser is a C# port of <c>Tools/probes/jg_analyze.py</c> — it walks the object tree
     /// and, for every node carrying a <c>path:[…]</c>, attributes the enclosing field <c>id:'&lt;prefix&gt;&lt;hex&gt;'</c>
     /// entries to that handler. Multiple windows may target the same handler; their fields are merged.</para>
@@ -536,9 +536,9 @@ namespace tik4net.Winbox
         internal int GetWindowReadFlags(WinboxHandler handler)
             => _readFlagsByHandler.TryGetValue(handler, out int flags) ? flags : 0;
 
-        /// <summary>Number of field maps this catalog holds. <c>0</c> means the <c>.jg</c> load produced
-        /// nothing and every lookup will fall back to the seed table — see
-        /// <see cref="WinboxNative.WinboxNativeConnection.CatalogHandlerCount"/> for why that matters.
+        /// <summary>Number of field maps this catalog holds. <c>0</c> means nothing parsed and every lookup would
+        /// fall back to the seed table, which <see cref="EnsureUsable"/> refuses — see
+        /// <see cref="WinboxNative.WinboxNativeConnection.CatalogHandlerCount"/>.
         /// <para>It counts every map, not only the per-handler ones: a window and an action each keep a map
         /// of their own alongside their handler's, so the number is larger than the handler count and is a
         /// LOAD indicator, not an inventory. Compare it against zero, never against a remembered figure.</para>
