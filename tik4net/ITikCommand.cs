@@ -326,10 +326,21 @@ namespace tik4net
         /// <paramref name="errorCallback"/>; on the binary API, TCP keepalive finds a router that went away without
         /// closing the socket, about two minutes after its last byte.
         /// </para>
+        /// <para>
+        /// <b>A callback that throws</b> is handled the same way on every transport. An exception from
+        /// <paramref name="oneResponseCallback"/> ends the command: it is stopped as <see cref="Cancel"/> stops it, so the
+        /// connection stays usable, no further row is delivered, and <paramref name="errorCallback"/> receives one trap whose
+        /// <see cref="ITikTrapSentence.Message"/> begins <c>The row callback threw</c> and names the exception's type and
+        /// message; <paramref name="onDoneCallback"/> is not called. An exception from <paramref name="errorCallback"/> or
+        /// <paramref name="onDoneCallback"/>, which come last, is caught, since the command has already ended; the wire trace
+        /// (<see cref="tik4net.Diagnostics.TikWireTrace"/>, channel <c>callback</c>) records each one with its stack trace.
+        /// Neither reaches the transport's thread.
+        /// </para>
         /// </remarks>
         /// <param name="oneResponseCallback">Callback called periodically when response sentence is read from mikrotik.</param>
-        /// <param name="errorCallback">Callback called once when the command ends with an error: the router's error, or a lost
-        /// connection. <paramref name="onDoneCallback"/> is not called after it.</param>
+        /// <param name="errorCallback">Callback called once when the command ends with an error: the router's error, a lost
+        /// connection, or an exception from <paramref name="oneResponseCallback"/>. <paramref name="onDoneCallback"/> is not
+        /// called after it.</param>
         /// <param name="onDoneCallback">Callback called once when the command ends without an error: it finished, or
         /// <see cref="Cancel"/> stopped it, or the caller closed the connection. It is not called after an error, which is reported to
         /// <paramref name="errorCallback"/> instead, so cleanup that must run on every ending belongs in both callbacks, or

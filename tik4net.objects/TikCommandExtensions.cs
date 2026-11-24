@@ -117,7 +117,7 @@ namespace tik4net.Objects
         /// <typeparam name="TEntity">Loaded entities type.</typeparam>
         /// <param name="command">Tik command executed to load.</param>
         /// <param name="onLoadItemCallback">Callback called for each loaded !re row</param>
-        /// <param name="onExceptionCallback">Callback called when the router answers with an error (<c>!trap</c>): it receives the router's trap, classified as every command's trap is: a <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else a <see cref="TikCommandTrapException"/>.</param>
+        /// <param name="onExceptionCallback">Callback called when the router answers with an error (<c>!trap</c>): it receives the router's trap, classified as every command's trap is: a <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else a <see cref="TikCommandTrapException"/>. If <paramref name="onLoadItemCallback"/> throws, or a row cannot be read into <typeparamref name="TEntity"/>, the load is stopped as <see cref="ITikCommand.Cancel"/> stops it and this receives that exception itself (<see cref="ITikCommand.ExecuteWithCallback"/>).</param>
         /// <param name="onDoneCallback">Callback called once when the load ends without an error: after the last row, or when <see cref="ITikCommand.Cancel"/> or the caller's own <see cref="ITikConnection.Close"/> stopped it. It is not called after an error, which reaches <paramref name="onExceptionCallback"/> instead; cleanup that must run on every ending belongs in both, or after <see cref="ITikCommand.CancelAndJoin()"/> on the calling thread.</param>
         public static void LoadWithCallback<TEntity>(this ITikCommand command,
                     Action<TEntity> onLoadItemCallback,
@@ -134,7 +134,7 @@ namespace tik4net.Objects
                 trapSentence =>
                 {
                     if (onExceptionCallback != null)
-                        onExceptionCallback(TikTrapClassifier.ToException(TikTrapClassifier.Classify(trapSentence.Message), command, trapSentence));
+                        onExceptionCallback(ToException(command, trapSentence));
                 },
                 () =>
                 {
@@ -162,7 +162,7 @@ namespace tik4net.Objects
         /// <param name="command">Command with path ending in <c>/listen</c>.</param>
         /// <param name="onChangeCallback">Called for each changed item.</param>
         /// <param name="onDeletedCallback">Called with the deleted item's <c>.id</c> when <c>=.dead=yes</c> is received. Can be <c>null</c>.</param>
-        /// <param name="onExceptionCallback">Called when a <c>!trap</c> is received, with the router's trap, classified as every command's trap is: a <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else a <see cref="TikCommandTrapException"/>.</param>
+        /// <param name="onExceptionCallback">Called when a <c>!trap</c> is received, with the router's trap, classified as every command's trap is: a <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else a <see cref="TikCommandTrapException"/>. If <paramref name="onChangeCallback"/> or <paramref name="onDeletedCallback"/> throws, or a row cannot be read into <typeparamref name="TEntity"/>, the listen is stopped as <see cref="ITikCommand.Cancel"/> stops it and this receives that exception itself (<see cref="ITikCommand.ExecuteWithCallback"/>).</param>
         public static void LoadListenWithCallback<TEntity>(this ITikCommand command,
             Action<TEntity> onChangeCallback,
             Action<string>? onDeletedCallback = null,
@@ -190,9 +190,15 @@ namespace tik4net.Objects
                 trapSentence =>
                 {
                     if (onExceptionCallback != null)
-                        onExceptionCallback(TikTrapClassifier.ToException(TikTrapClassifier.Classify(trapSentence.Message), command, trapSentence));
+                        onExceptionCallback(ToException(command, trapSentence));
                 });
         }
+
+        // What a load's onExceptionCallback receives: the caller's own exception when the row callback (or the read of a row
+        // into the entity) threw and ended the load, else the router's trap classified as every command's trap is.
+        private static Exception ToException(ITikCommand command, ITikTrapSentence trap)
+            => TikCallbackEnding.RowCallbackExceptionOf(trap)
+               ?? TikTrapClassifier.ToException(TikTrapClassifier.Classify(trap.Message), command, trap);
 
         // The entity's read hints on a load command (TikEntityMetadata.ReadHints), set unconditionally: hints are a
         // function of the entity type, so a command reused for a second entity type gets that type's, and a hand-built

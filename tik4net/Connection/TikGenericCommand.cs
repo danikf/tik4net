@@ -489,10 +489,14 @@ namespace tik4net.Connection
             Transport.CallbackStarted();
             try
             {
+                // A row callback that throws stops the monitor through its handle, as Cancel() does (TikCallbackEnding).
                 _monitorHandle = monitorTransport.RunMonitorAsync(descriptor,
-                    row => oneResponseCallback?.Invoke(row),
+                    ending.Rows(oneResponseCallback, errorCallback, () => _monitorHandle?.Cancel()),
                     trap => ending.Error(trap, errorCallback),
                     () => { Transport.CallbackEnded(); EndRun(); ending.Done(onDoneCallback); });
+                // The worker may have delivered its first row, and had the callback throw, before the handle was here.
+                if (ending.RowCallbackFailed)
+                    _monitorHandle?.Cancel();
             }
             catch
             {

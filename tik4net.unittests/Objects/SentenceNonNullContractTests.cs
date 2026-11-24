@@ -44,6 +44,8 @@ namespace tik4net.unittests.Objects
             yield return ("TikRecordSentence", new TikRecordSentence(new Dictionary<string, string>()));
             yield return ("TikDoneSentenceResult", new TikDoneSentenceResult());
             yield return ("TikTrapSentenceResult", new TikTrapSentenceResult("no such item"));
+            // What an ExecuteWithCallback error callback receives when the row callback threw.
+            yield return ("RowCallbackFailure", TikCallbackEnding.RowCallbackTrap(new InvalidOperationException("boom")));
 
             // Testing package.
             yield return ("TikFakeReSentence", new TikFakeReSentence(new Dictionary<string, string>()));

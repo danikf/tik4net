@@ -544,14 +544,17 @@ namespace tik4net.Testing
             try
             {
                 string tag = Guid.NewGuid().ToString();
-                var ending = new TikCallbackEnding();   // onDone only when no error was reported
+                // onDone only when no error was reported, and a row callback that throws stops the run as Cancel() does
+                // and reaches errorCallback: the same rule as on every real transport.
+                var ending = new TikCallbackEnding();
+                Action<ITikReSentence> rows = ending.Rows(oneResponseCallback, errorCallback, Cancel);
                 _asyncTag = tag;
                 _asyncThread = _fakeConnection.CallCommandAsync(Rows(TikCommandParameterFormat.NameValue), tag, sentence =>
                 {
                     switch (sentence)
                     {
                         case ITikReSentence row:
-                            oneResponseCallback(row);
+                            rows(row);
                             break;
                         case ITikTrapSentence trap:
                             if (!IsCancelTrap(trap))   // the cancel's own trap is not an error

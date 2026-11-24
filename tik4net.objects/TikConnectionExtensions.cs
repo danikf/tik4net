@@ -221,7 +221,7 @@ namespace tik4net.Objects
         /// <typeparam name="TEntity">Loaded entities type.</typeparam>
         /// <param name="connection">Tik connection used to load.</param>
         /// <param name="onLoadItemCallback">Callback called for each loaded !re row</param>
-        /// <param name="onExceptionCallback">Callback called when the router answers with an error (<c>!trap</c>): it receives the router's trap, classified as every command's trap is: a <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else a <see cref="TikCommandTrapException"/>.</param>
+        /// <param name="onExceptionCallback">Callback called when the router answers with an error (<c>!trap</c>): it receives the router's trap, classified as every command's trap is: a <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else a <see cref="TikCommandTrapException"/>. If <paramref name="onLoadItemCallback"/> throws, or a row cannot be read into <typeparamref name="TEntity"/>, the load is stopped as <see cref="ITikCommand.Cancel"/> stops it and this receives that exception itself (<see cref="ITikCommand.ExecuteWithCallback"/>).</param>
         /// <param name="parameters">Optional list of filters/parameters (interpreted as connected with AND)</param>
         /// <returns><see cref="ITikCommand"/> which is already running the async load operation. You can cancel the running operation by <see cref="ITikCommand.Cancel"/> method call.</returns>
         /// <seealso cref="TikCommandExtensions.LoadWithCallback{TEntity}(ITikCommand, Action{TEntity}, Action{Exception}, Action)"/>
@@ -245,7 +245,7 @@ namespace tik4net.Objects
         /// <typeparam name="TEntity">Loaded entities type.</typeparam>
         /// <param name="connection">Tik connection used to load.</param>
         /// <param name="onLoadItemCallback">Callback called for each loaded row.</param>
-        /// <param name="onExceptionCallback">Callback called when the router answers with an error (<c>!trap</c>): it receives the router's trap, classified as every command's trap is: a <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else a <see cref="TikCommandTrapException"/>. May be <c>null</c>.</param>
+        /// <param name="onExceptionCallback">Callback called when the router answers with an error (<c>!trap</c>): it receives the router's trap, classified as every command's trap is: a <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else a <see cref="TikCommandTrapException"/>. May be <c>null</c>. If <paramref name="onLoadItemCallback"/> throws, or a row cannot be read into <typeparamref name="TEntity"/>, the load is stopped as <see cref="ITikCommand.Cancel"/> stops it and this receives that exception itself (<see cref="ITikCommand.ExecuteWithCallback"/>).</param>
         /// <param name="onDoneCallback">Callback called once the load has ended without an error; not after an error. May be <c>null</c>.</param>
         /// <param name="parameters">Optional list of filters/parameters (interpreted as connected with AND)</param>
         /// <returns><see cref="ITikCommand"/> which is already running the load. You can cancel it by <see cref="ITikCommand.Cancel"/>.</returns>
@@ -292,7 +292,7 @@ namespace tik4net.Objects
         /// <param name="connection">Active connection.</param>
         /// <param name="onChangeCallback">Called for each changed or added item.</param>
         /// <param name="onDeletedCallback">Called with the <c>.id</c> of a deleted item. Can be <c>null</c>.</param>
-        /// <param name="onExceptionCallback">Called when a <c>!trap</c> is received, with the router's trap, classified as every command's trap is: a <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else a <see cref="TikCommandTrapException"/>.</param>
+        /// <param name="onExceptionCallback">Called when a <c>!trap</c> is received, with the router's trap, classified as every command's trap is: a <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else a <see cref="TikCommandTrapException"/>. If <paramref name="onChangeCallback"/> or <paramref name="onDeletedCallback"/> throws, or a row cannot be read into <typeparamref name="TEntity"/>, the listen is stopped as <see cref="ITikCommand.Cancel"/> stops it and this receives that exception itself (<see cref="ITikCommand.ExecuteWithCallback"/>).</param>
         /// <param name="parameters">Optional query filters applied to the listen command.</param>
         /// <returns>The running <see cref="ITikCommand"/>. Cancel it to stop listening.</returns>
         /// <seealso cref="TikCommandExtensions.LoadListenWithCallback{TEntity}(ITikCommand, Action{TEntity}, Action{string}, Action{Exception})"/>

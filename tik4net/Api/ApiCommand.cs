@@ -520,8 +520,10 @@ namespace tik4net.Api
             // the caller's onDone only when no error was reported in this run. A trap is followed by !done, so
             // ExecuteAsyncCore's own onDone (which the bounded reads rely on) still fires after one. The caller's
             // own cancel ends in the swallowed 'interrupted' trap and !done, so it still ends in onDone.
+            // A row callback that throws stops the command with /cancel, as Cancel() does (TikCallbackEnding); the
+            // router's 'interrupted' trap and !done that answer it end the run.
             var ending = new TikCallbackEnding();
-            ExecuteAsyncCore(oneResponseCallback,
+            ExecuteAsyncCore(ending.Rows(oneResponseCallback, errorCallback, Cancel),
                 trap => ending.Error(trap, errorCallback),
                 () => ending.Done(onDoneCallback),
                 null);

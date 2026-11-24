@@ -1254,9 +1254,14 @@ namespace tik4net.Api
                         {
                             oneResponseCallback(sentence);
                         }
-                        catch
+                        catch (Exception callbackFault)
                         {
-                            //Do not crash reading thread because of implementation error in called code
+                            // The caller's own callbacks never throw to here: ApiCommand wraps them in TikCallbackEnding,
+                            // which stops the command and reports the exception. What does is a fault in the library's
+                            // own handler; it must not end the pump, which is the only thing still reading this tag.
+                            if (Diagnostics.TikWireTrace.Enabled)
+                                Diagnostics.TikWireTrace.Emit("callback", Diagnostics.TikWireDir.Note,
+                                    "the handler for tag " + tag + " threw: " + callbackFault);
                         }
                     } while (!(sentence is ApiDoneSentence || sentence is ApiFatalSentence)); // read this tag's sentences via GetOne until !done or !fatal
                     //NOTE: Should be ended via !done or !trap+!done (called via Cancel() command for specific tag)

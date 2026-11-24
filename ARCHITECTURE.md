@@ -165,6 +165,13 @@ property of the transport alone.
 `ExecuteList`, `ExecuteListWithDuration`, `ExecuteWithCallback`. Parameters are `ITikCommandParameter`
 with a `TikCommandParameterFormat` of `Filter` (`?name=value`) or `NameValue` (`=name=value`).
 
+`ExecuteWithCallback` calls the caller's three callbacks through one class, `TikCallbackEnding`, on every transport
+(`ApiCommand`, `TikGenericCommand`, `TikFakeCommand`): `onDone` only after an ending without an error, and **caller code
+never throws into a transport**. A row callback runs inside a transport's read (the API's tag pump, a polled monitor's
+worker, a terminal read still taking a ping's lines), so its exception is caught there, the command is stopped as
+`Cancel()` stops it, and the exception reaches `errorCallback`; the mapper's `LoadWithCallback` hands over the
+exception itself. An exception from `errorCallback` or `onDone` is caught and traced.
+
 On `net8.0`, `ITikStreamingCommand` (`tik4net/ITikStreamingCommand.cs`) adds
 `ExecuteListWithDurationAsync`/`ExecuteListUntilDoneAsync` returning `IAsyncEnumerable<ITikReSentence>` —
 rows reach the caller as the router sends them, rather than in a list handed over once the read ends.
