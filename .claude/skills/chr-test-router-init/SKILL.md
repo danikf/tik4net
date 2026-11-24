@@ -290,17 +290,23 @@ Api  ApiSsl  Rest  RestSsl  Telnet  Ssh  MacTelnet  WinboxCli  WinboxCliMac  Win
 
 **Always do this after a version change — it is the step most easily forgotten.**
 
-The claim lives in **two** places, and they must agree with the live router:
+The claim lives in these places, and they must agree with the live router:
 
-- [`README.md`](../../../README.md) — "Tested and debugged against **RouterOS x.y.z**." (no "latest stable": MikroTik ships point releases faster than we re-run the matrix)
-- The wiki's `Home.md` intro paragraph — the same sentence.
+- [`README.md`](../../../README.md) — "Tested on RouterOS **x.y.z** on every transport, …" (no "latest stable": MikroTik ships point releases faster than we re-run the matrix)
+- `.github/workflows/publish-nuget.yml` — the release-notes bullet "tested on x.y.z, …"
+- The wiki's `Home.md` intro paragraph — "Tested on RouterOS x.y.z, …"
+- The wiki's `RouterOS-versions.md` — the `(stable)` row of *Tested versions*
+- The wiki's `History.md` — the newest section's "tested on RouterOS x.y.z", while that version is unreleased
 
 The wiki is a **separate git clone kept outside this repository**; ask the user for its local path if
-you do not have it. Search both for the sentence:
+you do not have it. Search both for the claim:
 
 ```bash
-grep -rn "Tested and debugged against" README.md "$WIKI_PATH"
+grep -rn "Tested on RouterOS\|tested on [0-9]\|(stable)" README.md .github/workflows/publish-nuget.yml "$WIKI_PATH"/{Home,RouterOS-versions,History}.md
 ```
+
+A version quoted as the place something was *measured* ("measured on 7.25.1", in code comments and `Docs/`) is
+not a promise and stays as it is.
 
 Compare with the live version from step 0. **If they differ, ask the user before editing** — bumping the
 promise is a claim about what has actually been tested, so it is their call, and it may need to wait
