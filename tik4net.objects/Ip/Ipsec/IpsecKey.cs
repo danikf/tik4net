@@ -79,7 +79,7 @@ namespace tik4net.Objects.Ip.Ipsec
             string name,
             IpsecKeySize keySize = IpsecKeySize.Bits2048)
         {
-            SendGenerateKey(connection, name, ((int)keySize).ToString(global::System.Globalization.CultureInfo.InvariantCulture));
+            SendGenerateKey(connection, name, ((int)keySize).ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
         /// <summary>
@@ -88,7 +88,7 @@ namespace tik4net.Objects.Ip.Ipsec
         /// <param name="connection">Open connection to the router.</param>
         /// <param name="name">Name for the new key (must be unique in the table).</param>
         /// <param name="keySizeBits">RSA key size in bits: "2048", "4096", or "8192"; the router refuses anything else.</param>
-        [global::System.Obsolete("Use the IpsecKeySize overload.", false)]
+        [System.Obsolete("Use the IpsecKeySize overload.", false)]
         public static void GenerateIpsecKey(
             this ITikConnection connection,
             string name,

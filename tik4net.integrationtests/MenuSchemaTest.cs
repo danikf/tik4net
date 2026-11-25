@@ -176,7 +176,7 @@ namespace tik4net.integrationtests
             EnsureCapability(TikConnectionCapability.MenuSchema);
             if (GetMikrotikVersion().Major < 7 && !IsCli() && !IsNative())
                 Assert.Inconclusive("RouterOS 6 over the API has no /console/inspect.");
-            var schema = Describer.DescribeMenu<tik4net.Objects.System.SystemIdentity>();
+            var schema = Describer.DescribeMenu<tik4net.Objects.TikSystem.SystemIdentity>();
 
             Assert.IsNull(schema.AddArguments, schema.ToString());
             CollectionAssert.Contains(schema.SetArguments.ToArray(), "name",

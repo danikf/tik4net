@@ -81,7 +81,7 @@ namespace tik4net.integrationtests
             Dictionary<string, Dictionary<string, string>> reference;
             using (var api = Open(TikConnectionType.Api, romonTarget))
             {
-                report.AppendLine("# RouterOS " + api.LoadSingle<tik4net.Objects.System.SystemResource>().Version);
+                report.AppendLine("# RouterOS " + api.LoadSingle<tik4net.Objects.TikSystem.SystemResource>().Version);
                 reference = Read(api);
                 report.AppendLine("## Api (reference)");
                 foreach (var field in reference.Keys.OrderBy(k => k))

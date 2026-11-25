@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace tik4net.Objects.System
+namespace tik4net.Objects.TikSystem
 {
     /// <summary>
     /// /system/logging/action — defines where log entries are stored or sent.

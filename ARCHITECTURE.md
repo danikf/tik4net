@@ -649,7 +649,9 @@ Helpers: `TikEntityObjectsExtensions` (`Clone<T>`, `EntityDescription`, `EntityD
 
 ### Adding an entity
 
-1. Class in `tik4net.objects/<Domain>/` (`Ip/`, `Interface/`, `System/`, `Tool/`, …).
+1. Class in `tik4net.objects/<Domain>/` (`Ip/`, `Interface/`, `TikSystem/`, `Tool/`, …), namespace
+   `tik4net.Objects.<Domain>` matching the folder. `/system` is `TikSystem`: a `System` namespace inside
+   `tik4net.Objects` would hide .NET's `System` from every `tik4net.Objects.*` namespace.
 2. `[TikEntity("/<api/path>")]` + `[TikProperty]` per field.
 3. `Id` is always `public string? Id { get; private set; }` with `[TikProperty(".id", IsReadOnly = true,
    IsMandatory = true)]` — except on a `IsSingleton` entity, whose menu returns no `.id` at all.

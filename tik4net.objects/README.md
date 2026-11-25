@@ -15,7 +15,7 @@ consumers upgrading from 3.x must **remove** any `PackageReference` to `tik4net.
 
 ## What is in here
 
-- Entity classes (169 of them) under domain folders — `Ip/`, `Interface/`, `System/`, `Tool/`, `Ppp/`, …
+- Entity classes (169 of them) under domain folders — `Ip/`, `Interface/`, `TikSystem/`, `Tool/`, `Ppp/`, …
 - `TikEntityAttribute`, `TikPropertyAttribute`, `TikEnumAttribute` — the mapping surface.
 - `TikEntityMetadataCache` → `TikEntityMetadata` → `TikEntityPropertyAccessor` — reflection is done
   once and cached; value conversion lives in the accessor.

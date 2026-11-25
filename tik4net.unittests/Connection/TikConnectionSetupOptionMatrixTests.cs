@@ -494,7 +494,7 @@ namespace tik4net.unittests.Connection
         [TestMethod]
         public void SafeModeCannotEvenBeAskedAboutWhereItDoesNotExist()
         {
-            // This used to be "SafeModeGet is answerable even where Safe Mode is not": an extension on
+            // This used to be "the safe-mode query is answerable even where Safe Mode is not": an extension on
             // ITikConnection answered false on REST so that a finally block asking "am I holding safe mode?"
             // did not throw on the way out. The shim is gone and the guarantee got stronger — REST does not
             // implement ITikSafeModeConnection, so that finally block does not compile against a REST

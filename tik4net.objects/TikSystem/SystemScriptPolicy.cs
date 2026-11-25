@@ -1,4 +1,4 @@
-namespace tik4net.Objects.System
+namespace tik4net.Objects.TikSystem
 {
     /// <summary>
     /// A policy a script or a scheduler event runs under, a member of <see cref="SystemScript.Policy"/> and

@@ -53,7 +53,7 @@ namespace tik4net.unittests.Winbox
             Assert.IsNotNull(caught, "a take whose connection was closed under it reported success");
             Assert.IsInstanceOfType(caught, typeof(TikConnectionNotOpenException),
                 "a command in flight when Close() runs should fail as TikConnectionNotOpenException; got " + caught);
-            Assert.IsFalse(connection.SafeModeGet(), "a take that never completed left Safe Mode marked as held");
+            Assert.IsFalse(connection.IsSafeModeHeld, "a take that never completed left Safe Mode marked as held");
         }
 
         private const string ScriptWindow =

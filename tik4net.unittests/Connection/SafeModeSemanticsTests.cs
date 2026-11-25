@@ -47,11 +47,11 @@ namespace tik4net.unittests.Connection
                 connection.SafeModeUnroll();             // nothing held: nothing sent
                 connection.SafeModeTake();
                 connection.SafeModeTake();               // already held: nothing sent
-                Assert.IsTrue(connection.SafeModeGet());
+                Assert.IsTrue(connection.IsSafeModeHeld);
                 connection.SafeModeRelease();
                 connection.SafeModeTake();
                 connection.SafeModeUnroll();
-                Assert.IsFalse(connection.SafeModeGet());
+                Assert.IsFalse(connection.IsSafeModeHeld);
 
                 connection.Close();
             }
@@ -87,7 +87,7 @@ namespace tik4net.unittests.Connection
                 var ex = Assert.ThrowsException<TikNoSuchCommandException>(() => connection.SafeModeTake());
                 StringAssert.Contains(ex.Message, "no such command or directory (safe-mode)");
                 StringAssert.Contains(ex.Message, "RouterOS 7.18");
-                Assert.IsFalse(connection.SafeModeGet());
+                Assert.IsFalse(connection.IsSafeModeHeld);
 
                 connection.Close();
             }

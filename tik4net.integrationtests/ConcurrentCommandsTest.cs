@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Objects;
 using tik4net.Objects.Interface;
-using tik4net.Objects.System;
+using tik4net.Objects.TikSystem;
 // Objects.Ip is referenced fully qualified: IpAddress would otherwise read as System.Net.IPAddress at a glance.
 
 namespace tik4net.integrationtests

@@ -397,20 +397,17 @@ namespace tik4net.Testing
         /// <summary>Number of times <see cref="SafeModeUnroll"/> was called (for test assertions).</summary>
         public int SafeModeUnrollCount { get; private set; }
 
-        /// <summary>True between a <see cref="SafeModeTake"/> and its matching release/unroll.</summary>
-        public bool SafeModeActive { get; private set; }
+        /// <summary>True between a <see cref="SafeModeTake"/> and its matching release/unroll (client-side bookkeeping).</summary>
+        public bool IsSafeModeHeld { get; private set; }
 
         /// <summary>Records a safe-mode take. No router involved — just bookkeeping for tests.</summary>
-        public void SafeModeTake() { SafeModeTakeCount++; SafeModeActive = true; }
+        public void SafeModeTake() { SafeModeTakeCount++; IsSafeModeHeld = true; }
 
         /// <summary>Records a safe-mode release (commit).</summary>
-        public void SafeModeRelease() { SafeModeReleaseCount++; SafeModeActive = false; }
+        public void SafeModeRelease() { SafeModeReleaseCount++; IsSafeModeHeld = false; }
 
         /// <summary>Records a safe-mode unroll (rollback).</summary>
-        public void SafeModeUnroll() { SafeModeUnrollCount++; SafeModeActive = false; }
-
-        /// <summary>Returns whether safe mode is currently held (client-side bookkeeping).</summary>
-        public bool SafeModeGet() => SafeModeActive;
+        public void SafeModeUnroll() { SafeModeUnrollCount++; IsSafeModeHeld = false; }
 
         /// <summary>Closes the fake, as <see cref="Close"/>.</summary>
         public void Dispose() => Close();

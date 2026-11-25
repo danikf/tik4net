@@ -419,7 +419,7 @@ namespace tik4net.integrationtests
                 Log($"link {ch.Link}");
                 using (var telnet = new TikConnectionSetup(LabConfig.Get("host"), LabConfig.Get("user"), LabConfig.Get("pass") ?? "")
                            .Create(TikConnectionType.Telnet))
-                    telnet.LoadSingle<tik4net.Objects.System.SystemIdentity>();
+                    telnet.LoadSingle<tik4net.Objects.TikSystem.SystemIdentity>();
                 Log("telnet session closed");
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 while (sw.ElapsedMilliseconds < 5000)
@@ -715,9 +715,9 @@ namespace tik4net.integrationtests
                 Log($"info agent: user={info?.Agent.User} type={info?.Agent.ConnectionType} romon-id-set={!string.IsNullOrEmpty(info?.Agent.RomonId)}");
                 Assert.IsNotNull(info);
                 Assert.AreEqual(target, info.Target.RomonId, true);
-                var identity = conn.LoadSingle<tik4net.Objects.System.SystemIdentity>();
+                var identity = conn.LoadSingle<tik4net.Objects.TikSystem.SystemIdentity>();
                 Log($"identity: {identity.Name}");
-                var resource = conn.LoadSingle<tik4net.Objects.System.SystemResource>();
+                var resource = conn.LoadSingle<tik4net.Objects.TikSystem.SystemResource>();
                 Log($"version: {resource.Version}  board: {resource.BoardName}");
                 var interfaces = conn.LoadAll<tik4net.Objects.Interface.Interface>().ToList();
                 Log($"interfaces: {interfaces.Count}, longest name '{interfaces.Select(i => i.Name.Value).OrderByDescending(n => n?.Length).FirstOrDefault()}'");

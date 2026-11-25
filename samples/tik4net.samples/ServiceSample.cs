@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using tik4net.Objects;
-using tik4net.Objects.System;
+using tik4net.Objects.TikSystem;
 
 namespace tik4net.Samples;
 

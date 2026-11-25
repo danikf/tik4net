@@ -28,7 +28,7 @@ Namespace `tik4net.Objects.Certificate`.
 
 ### /file
 
-Namespace `tik4net.Objects.System`.
+Namespace `tik4net.Objects.TikSystem`.
 
 | RouterOS path | Class | |
 |---|---|---|
@@ -229,7 +229,7 @@ Namespace `tik4net.Objects.Snmp`.
 
 ### /system
 
-Namespace `tik4net.Objects.System`.
+Namespace `tik4net.Objects.TikSystem`.
 
 | RouterOS path | Class | |
 |---|---|---|

@@ -24,7 +24,7 @@ using System.Threading.Tasks;
 using tik4net.Cli;
 using tik4net.Objects;
 using tik4net.Objects.Ip.Firewall;
-using tik4net.Objects.System;
+using tik4net.Objects.TikSystem;
 using tik4net.Objects.Tool;
 using tik4net.Objects.Tool.Romon;
 
@@ -1109,7 +1109,7 @@ namespace tik4net.integrationtests
                     {
                         var safeMode = (ITikSafeModeConnection)relay;
                         safeMode.SafeModeTake();
-                        Assert.IsTrue(safeMode.SafeModeGet());
+                        Assert.IsTrue(safeMode.IsSafeModeHeld);
                         Assert.AreNotEqual(false, SafeModeHeldOn(direct), "Safe Mode taken through the relay is not held on the target");
                         Assert.AreNotEqual(true, SafeModeHeldOn(agent), "Safe Mode taken through the relay is held on the AGENT");
 
@@ -1166,7 +1166,7 @@ namespace tik4net.integrationtests
                         Assert.AreEqual(1, OurRows(direct, comment).Length, "the change must be on the target before the unroll");
 
                         safeMode.SafeModeUnroll();
-                        Assert.IsFalse(safeMode.SafeModeGet());
+                        Assert.IsFalse(safeMode.IsSafeModeHeld);
                         if (relay.IsOpened)
                         {
                             Assert.AreEqual(0, OurRows(direct, comment).Length, "the unroll did not discard the change on the target");

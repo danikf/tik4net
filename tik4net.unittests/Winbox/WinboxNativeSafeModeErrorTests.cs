@@ -36,7 +36,7 @@ namespace tik4net.unittests.Winbox
                 h.Answer = Refusal;
                 var ex = Assert.ThrowsException<TikCommandTrapException>(() => h.Connection.SafeModeTake());
                 AssertTranslated(ex);
-                Assert.IsFalse(h.Connection.SafeModeGet(), "a refused take does not hold safe mode");
+                Assert.IsFalse(h.Connection.IsSafeModeHeld, "a refused take does not hold safe mode");
             }
         }
 
@@ -49,7 +49,7 @@ namespace tik4net.unittests.Winbox
                 h.Answer = Refusal;
                 var ex = Assert.ThrowsException<TikCommandTrapException>(() => h.Connection.SafeModeRelease());
                 AssertTranslated(ex);
-                Assert.IsTrue(h.Connection.SafeModeGet(), "a refused release still holds safe mode");
+                Assert.IsTrue(h.Connection.IsSafeModeHeld, "a refused release still holds safe mode");
             }
         }
     }

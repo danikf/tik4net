@@ -55,7 +55,7 @@ namespace tik4net.integrationtests
 
             using (var api = Open(TikConnectionType.Api, romonTarget))
             {
-                report.AppendLine("# RouterOS " + api.LoadSingle<tik4net.Objects.System.SystemResource>().Version);
+                report.AppendLine("# RouterOS " + api.LoadSingle<tik4net.Objects.TikSystem.SystemResource>().Version);
 
                 string cleared = null, never = null, fib = null, nofib = null;
                 bool hasRoutingTable = !romonTarget;

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace tik4net.Objects.System
+namespace tik4net.Objects.TikSystem
 {
     /// <summary>
     /// /system/resource (single R/O entity)

@@ -18,7 +18,7 @@ namespace tik4net.Objects
         /// <summary>
         /// MAC as string in format 00:00:00:00:00:00; <c>null</c> for a <c>null</c> instance.
         /// </summary>
-        [return: global::System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(mac))]
+        [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(mac))]
         public static implicit operator string?(MacAddress? mac) { return mac?.Address; }
 
         /// <summary>

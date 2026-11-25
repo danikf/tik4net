@@ -9,7 +9,7 @@ using tik4net.Objects.Ip;
 using tik4net.Objects.Ip.Dns;
 using tik4net.Objects.Ip.Firewall;
 using tik4net.Objects.Queue;
-using tik4net.Objects.System;
+using tik4net.Objects.TikSystem;
 
 namespace tik4net.examples
 {

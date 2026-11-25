@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace tik4net.Objects.System
+namespace tik4net.Objects.TikSystem
 {
     /// <summary>
     /// /system/logging — logging rules that map topic filters to a logging action.

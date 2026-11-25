@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace tik4net.Objects.System
+namespace tik4net.Objects.TikSystem
 {
     /// <summary>
     /// /file — user-space file list on the router. Displays files stored on the router's flash/disk,

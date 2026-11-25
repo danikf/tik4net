@@ -1,4 +1,4 @@
-namespace tik4net.Objects.System
+namespace tik4net.Objects.TikSystem
 {
 	/// <summary>
     /// Gets the infor provided by

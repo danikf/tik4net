@@ -882,7 +882,7 @@ namespace tik4net.Cli
         }
 
         /// <inheritdoc/>
-        public bool SafeModeGet() => SafeModeHeld;
+        public bool IsSafeModeHeld => SafeModeHeld;
 
         // ── Tab completion and the help key (CliCompletion) ────────────────────
 

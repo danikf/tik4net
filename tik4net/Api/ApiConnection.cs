@@ -211,7 +211,7 @@ namespace tik4net.Api
         }
 
         /// <inheritdoc/>
-        public bool SafeModeGet() => SafeModeHeld;
+        public bool IsSafeModeHeld => SafeModeHeld;
 
         // Open and OpenAsync are ONE implementation, the async one, with the synchronous entry point
         // blocking on it (the same inversion the CLI, REST and WinBox-native CRUD paths use), so the TLS

@@ -43,7 +43,7 @@ namespace tik4net.Objects
     /// </para>
     /// </remarks>
 #if NET8_0_OR_GREATER
-    [global::System.Text.Json.Serialization.JsonConverter(typeof(TikValueListJsonConverterFactory))]
+    [System.Text.Json.Serialization.JsonConverter(typeof(TikValueListJsonConverterFactory))]
 #endif
     public sealed class TikValueList<T> : IReadOnlyList<TikValue<T>>, IEquatable<TikValueList<T>>, ITikValueList
     {

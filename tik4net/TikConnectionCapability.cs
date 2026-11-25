@@ -39,7 +39,7 @@ namespace tik4net
         /// <summary>
         /// Transport can enter/commit/roll back RouterOS Safe Mode bound to this connection
         /// (<see cref="ITikSafeModeConnection.SafeModeTake"/> / <see cref="ITikSafeModeConnection.SafeModeRelease"/> /
-        /// <see cref="ITikSafeModeConnection.SafeModeUnroll"/> / <see cref="ITikSafeModeConnection.SafeModeGet"/>).
+        /// <see cref="ITikSafeModeConnection.SafeModeUnroll"/> / <see cref="ITikSafeModeConnection.IsSafeModeHeld"/>).
         /// Requires a persistent, session-bound channel: binary API, a CLI terminal (via <c>Ctrl+X</c>, works on
         /// any RouterOS) or native WinBox M2 (RouterOS 6 and 7). Stateless REST does not report it.
         /// </summary>

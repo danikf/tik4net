@@ -61,6 +61,6 @@ namespace tik4net
         /// <see cref="SafeModeUnroll"/>. Useful in a <c>finally</c> block to decide whether to commit or let
         /// the disconnect roll back.
         /// </summary>
-        bool SafeModeGet();
+        bool IsSafeModeHeld { get; }
     }
 }

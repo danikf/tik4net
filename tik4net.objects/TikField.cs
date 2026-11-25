@@ -73,7 +73,7 @@ namespace tik4net.Objects
     /// </remarks>
     [DebuggerDisplay("{DebuggerText,nq}")]
 #if NET8_0_OR_GREATER
-    [global::System.Text.Json.Serialization.JsonConverter(typeof(TikFieldJsonConverterFactory))]
+    [System.Text.Json.Serialization.JsonConverter(typeof(TikFieldJsonConverterFactory))]
 #endif
     public readonly struct TikField<T> : IEquatable<TikField<T>>, IComparable<TikField<T>>, IComparable, ITikField
     {

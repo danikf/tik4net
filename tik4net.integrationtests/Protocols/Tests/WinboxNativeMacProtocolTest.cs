@@ -123,14 +123,14 @@ namespace tik4net.integrationtests
                 Assert.IsTrue(conn.Supports(TikConnectionCapability.SafeMode), "native MAC should advertise SafeMode");
 
                 conn.SafeModeTake();
-                Assert.IsTrue(conn.SafeModeGet(), "SafeModeGet should be true after take");
+                Assert.IsTrue(conn.IsSafeModeHeld, "IsSafeModeHeld should be true after take");
 
                 var e1 = conn.LoadAll<Interface>().First(i => i.DefaultName == "ether1");
                 e1.Comment = testComment;
                 conn.Save(e1);
 
                 conn.SafeModeRelease(); // commit — change must survive
-                Assert.IsFalse(conn.SafeModeGet(), "SafeModeGet should be false after release");
+                Assert.IsFalse(conn.IsSafeModeHeld, "IsSafeModeHeld should be false after release");
             }
 
             // Verify the committed change persisted (seen from a fresh API session), then restore.

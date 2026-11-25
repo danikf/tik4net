@@ -3,7 +3,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Objects;
 using RouterCertificate = tik4net.Objects.Certificate.Certificate;
-using tik4net.Objects.System;
+using tik4net.Objects.TikSystem;
 using RouterUser = tik4net.Objects.User.User;
 
 namespace tik4net.integrationtests

@@ -117,7 +117,7 @@ namespace tik4net.integrationtests
             var cmd = Connection.CreateCommand("/system/identity/get");
             cmd.AddParameter("value-name", "name", TikCommandParameterFormat.NameValue);
 
-            Assert.AreEqual(Connection.LoadSingle<tik4net.Objects.System.SystemIdentity>().Name,
+            Assert.AreEqual(Connection.LoadSingle<tik4net.Objects.TikSystem.SystemIdentity>().Name,
                 cmd.ExecuteScalar());
         }
 

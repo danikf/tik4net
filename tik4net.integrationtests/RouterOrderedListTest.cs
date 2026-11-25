@@ -7,7 +7,7 @@ using tik4net.Objects.Interface.Wireless;
 using tik4net.Objects.Ip.Hotspot;
 using tik4net.Objects.Ip.Ipsec;
 using tik4net.Objects.Radius;
-using tik4net.Objects.System;
+using tik4net.Objects.TikSystem;
 using tik4net.Objects.User;
 
 namespace tik4net.integrationtests

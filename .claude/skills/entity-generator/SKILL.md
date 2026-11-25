@@ -45,6 +45,14 @@ From `High-level-API-custom-entities` wiki page. **Class name = last two parts o
   `/ip/dns` → `Ip.IpDns`, `/ip/dns/cache` → `Ip.Dns.DnsCache`.
 - **Three-part names** when a hypothetical sub-namespace would hold only one class:
   `/ip/hotspot/user` → `Ip.Hotspot.HotspotUser`, `/ip/hotspot/user/profile` → `Ip.Hotspot.HotspotUserProfile`.
+- **A menu named like a .NET root namespace takes the `Tik` prefix**: `/system/*` → `tik4net.Objects.TikSystem`
+  (folder `TikSystem/`), class names unchanged (`SystemIdentity`). A namespace `System` inside `tik4net.Objects`
+  hides .NET's `System` in every `tik4net.Objects.*` namespace. Never write `global::System` to work around a name
+  clash — rename the namespace instead.
+- **Namespace segments are PascalCase, never all-caps**, and the folder matches them exactly: `Routing/Bgp/` →
+  `tik4net.Objects.Routing.Bgp`.
+- **A top-level menu with a single entity lives at the project root** in `tik4net.Objects`: `/log` → `Log.cs`,
+  class `Log`. A `Log` namespace holding a `Log` class would force callers to write `Log.Log`.
 - Property names: MikroTik field → PascalCase (`add-mac-cookie` → `AddMacCookie`). Camelization drops
   `-` and `.` and title-cases (see `GeneratorHelper.Camelize`).
 - Enum member names: MikroTik value → PascalCase (`reply-only` → `ReplyOnly`), value carried by `[TikEnum("reply-only")]`.

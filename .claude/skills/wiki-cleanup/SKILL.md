@@ -200,7 +200,7 @@ The rest of this check is what the compiler cannot judge:
   build — do not believe a source comment that says there are; check for the method.
 
   ```bash
-  grep -nE '\b(connection|conn)\.(CallCommandSync|SafeModeTake|SafeModeRelease|SafeModeUnroll|SafeModeGet)' *.md
+  grep -nE '\b(connection|conn)\.(CallCommandSync|SafeModeTake|SafeModeRelease|SafeModeUnroll|IsSafeModeHeld)' *.md
   ```
 
   Then confirm the variable's declaring line names a facet type, not `ITikConnection`. The compile test

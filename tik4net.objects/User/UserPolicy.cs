@@ -3,7 +3,7 @@ namespace tik4net.Objects.User
     /// <summary>A user group policy, a member of <see cref="UserGroup.Policy"/>.</summary>
     /// <remarks>
     /// <see cref="Dude"/> and <see cref="Tikapp"/> are RouterOS 6 policies, <see cref="RestApi"/> a RouterOS 7 one. A
-    /// script or scheduler event runs under a narrower set, <see cref="System.SystemScriptPolicy"/>.
+    /// script or scheduler event runs under a narrower set, <see cref="TikSystem.SystemScriptPolicy"/>.
     /// </remarks>
     public enum UserPolicy
     {

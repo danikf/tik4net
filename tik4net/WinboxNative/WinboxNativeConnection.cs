@@ -1085,8 +1085,8 @@ namespace tik4net.WinboxNative
 
         // ── Safe Mode (system handler [17]) ──────────────────────────────────────
         // Take/release map to the webfig toggleSafeMode() M2 commands. WebFig exposes no in-place
-        // unroll/get, so SafeModeUnroll closes the connection, which rolls back (as a terminal does before
-        // 7.18), and SafeModeGet reports the client-side held flag.
+        // unroll or query, so SafeModeUnroll closes the connection, which rolls back (as a terminal does before
+        // 7.18), and IsSafeModeHeld reports the client-side held flag.
 
         private uint _safeModeId;
 
@@ -1121,7 +1121,7 @@ namespace tik4net.WinboxNative
         }
 
         /// <inheritdoc/>
-        public bool SafeModeGet() => SafeModeHeld;
+        public bool IsSafeModeHeld => SafeModeHeld;
 
         // ── Streaming monitor (ExecuteWithCallback / LoadWithCallback): WinboxNativeMonitor ─────────
 

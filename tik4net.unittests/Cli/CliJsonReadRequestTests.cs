@@ -11,7 +11,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net;
 using tik4net.Cli;
 using tik4net.Objects;
-using tik4net.Objects.System;
+using tik4net.Objects.TikSystem;
 
 namespace tik4net.unittests.Cli
 {

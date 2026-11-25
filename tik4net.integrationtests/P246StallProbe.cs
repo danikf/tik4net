@@ -90,7 +90,7 @@ namespace tik4net.integrationtests
                             lastCpu = cpu; lastT = now;
                             try
                             {
-                                var r = sampler.LoadSingle<tik4net.Objects.System.SystemResource>();
+                                var r = sampler.LoadSingle<tik4net.Objects.TikSystem.SystemResource>();
                                 log.Enqueue($"{now,9:F1} CPU router-cpu-load={r.CpuLoad} router-free-mem={r.FreeMemory} client-cpu={busyPct:F0}%");
                             }
                             catch (Exception ex) { log.Enqueue($"{now,9:F1} CPU failed: {ex.Message}"); }
@@ -222,7 +222,7 @@ namespace tik4net.integrationtests
                         // Same degraded session, a reply two orders of magnitude smaller. Slow here too =
                         // the whole session is slow; still fast = the cost is per reply byte.
                         var s4 = Stopwatch.StartNew();
-                        for (int i = 0; i < 24; i++) Connection.LoadSingle<tik4net.Objects.System.SystemIdentity>();
+                        for (int i = 0; i < 24; i++) Connection.LoadSingle<tik4net.Objects.TikSystem.SystemIdentity>();
                         s4.Stop();
                         timings.Enqueue($"  >> original connection, 24 identity gets (~50 B each): {s4.ElapsedMilliseconds} ms");
 
@@ -264,7 +264,7 @@ namespace tik4net.integrationtests
         {
             switch (Environment.GetEnvironmentVariable("TIK_PROBE_OP"))
             {
-                case "identity":  return Connection.LoadSingle<tik4net.Objects.System.SystemIdentity>() != null ? 1 : 0;
+                case "identity":  return Connection.LoadSingle<tik4net.Objects.TikSystem.SystemIdentity>() != null ? 1 : 0;
                 case "ipaddress": return Connection.LoadAll<Objects.Ip.IpAddress>().Count();
                 default:          return Connection.LoadAll<Interface>().Count();
             }

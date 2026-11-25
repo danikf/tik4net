@@ -58,7 +58,7 @@ namespace tik4net.unittests.Docs
             "tik4net.Objects.Ip.Upnp", "tik4net.Objects.Ppp", "tik4net.Objects.Queue",
             "tik4net.Objects.Radius", "tik4net.Objects.Routing", "tik4net.Objects.Routing.Bgp",
             "tik4net.Objects.Routing.Filter", "tik4net.Objects.Routing.Ospf", "tik4net.Objects.Snmp",
-            "tik4net.Objects.System", "tik4net.Objects.Tool", "tik4net.Objects.Tool.Graphing",
+            "tik4net.Objects.TikSystem", "tik4net.Objects.Tool", "tik4net.Objects.Tool.Graphing",
             "tik4net.Objects.Tool.MacServer", "tik4net.Objects.Tool.Romon", "tik4net.Objects.Tracking",
             "tik4net.Objects.User", "tik4net.Objects.Wireguard",
         };

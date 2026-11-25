@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Objects;
-using tik4net.Objects.System;
+using tik4net.Objects.TikSystem;
 
 namespace tik4net.integrationtests
 {

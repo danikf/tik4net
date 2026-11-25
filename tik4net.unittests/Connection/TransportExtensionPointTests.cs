@@ -212,7 +212,7 @@ namespace tik4net.unittests.Connection
             using (var foreign = new RecordingTransport())
             {
                 foreign.Open("192.0.2.1", 0, "u", "p");
-                foreign.LoadAll<tik4net.Objects.System.SystemScript>();
+                foreign.LoadAll<tik4net.Objects.TikSystem.SystemScript>();
                 foreign.LoadAll<tik4net.Objects.Ip.Firewall.FirewallFilter>();
                 foreign.LoadAll<tik4net.Objects.Ppp.PppSecret>();
                 foreign.LoadAll<tik4net.Objects.Ip.IpAddress>();
