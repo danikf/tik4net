@@ -27,8 +27,46 @@ namespace tik4net.Cli
 
             string trimmed = apiPath.TrimStart('/');
             var parts = trimmed.Split('/');
+            foreach (string part in parts)
+                RequireWord(part, allowSlash: false, apiPath, "path segment");
             return "/" + string.Join(" ", parts);
         }
+
+        // ── Words the builder types unquoted ──────────────────────────────────
+
+        /// <summary>
+        /// Refuses a path segment or a parameter name the CLI would read as more than one word. A value is quoted
+        /// (<see cref="QuoteIfNeeded"/>), but a name and the path are typed as they are: on the binary API
+        /// <c>comment]; /system reboot; :put [x</c> is one inert word, on a terminal it is three commands. RouterOS
+        /// names are letters, digits, <c>-</c>, <c>.</c> and <c>_</c> (<c>.id</c>, <c>.proplist</c>,
+        /// <c>mac-address</c>); a name may also hold <c>/</c> (<c>basic-rates-a/g</c> on <c>/interface wireless</c>),
+        /// a path segment may not. Nothing outside that set can name a menu or a field, so a refusal turns away
+        /// only input the router would refuse too — or run.
+        /// </summary>
+        /// <exception cref="ArgumentException">The word holds a character outside the set.</exception>
+        internal static void RequireName(string name, string role = "parameter name")
+            => RequireWord(name, allowSlash: true, name, role);
+
+        private static void RequireWord(string word, bool allowSlash, string whole, string role)
+        {
+            foreach (char c in word)
+            {
+                if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                    || c == '-' || c == '.' || c == '_' || (allowSlash && c == '/'))
+                    continue;
+                throw new ArgumentException(
+                    $"'{whole}' cannot be sent over the CLI: the {role} '{word}' holds '{c}', and a RouterOS {role} "
+                    + "is letters, digits, '-', '.' and '_' only. The CLI types names unquoted, so the character would "
+                    + "change the command line.", role == "path segment" ? "commandText" : "name");
+            }
+        }
+
+        /// <summary>
+        /// A row id typed bare (<c>numbers=*1F</c>) when it is one, quoted otherwise: an id from the caller is not
+        /// known to be <c>*</c> and hex digits until it is checked.
+        /// </summary>
+        private static string IdWord(string id)
+            => CliValueNormalizer.IsRecordId(id) ? id : QuoteIfNeeded(id)!;
 
         // ── Print ──────────────────────────────────────────────────────────────
 
@@ -105,7 +143,11 @@ namespace tik4net.Cli
 
             sb.Append(" as-value");
             if (!string.IsNullOrEmpty(proplist))
+            {
+                foreach (string field in proplist!.Split(','))
+                    RequireName(field, "proplist field");
                 sb.Append(" proplist=").Append(proplist);
+            }
 
             string whereClause = BuildWhereClause(parameters);
             if (fromIndices == WindowVariable && SelectsWindowByWhere(apiPath))
@@ -176,7 +218,10 @@ namespace tik4net.Cli
         /// <param name="apiPath">The print command's path, verb included (<c>/ip/route/print</c>).</param>
         /// <param name="flagName">One flag field's name.</param>
         internal static string BuildFlagIdQuery(string apiPath, string flagName)
-            => ":put [" + MenuPathToCli(apiPath) + " find (" + flagName + "=yes)]";
+        {
+            RequireName(flagName, "field name");
+            return ":put [" + MenuPathToCli(apiPath) + " find (" + flagName + "=yes)]";
+        }
 
         /// <summary>
         /// The first row's value of a field: <c>:put [/ip route get [:pick [find] 0] connect]</c>. Asked when
@@ -194,7 +239,10 @@ namespace tik4net.Cli
         /// run a value's <c>;</c> and <c>=</c> into further fields — measured on 6.49.13 and 7.24.4.
         /// </summary>
         internal static string BuildFieldValueQuery(string apiPath, string rowSelector, string fieldName)
-            => ":put [" + MenuPathToCli(apiPath) + " get " + (rowSelector.Length > 0 ? rowSelector + " " : "") + fieldName + "]";
+        {
+            RequireName(fieldName, "field name");
+            return ":put [" + MenuPathToCli(apiPath) + " get " + (rowSelector.Length > 0 ? rowSelector + " " : "") + fieldName + "]";
+        }
 
         /// <summary>Ends a <see cref="BuildFreeTextQuery"/> answer, after one line break of its own.</summary>
         internal const string FreeTextEnd = "#tik4net-end-of-value";
@@ -206,8 +254,11 @@ namespace tik4net.Cli
         /// not. An empty value answers nothing at all (6.49.13 and 7.24.4).
         /// </summary>
         internal static string BuildFreeTextQuery(string apiPath, string rowSelector, string fieldName)
-            => ":put ([" + MenuPathToCli(apiPath) + " get " + (rowSelector.Length > 0 ? rowSelector + " " : "") + fieldName
-               + "] . \"\\n" + FreeTextEnd + "\")";
+        {
+            RequireName(fieldName, "field name");
+            return ":put ([" + MenuPathToCli(apiPath) + " get " + (rowSelector.Length > 0 ? IdWord(rowSelector) + " " : "")
+                   + fieldName + "] . \"\\n" + FreeTextEnd + "\")";
+        }
 
         /// <summary>
         /// <c>:put [expression]</c>, or <c>:put [:serialize to=json [expression]]</c> — how a print is made
@@ -599,6 +650,7 @@ namespace tik4net.Cli
                 if (Array.Exists(excluded, name => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
                     continue;
 
+                RequireName(p.Name);
                 sb.Append(' ');
                 sb.Append(p.Name);
                 if (!string.IsNullOrEmpty(p.Value))
@@ -750,7 +802,7 @@ namespace tik4net.Cli
                 // ids bare too ([find where .id=*1]). Both forms are accepted here — measured — but one
                 // spelling across the file is worth more than the redundancy.
                 sb.Append(" number=");
-                sb.Append(id);
+                sb.Append(IdWord(id!));
             }
             if (!string.IsNullOrEmpty(valueName))
             {
@@ -859,6 +911,10 @@ namespace tik4net.Cli
 
         private static string BuildCondition(string name, string? val)
         {
+            // The field name is typed unquoted; its operator prefix ('-', '>', '<') is the builder's to spell.
+            RequireName(name.Length > 1 && (name[0] == '-' || name[0] == '>' || name[0] == '<') ? name.Substring(1) : name,
+                "filter name");
+
             // A NULL value is the binary API's '?name' — "the property has a value" — spelled 'name~"."': a match
             // needs at least one character, so an absent or empty field fails it whatever its type. The bare name
             // is NOT that on every version: it tests the value's truth, and RouterOS 6.49.13 finds no interface by
@@ -1033,12 +1089,12 @@ namespace tik4net.Cli
             if (string.IsNullOrEmpty(idValue))
                 return;
             // netstandard2.0's string.IsNullOrEmpty isn't annotated NotNullWhen, so the compiler can't narrow.
-            if (useNumbers && idValue!.StartsWith("*"))
+            if (useNumbers && CliValueNormalizer.IsRecordId(idValue))
             {
                 sb.Append(" numbers=");
                 sb.Append(idValue);
             }
-            else if (idValue!.StartsWith("*"))
+            else if (CliValueNormalizer.IsRecordId(idValue))
             {
                 sb.Append(" [find where .id=");
                 sb.Append(idValue);
@@ -1076,6 +1132,8 @@ namespace tik4net.Cli
                     continue;
                 if (IsSpecialParam(p.Name))
                     continue;
+
+                RequireName(p.Name);
 
                 // RouterOS CLI presence-flags (e.g. '/routing table … fib') are set by the bare field
                 // NAME and REJECT a '=value' form ("expected end of command"). This is a CLI-only wire
