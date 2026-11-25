@@ -580,7 +580,7 @@ namespace tik4net
         public void ApplyTo(ITikConnection connection)
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
-            RequireUsableAddress(connection);
+            RequireSetupFitsTransport(connection);
 
             connection.ConnectTimeout = ConnectTimeout;
             connection.ReceiveTimeout = ReceiveTimeout;
@@ -596,7 +596,6 @@ namespace tik4net
                 tls.CertificateValidationCallback = CertificateValidationCallback;
             }
 
-            // Through a RoMON agent the MAC layer carries the session to the AGENT, so its MAC is the agent's.
             if (connection is ITikSshKeyConnection ssh)
             {
                 ssh.SshPrivateKey = SshPrivateKey;
@@ -607,6 +606,7 @@ namespace tik4net
             if (connection is ITikWinboxLegacyLoginConnection legacy)
                 legacy.AllowLegacyWinboxLogin = AllowLegacyWinboxLogin;
 
+            // Through a RoMON agent the MAC layer carries the session to the AGENT, so its MAC is the agent's.
             if (connection is ITikMacLayerConnection mac)
                 mac.RouterMac = RomonAgentSetup != null ? RomonAgentSetup.Address.Mac : EffectiveRouterMac;
 
@@ -629,7 +629,7 @@ namespace tik4net
             if (connection is ITikCatalogCacheConnection cached)
                 cached.CatalogCachePath = CatalogCachePath;
 
-            // RequireUsableAddress has already established that a RoMON setup is going to a transport that relays.
+            // RequireSetupFitsTransport has already established that a RoMON setup is going to a transport that relays.
             if (connection is ITikRomonConnection romon)
                 romon.RomonTarget = RomonAgentSetup == null
                     ? null
@@ -637,9 +637,11 @@ namespace tik4net
         }
 
         /// <summary>
-        /// Checks that this setup carries the coordinate the given connection actually addresses the router
-        /// by. Which one that is depends on the transport, so it cannot be settled in the constructor —
-        /// the same setup is legitimate for one transport and unusable for another.
+        /// Checks that this setup can be used with the given connection: an SSH private key only on a transport
+        /// that logs in with one and not through a RoMON agent; a RoMON setup only on a transport that relays,
+        /// with no <see cref="Port"/> or <see cref="RouterMac"/> of the target's; and the coordinate the
+        /// connection addresses the router (or the agent) by. All of it depends on the transport, so it cannot be
+        /// settled in the constructor — the same setup is legitimate for one transport and unusable for another.
         /// </summary>
         /// <remarks>
         /// A MAC-layer connection takes either: the MAC identifies the router, and a host on its own is
@@ -647,7 +649,7 @@ namespace tik4net
         /// the host. The failure is raised here, at <c>Create</c>, rather than several layers down inside a
         /// socket call that cannot say which property was missing.
         /// </remarks>
-        private void RequireUsableAddress(ITikConnection connection)
+        private void RequireSetupFitsTransport(ITikConnection connection)
         {
             if (SshPrivateKey != null)
             {
@@ -754,7 +756,7 @@ namespace tik4net
         }
 
         // The MAC-layer transports accept an empty host — it is the "no IP anywhere" case they exist for,
-        // and ITikConnection.Open has nowhere else to say it. RequireUsableAddress has already established
+        // and ITikConnection.Open has nowhere else to say it. RequireSetupFitsTransport has already established
         // that the connection about to be opened is one of them.
         private string HostArgument => RomonAgentSetup != null
             ? RomonAgentSetup.Address.Host ?? string.Empty

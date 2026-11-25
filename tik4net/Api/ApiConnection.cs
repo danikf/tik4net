@@ -1093,13 +1093,12 @@ namespace tik4net.Api
         /// sentences without holding a thread.
         /// </summary>
         /// <remarks>
-        /// The <c>Sync</c> in <see cref="CallCommandSync(string[])"/> is historical — it distinguished the
-        /// blocking call from the callback pattern, not from anything awaitable — which is why this one is
-        /// not called <c>CallCommandSyncAsync</c>. It is internal, so the name costs nothing to keep
-        /// straight; the public low-level surface is <see cref="ITikRawSentenceConnection"/> and remains
-        /// synchronous only.
-        /// </remarks>
-        /// <remarks>
+        /// <para>
+        /// What <see cref="ITikRawSentenceConnection.CallCommandAsync(string[], CancellationToken)"/> calls. The
+        /// <c>Sync</c> in <see cref="CallCommandSync(string[])"/> distinguishes the blocking call from the
+        /// callback pattern, not from anything awaitable, which is why this one is not called
+        /// <c>CallCommandSyncAsync</c>.
+        /// </para>
         /// <para>
         /// The command is <b>always</b> tagged, whatever <see cref="SendTagWithSyncCommand"/> says. A tag is
         /// what makes the answer addressable, and it is also what makes cancelling possible at all — the
