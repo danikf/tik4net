@@ -13,3 +13,8 @@ dotnet_diagnostic.CA1305.severity = warning
 # is one flat dispatch table (a type byte to a width, a key to an option) is suppressed at the method with its
 # justification; anything else above the line is split into named stages.
 dotnet_diagnostic.CA1502.severity = warning
+
+# CA2007: every await in a shipping library says ConfigureAwait(false). Each transport's synchronous entry point
+# blocks on its async implementation, which is safe under a UI or ASP.NET-classic SynchronizationContext only
+# because no continuation asks to come back to it; the next await that forgets fails the build.
+dotnet_diagnostic.CA2007.severity = warning
