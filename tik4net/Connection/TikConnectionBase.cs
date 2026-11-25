@@ -300,20 +300,30 @@ namespace tik4net.Connection
         /// native</c>…), the type's name for one written outside tik4net, which may override it.</summary>
         protected virtual string DiagnosticPrefix => TransportName;
 
-        /// <summary>Fires <see cref="OnWriteRow"/> and writes a debug line when <see cref="DebugEnabled"/>.</summary>
+        /// <summary>Fires <see cref="OnWriteRow"/> and writes a trace line when <see cref="DebugEnabled"/>.</summary>
         protected void FireWriteRow(string word)
         {
             OnWriteRow?.Invoke(this, new TikConnectionCommCallbackEventArgs(word));
             if (DebugEnabled)
-                System.Diagnostics.Debug.WriteLine(DiagnosticPrefix + ">> " + word);
+                WriteDebugLine(">> ", word);
         }
 
-        /// <summary>Fires <see cref="OnReadRow"/> and writes a (truncated) debug line when <see cref="DebugEnabled"/>.</summary>
+        /// <summary>Fires <see cref="OnReadRow"/> and writes a (truncated) trace line when <see cref="DebugEnabled"/>.</summary>
         protected void FireReadRow(string word)
         {
             OnReadRow?.Invoke(this, new TikConnectionCommCallbackEventArgs(word));
             if (DebugEnabled)
-                System.Diagnostics.Debug.WriteLine(DiagnosticPrefix + "<< " + (word != null && word.Length > 200 ? word.Substring(0, 200) + "..." : word));
+                WriteDebugLine("<< ", word != null && word.Length > 200 ? word.Substring(0, 200) + "..." : word);
+        }
+
+        // Through Trace, not Debug: Debug.WriteLine is [Conditional("DEBUG")] and the package is built in Release, where
+        // the call is compiled out and the option did nothing. TRACE is defined in every configuration. A login
+        // credential word is redacted as TikWireTrace redacts it — Trace output is the kind that ends up in a file.
+        private void WriteDebugLine(string direction, string? word)
+        {
+            if (Diagnostics.TikWireTrace.IsSecretWord(word))
+                word = word!.Substring(0, word.IndexOf('=', 1) + 1) + "<redacted>";
+            System.Diagnostics.Trace.WriteLine(DiagnosticPrefix + direction + word);
         }
     }
 }

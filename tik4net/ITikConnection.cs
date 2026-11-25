@@ -132,15 +132,17 @@ namespace tik4net
     public interface ITikConnection: IDisposable
     {
         /// <summary>
-        /// If communication should be traced via <see cref="System.Diagnostics.Debug"/>. Default is <c>true</c> when Debugger is attached and <c>false</c> if not.
-        /// You can read communication commands in output window (Debug-Windows-Output) when debugging.
+        /// If communication should be traced via <see cref="System.Diagnostics.Trace"/>, one line per word: the transport's
+        /// name, the direction (<c>&gt;&gt;</c> sent, <c>&lt;&lt;</c> received) and the word. Default is <c>true</c> when a
+        /// debugger is attached and <c>false</c> if not. With the default listener the lines appear in the debugger's
+        /// Output window; any <see cref="System.Diagnostics.TraceListener"/> the application adds receives them too.
         /// </summary>
         /// <remarks>
-        /// <b>On the binary API the traced text includes the login password in clear text</b>, because the
-        /// API login is an ordinary command sentence — see <see cref="OnWriteRow"/>. It defaults to
-        /// <c>Debugger.IsAttached</c>, so it is normally on while debugging and off in a shipped build;
-        /// what it is never safe to do is route <see cref="System.Diagnostics.Debug"/> output to a file or
-        /// a telemetry sink and leave this on.
+        /// The trace leaves out the login credential words of the binary API (<c>=password=</c>, <c>=response=</c>,
+        /// a password being changed), as <see cref="Diagnostics.TikWireTrace"/> does; <see cref="OnWriteRow"/> still
+        /// carries them. Other secrets a command sends (<c>=secret=</c>, a pre-shared key, a password typed into a
+        /// terminal command) are traced as they are, so do not leave this on while trace output is persisted to a file
+        /// or a telemetry sink.
         /// <para>
         /// The trace is written from the threads that read and write, concurrently, as <see cref="OnReadRow"/> and
         /// <see cref="OnWriteRow"/> are raised. Set it before sharing the connection between threads.
