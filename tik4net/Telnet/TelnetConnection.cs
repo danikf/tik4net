@@ -24,7 +24,7 @@ namespace tik4net.Telnet
     /// monitor running on this connection may miss a change made over the same one — see
     /// <see cref="CliConnectionBase"/>.</para>
     /// </remarks>
-    public sealed class TelnetConnection : CliConnectionBase
+    internal sealed class TelnetConnection : CliConnectionBase
     {
         // Only constructible via TikConnectionSetup/ConnectionFactory (same assembly).
         internal TelnetConnection() : base(TikConnectionType.Telnet) { }

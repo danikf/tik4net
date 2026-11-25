@@ -41,7 +41,7 @@ namespace tik4net.WinboxCli
     /// monitor running on this connection may miss a change made over the same one — see
     /// <see cref="CliConnectionBase"/>.</para>
     /// </remarks>
-    public sealed class WinboxCliConnection : CliConnectionBase
+    internal sealed class WinboxCliConnection : CliConnectionBase
     {
         // Only constructible via TikConnectionSetup/ConnectionFactory (same assembly).
         internal WinboxCliConnection() : base(TikConnectionType.WinboxCli) { }

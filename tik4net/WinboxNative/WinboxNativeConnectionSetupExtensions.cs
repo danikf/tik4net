@@ -28,7 +28,7 @@ namespace tik4net.WinboxNative
         /// mappings below. <b>For production work prefer
         /// <c>CreateWinboxCliConnection</c> (<c>tik4net.WinboxCli</c>)</b>, the stable, proven transport on the same encrypted
         /// channel, which drives the router's own CLI and needs no name mapping at all. See
-        /// <see cref="WinboxNativeConnection"/> and the wiki page <i>WinBox-Native-connection</i>.</para>
+        /// <see cref="ITikWinboxNativeConnection"/> and the wiki page <i>WinBox-Native-connection</i>.</para>
         /// </summary>
         /// <param name="setup">The configured connection setup.</param>
         /// <param name="configure">

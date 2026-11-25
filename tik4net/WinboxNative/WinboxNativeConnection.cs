@@ -56,7 +56,7 @@ namespace tik4net.WinboxNative
     /// rest of the contract — <c>Close</c> not waiting for a running command, Safe Mode as connection-wide
     /// state, and the router's shared throughput ceiling — is on <see cref="ITikConnection"/>.</para>
     /// </remarks>
-    public class WinboxNativeConnection : TikCommandConnectionBase, ITikWinboxNativeConnection,
+    internal class WinboxNativeConnection : TikCommandConnectionBase, ITikWinboxNativeConnection,
         ITikMonitorTransport, IPollingMonitorHost, ITikMenuSchemaConnection, ITikCatalogCacheConnection,
         ITikRomonConnection, IWinboxNativeHost, ITikWinboxLegacyLoginConnection
     {
@@ -136,23 +136,9 @@ namespace tik4net.WinboxNative
         /// </remarks>
         public string? CatalogCachePath { get; set; } = TikConnectionSetup.DefaultCatalogCachePath;
 
-        /// <summary>
-        /// Number of field maps the router's <c>.jg</c> catalog supplied for this connection; <c>0</c> until
-        /// <see cref="Connection.TikConnectionBase.Open(string, int, string, string)"/> completes.
-        /// </summary>
-        /// <remarks>
-        /// <para>An open connection always has its catalog. One the open cannot read — no plugin list and none
-        /// remembered for the router, no plugin that parses, or a session that stopped answering during the fetch — fails
-        /// the open with a <see cref="TikConnectionLoginException"/> that names the reason, after the open has tried again
-        /// on a new session. Without the catalog the connection would run on the built-in seed table, where singleton
-        /// windows, dynamic (counter) fields and streaming monitors are all unknown and read <i>wrong values</i> rather
-        /// than fail: firewall <c>bytes</c>/<c>packets</c> would come back as 0, because the getall stats bit is never
-        /// set.</para>
-        /// <para>The figure counts every field map the catalog holds, windows and actions included, not one per M2
-        /// handler; a healthy 7.23.2 CHR reports well over a thousand. Use it to compare two connections of the SAME
-        /// build: a catalog change can move the absolute number without anything degrading. A plugin the router sent
-        /// that did not parse is left out of it, and the wire trace (channel <c>wbx.catalog</c>) names it.</para>
-        /// </remarks>
+        /// <inheritdoc/>
+        /// <remarks>Firewall counters would read 0 on the seed table because the getall stats bit is never set; a 7.23.2
+        /// CHR reports well over a thousand field maps.</remarks>
         public int CatalogHandlerCount => _catalog.HandlerCount;
 
         private readonly WinboxHandlerMap _handlerMap = new WinboxHandlerMap();
@@ -273,38 +259,7 @@ namespace tik4net.WinboxNative
 
         private bool _useGuiNames;
 
-        /// <summary>
-        /// When <c>true</c>, paths and field names may be addressed by the label seen in the <b>WinBox GUI</b>
-        /// (spaces or underscores, any case, abbreviation dots) in addition to the exact RouterOS API name —
-        /// e.g. <c>"MAC_Address"</c> or <c>"MAC Address"</c> resolve to <c>"mac-address"</c>. Default <c>false</c>.
-        /// </summary>
-        /// <remarks>
-        /// <para>
-        /// A name that resolves verbatim is never re-normalized, and <see cref="FieldOverride"/>/<see cref="PathOverride"/>
-        /// still win, so this is a best-effort convenience layered under strict API-name resolution; the default
-        /// <c>false</c> is strict and predictable. Decoded output always uses canonical API names regardless of this flag.
-        /// </para>
-        /// <para>
-        /// It covers a read's filters as well as writes: <c>CreateCommandAndParameters("/IP/Firewall/Filter/print",
-        /// "Chain", "forward")</c> filters on <c>chain</c>. A path given as WinBox menu labels is read exactly as its
-        /// API path — <c>/Interfaces/Interface/print</c> answers like <c>/interface/print</c> — with or without the flag
-        /// for a path already in menu-label form, and with it for one with spaces or underscores.
-        /// </para>
-        /// <para>
-        /// <b>Switchable at any time</b>, including after <c>Open</c> and between commands — the path/field
-        /// resolvers are built per operation and read this flag then, so it can be scoped to a single call
-        /// rather than the whole session:
-        /// <code>
-        /// conn.UseGuiNames = true;
-        /// conn.CreateCommandAndParameters("/IP/Firewall/Filter/set", ".id", id, "Src. Address", "10.0.0.0/24")
-        ///     .ExecuteNonQuery();
-        /// conn.UseGuiNames = false;   // back to strict API-name resolution
-        /// </code>
-        /// What counts is the value at <b>execute</b> time, not when the command was created. Because this is
-        /// mutable connection state, toggling it is not safe while the same connection is used from another
-        /// thread — there, set it once before first use.
-        /// </para>
-        /// </remarks>
+        /// <inheritdoc/>
         public bool UseGuiNames
         {
             get => _useGuiNames;

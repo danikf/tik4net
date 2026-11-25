@@ -440,7 +440,7 @@ namespace tik4net
     /// makes it safe to say the command did not run: the MAC layer acknowledges what it carries, so an
     /// unacknowledged command cannot have reached the router. The transport re-opens the session and retries
     /// once by itself; this exception means that retry also failed, or that the command was not one that may
-    /// be retried — <c>WinboxNativeMacConnection</c> re-runs a READ, never an <c>add</c>/<c>set</c>, and
+    /// be retried — WinBox native over MAC re-runs a READ, never an <c>add</c>/<c>set</c>, and
     /// nothing is re-run while Safe Mode is held (dropping the session is what rolls Safe Mode back).</para>
     /// <para>The binary API raises it for a different reason, and does not reconnect for you: a session that
     /// has answered <b>nothing at all</b> to two commands in a row is treated as no longer answering, and the

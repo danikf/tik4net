@@ -48,7 +48,7 @@ namespace tik4net.MacTelnet
     /// router with no IP route from here is still reachable: MAC layer to the agent, RoMON beyond it. A reconnect
     /// after an idle logout relays to the target again before the command is resent.</para>
     /// </remarks>
-    public sealed class MacTelnetConnection : CliConnectionBase, ITikMacCliConnection
+    internal sealed class MacTelnetConnection : CliConnectionBase, ITikMacCliConnection
     {
         // Only constructible via TikConnectionSetup/ConnectionFactory (same assembly).
         // The MAC layer pages by default, and that is a correctness setting rather than a tuning one: a

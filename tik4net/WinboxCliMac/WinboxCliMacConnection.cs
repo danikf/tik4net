@@ -36,7 +36,7 @@ namespace tik4net.WinboxCliMac
     /// monitor running on this connection may miss a change made over the same one — see
     /// <see cref="CliConnectionBase"/>.</para>
     /// </remarks>
-    public sealed class WinboxCliMacConnection : CliConnectionBase, ITikMacCliConnection
+    internal sealed class WinboxCliMacConnection : CliConnectionBase, ITikMacCliConnection
     {
         // Only constructible via TikConnectionSetup/ConnectionFactory (same assembly).
         // The MAC layer pages by default, and that is a correctness setting rather than a tuning one: a

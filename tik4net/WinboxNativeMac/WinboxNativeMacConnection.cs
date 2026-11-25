@@ -33,7 +33,7 @@ namespace tik4net.WinboxNativeMac
     /// it does not remove it. Prefer the TCP transport for high-rate concurrent work when an IP route
     /// exists.</para>
     /// </remarks>
-    public sealed class WinboxNativeMacConnection : WinboxNativeConnection, ITikWinboxNativeMacConnection
+    internal sealed class WinboxNativeMacConnection : WinboxNativeConnection, ITikWinboxNativeMacConnection
     {
         // Only constructible via TikConnectionSetup/ConnectionFactory (same assembly).
         internal WinboxNativeMacConnection() : base(TikConnectionType.WinboxNativeMac) { }

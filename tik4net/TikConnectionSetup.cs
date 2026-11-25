@@ -70,7 +70,7 @@ namespace tik4net
         /// (<see cref="TikPassword"/>) already read.</summary>
         public string Password { get; }
 
-        /// <summary>Optional port override. When null the transport default is used (API=8728/8729, REST=80/443).</summary>
+        /// <summary>Optional port override. When null the transport default is used: <see cref="TikConnectionTypeExtensions.DefaultPort"/>.</summary>
         public int? Port { get; set; }
 
         /// <summary>

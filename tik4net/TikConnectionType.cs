@@ -27,8 +27,8 @@ namespace tik4net
         /// Provides full CRUD support via the RouterOS CLI over an SSH PTY shell
         /// (<c>print as-value</c>); Listen and Safe Mode are supported (polling), Streaming is not.
         /// The implementation lives in the satellite NuGet package <c>tik4net.ssh</c> (separate because
-        /// of its <c>Renci.SshNet</c> dependency). Create it via <c>setup.CreateSshConnection()</c> or
-        /// <c>new tik4net.Ssh.SshConnection()</c>, or with <c>setup.Create(TikConnectionType.Ssh)</c>, for which
+        /// of its <c>Renci.SshNet</c> dependency). Create it via <c>setup.CreateSshConnection()</c>
+        /// or with <c>setup.Create(TikConnectionType.Ssh)</c>, for which
         /// referencing the package is enough: tik4net loads it by name the first time the type is asked for.
         /// Requires the <c>ssh</c> service to be enabled on the router (<c>/ip/service set ssh disabled=no</c>).
         /// </summary>
@@ -46,7 +46,7 @@ namespace tik4net
         /// Listen and Safe Mode are supported (Listen by polling); Streaming is not.
         /// Requires <c>/tool/mac-server set allowed-interface-list=all</c> on the router.
         /// The router's MAC address is discovered via MNDP (up to 5 s) unless
-        /// <see cref="MacTelnet.MacTelnetConnection.RouterMac"/> is set before opening.
+        /// <see cref="ITikMacLayerConnection.RouterMac"/> is set before opening.
         /// </summary>
         MacTelnet,
         /// <summary>
@@ -66,7 +66,7 @@ namespace tik4net
         /// Listen and Safe Mode are supported (Listen by polling); Streaming is not.
         /// Requires <c>/tool/mac-server/mac-winbox set allowed-interface-list=all</c> on the router.
         /// The router's MAC address is discovered via MNDP (up to 5 s) unless
-        /// <see cref="WinboxCliMac.WinboxCliMacConnection.RouterMac"/> is set before opening.
+        /// <see cref="ITikMacLayerConnection.RouterMac"/> is set before opening.
         /// </summary>
         WinboxCliMac,
         /// <summary>
@@ -94,7 +94,7 @@ namespace tik4net
         /// Listen and Safe Mode are supported (Listen by polling); Streaming is not.
         /// Requires <c>/tool/mac-server/mac-winbox set allowed-interface-list=all</c> on the router.
         /// The router's MAC address is discovered via MNDP (up to 5 s) unless
-        /// <see cref="WinboxNativeMac.WinboxNativeMacConnection.RouterMac"/> is set before opening.
+        /// <see cref="ITikMacLayerConnection.RouterMac"/> is set before opening.
         /// <para><b>Experimental</b>, for the same reason as <see cref="WinboxNative"/>: the API name ↔
         /// WinBox key mapping is reconstructed from the router's <c>.jg</c> catalog, not published, so the
         /// translation from RouterOS API syntax is not a straightforward one. <b>For production work prefer

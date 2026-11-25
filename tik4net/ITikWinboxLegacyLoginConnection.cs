@@ -7,7 +7,7 @@ namespace tik4net
     /// <remarks>
     /// <see cref="TikConnectionSetup"/> applies the option through this interface. The WinBox CLI transports do not
     /// implement it: the WinBox terminal is opened only on an encrypted session, so a legacy login could not carry it.
-    /// <see cref="WinboxNativeMac.WinboxNativeMacConnection"/> inherits it from the TCP connection and has no use for it:
+    /// <see cref="ITikWinboxNativeMacConnection"/> inherits it from the TCP connection and has no use for it:
     /// the MAC-layer carrier has no legacy login, and refuses a router without EC-SRP5 whatever the option says.
     /// </remarks>
     public interface ITikWinboxLegacyLoginConnection

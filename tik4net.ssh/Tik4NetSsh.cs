@@ -4,8 +4,8 @@ using System.Threading.Tasks;
 namespace tik4net.Ssh
 {
     /// <summary>
-    /// Entry points for the SSH transport. <see cref="SshConnection"/>'s constructor is internal — like
-    /// every other tik4net connection type, it is created through <see cref="TikConnectionSetup"/>
+    /// Entry points for the SSH transport. The SSH connection is internal — like
+    /// every other tik4net transport, it is created through <see cref="TikConnectionSetup"/>
     /// (<see cref="SshConnectionSetupExtensions.CreateSshConnection"/>, or <c>Create(TikConnectionType.Ssh)</c>) or
     /// the standard <see cref="ConnectionFactory"/>. Referencing this package is enough for the last two: tik4net
     /// finds <see cref="Register"/> by name the first time <see cref="TikConnectionType.Ssh"/> is asked for.

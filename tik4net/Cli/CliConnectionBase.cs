@@ -56,7 +56,7 @@ namespace tik4net.Cli
     /// connection-wide state, and the router's shared throughput ceiling — is on
     /// <see cref="ITikConnection"/>.</para>
     /// </remarks>
-    public abstract class CliConnectionBase : TikCommandConnectionBase, ITikCliConnection,
+    internal abstract class CliConnectionBase : TikCommandConnectionBase, ITikCliConnection,
         ITikMonitorTransport, IPollingMonitorHost, ITikCliPagedReadConnection,
         ITikCliFieldSeparatorConnection, ITikMenuSchemaConnection, ICliCompletionReaction, ICliHelpKey, ITikCatalogCacheConnection,
         ITikRomonConnection, ICliCommandHost

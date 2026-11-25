@@ -27,7 +27,7 @@ namespace tik4net.Ssh
     /// monitor running on this connection may miss a change made over the same one — see
     /// <see cref="CliConnectionBase"/>.</para>
     /// </remarks>
-    public sealed class SshConnection : CliConnectionBase, ITikSshKeyConnection
+    internal sealed class SshConnection : CliConnectionBase, ITikSshKeyConnection
     {
         // Only constructible via TikConnectionSetup (SshConnectionSetupExtensions)/ConnectionFactory (same assembly).
         internal SshConnection() : base(TikConnectionType.Ssh) { }

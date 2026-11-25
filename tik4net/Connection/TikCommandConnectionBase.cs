@@ -47,8 +47,8 @@ namespace tik4net.Connection
     /// <see cref="CommandLock"/> offered here is a default, not something this class enforces: the
     /// <c>Run*</c> hooks are invoked without it held, so each transport decides whether to serialize.
     /// The CLI family takes it around every command because a terminal carries one conversation;
-    /// <see cref="Rest.RestConnection"/> never touches it, since each command is an independent HTTP
-    /// request; <see cref="WinboxNative.WinboxNativeConnection"/> takes it only until its multiplexer is
+    /// the REST transport never touches it, since each command is an independent HTTP
+    /// request; WinBox native takes it only until its multiplexer is
     /// running and then stops. A transport written outside this assembly has to make the same choice and
     /// document which one it made — a channel that needs serializing and does not get it fails by handing
     /// a caller someone else's answer, not by throwing.

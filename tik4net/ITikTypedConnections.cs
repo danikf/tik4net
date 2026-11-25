@@ -55,8 +55,11 @@ namespace tik4net
     /// <para>
     /// <b>Thread safety.</b> Safe from several threads, and concurrent with nothing to set up: every
     /// command is its own HTTP request, so there is no channel to serialize and no correlation to get
-    /// wrong. The limit is the router rather than the client — see
-    /// <see cref="Rest.RestConnection"/> and <see cref="ITikConnection"/>.
+    /// wrong. Up to eight requests are on the wire at once, and a ninth waits for a slot within its own timeout.
+    /// The cap is there because RouterOS answers only the first of several requests queued on one HTTP
+    /// connection; on .NET Framework the connection raises the per-host connection limit for the router's
+    /// address above it when it opens, so a request is never pipelined onto a busy connection. The rest of the
+    /// contract is on <see cref="ITikConnection"/>.
     /// </para>
     /// </remarks>
     public interface ITikRestConnection : ITikConnection, ITikConnectionCapabilities, ITikTlsConnection
@@ -81,8 +84,19 @@ namespace tik4net
     /// </para>
     /// <para>
     /// <b>Thread safety.</b> Safe from several threads, but commands queue rather than overlap: a
-    /// terminal carries one conversation. See <see cref="Cli.CliConnectionBase"/> for what that means for
-    /// monitors, and <see cref="ITikConnection"/> for the rest of the contract.
+    /// terminal carries one conversation, so extra callers wait behind the one holding it. That is by design —
+    /// a gate that failed to hold here would not raise an error, it would interleave two commands' bytes and
+    /// hand each caller a plausible answer built from the other's. Open a second connection, or use a
+    /// transport that multiplexes (the binary API, REST, native WinBox), when commands have to run at the same
+    /// time.
+    /// </para>
+    /// <para>
+    /// <b>A monitor is the one case worth planning around.</b> Its poll worker takes the same turn a
+    /// command does, so nothing corrupts and CRUD from another thread still runs — it queues. What is not
+    /// dependable is the other direction: the worker holds the terminal on its own cadence, so a change
+    /// made over the <i>same</i> connection can fall between two polls and never be reported. Drive the
+    /// change from a second connection when a monitor has to observe it, or use the binary API, where the
+    /// tag makes the two independent. The rest of the contract is on <see cref="ITikConnection"/>.
     /// </para>
     /// </remarks>
     public interface ITikCliConnection : ITikConnection, ITikConnectionCapabilities,
@@ -127,8 +141,13 @@ namespace tik4net
     /// </para>
     /// <para>
     /// <b>Thread safety.</b> Safe from several threads, and commands genuinely overlap once the
-    /// connection is open: the M2 channel is multiplexed by request id. <c>Open</c> itself is not — see
-    /// <see cref="WinboxNative.WinboxNativeConnection"/>.
+    /// connection is open: the M2 channel is multiplexed by request id, and a single reader loop hands each
+    /// reply to the caller waiting for it, so a running monitor does not block CRUD on another thread. The
+    /// concurrency is <i>between</i> independent operations, not within one: a read that needs reference
+    /// resolution issues its follow-up <c>getall</c> calls in sequence. <c>Open</c> is the exception —
+    /// authentication, the version probe and the <c>.jg</c> catalog load run lockstep before the reader loop
+    /// starts, so open the connection from one thread and share it afterwards. The rest of the contract is on
+    /// <see cref="ITikConnection"/>.
     /// </para>
     /// </remarks>
     public interface ITikWinboxNativeConnection : ITikConnection, ITikConnectionCapabilities,
@@ -141,9 +160,29 @@ namespace tik4net
         /// in canonical API names either way.
         /// </summary>
         /// <remarks>
-        /// Settable at any time, including between commands: the resolvers are built per operation and read
-        /// it then, so it can be scoped to a single call. See
-        /// <see cref="WinboxNative.WinboxNativeConnection.UseGuiNames"/> for the full rules.
+        /// <para>
+        /// A name that resolves verbatim is never re-normalized, and <see cref="FieldOverride"/> / <see cref="PathOverride"/>
+        /// still win, so this is a best-effort convenience layered under strict API-name resolution.
+        /// </para>
+        /// <para>
+        /// It covers a read's filters as well as writes: <c>CreateCommandAndParameters("/IP/Firewall/Filter/print",
+        /// "Chain", "forward")</c> filters on <c>chain</c>. A path given as WinBox menu labels is read exactly as its
+        /// API path — <c>/Interfaces/Interface/print</c> answers like <c>/interface/print</c> — with or without the flag
+        /// for a path already in menu-label form, and with it for one with spaces or underscores.
+        /// </para>
+        /// <para>
+        /// <b>Switchable at any time</b>, including after <c>Open</c> and between commands — the path and field
+        /// resolvers are built per operation and read this flag then, so it can be scoped to a single call:
+        /// <code>
+        /// conn.UseGuiNames = true;
+        /// conn.CreateCommandAndParameters("/IP/Firewall/Filter/set", ".id", id, "Src. Address", "10.0.0.0/24")
+        ///     .ExecuteNonQuery();
+        /// conn.UseGuiNames = false;   // back to strict API-name resolution
+        /// </code>
+        /// What counts is the value at <b>execute</b> time, not when the command was created. Because this is
+        /// mutable connection state, toggling it is not safe while the same connection is used from another
+        /// thread — there, set it once before first use.
+        /// </para>
         /// </remarks>
         bool UseGuiNames { get; set; }
 
@@ -151,9 +190,16 @@ namespace tik4net
         /// How many field maps this connection read from the router's live <c>.jg</c> catalog.
         /// </summary>
         /// <remarks>
-        /// Never zero on an open connection: an open whose catalog cannot be read fails, rather than run on the built-in
-        /// seed table, which answers with wrong values instead of errors. See
-        /// <see cref="WinboxNative.WinboxNativeConnection.CatalogHandlerCount"/>.
+        /// <para>Never zero on an open connection; <c>0</c> until <c>Open</c> completes. An open whose catalog cannot be
+        /// read — no plugin list and none remembered for the router, no plugin that parses, or a session that stopped
+        /// answering during the fetch — fails with a <see cref="TikConnectionLoginException"/> that names the reason,
+        /// after trying again on a new session. Without the catalog the connection would run on the built-in seed table,
+        /// where singleton windows, dynamic (counter) fields and streaming monitors are all unknown and read <i>wrong
+        /// values</i> rather than fail: firewall <c>bytes</c>/<c>packets</c> would come back as 0.</para>
+        /// <para>The figure counts every field map the catalog holds, windows and actions included, not one per M2
+        /// handler; a healthy RouterOS 7 router reports well over a thousand. Use it to compare two connections of the
+        /// SAME RouterOS build: a catalog change can move the absolute number without anything degrading. A plugin the
+        /// router sent that did not parse is left out of it, and the wire trace (channel <c>wbx.catalog</c>) names it.</para>
         /// </remarks>
         int CatalogHandlerCount { get; }
 
@@ -204,9 +250,11 @@ namespace tik4net
     /// (<see cref="TikConnectionType.WinboxNativeMac"/>).
     /// </summary>
     /// <remarks>
-    /// <b>Thread safety.</b> Multiplexed exactly as <see cref="ITikWinboxNativeConnection"/>, over a
-    /// carrier that is still one acknowledged byte stream — see
-    /// <see cref="WinboxNativeMac.WinboxNativeMacConnection"/>.
+    /// <b>Thread safety.</b> Multiplexed exactly as <see cref="ITikWinboxNativeConnection"/>: commands from
+    /// several threads overlap and each caller gets its own reply. The MAC carrier underneath is still one
+    /// acknowledged byte stream, so a lost packet stalls whatever is queued behind it — concurrency hides the
+    /// per-packet round trip here, it does not remove it. Prefer the TCP transport for high-rate concurrent work
+    /// when an IP route exists.
     /// </remarks>
     public interface ITikWinboxNativeMacConnection : ITikWinboxNativeConnection, ITikMacLayerConnection
     {

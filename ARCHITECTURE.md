@@ -68,6 +68,13 @@ MACs, ranges, special words — as the API, REST and the CLI write it, against W
 one folder per transport. A public type in a folder keeps the `tik4net` namespace (`Connection/TikRawCommandExtensions.cs`),
 so moving a file never changes a public name.
 
+**Every transport class is internal** — `ApiConnection`, `CliConnectionBase` and the transports derived from it, `RestConnection`,
+the WinBox native pair, and `SshConnection` in `tik4net.ssh`. A caller holds the typed interface the setup returns, so
+what a caller needs to read about a transport (its thread safety, `UseGuiNames`, `CatalogHandlerCount`) is documented
+on that interface, not on the class. A per-type fact without a connection is `TikConnectionTypeExtensions`
+(`DefaultPort()`). The two public classes in the hierarchy, `TikConnectionBase` and `TikCommandConnectionBase`, are the
+extension point for a transport of your own; `TransportVisibilityTests` fails if a concrete transport becomes public.
+
 ### The contract
 
 `ITikConnection` (`tik4net/ITikConnection.cs`) covers lifecycle (`Open`/`OpenAsync` ×4, `Close`,

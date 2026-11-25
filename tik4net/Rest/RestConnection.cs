@@ -88,7 +88,7 @@ namespace tik4net.Rest
     /// router's shared throughput ceiling — is on <see cref="ITikConnection"/>.
     /// </para>
     /// </remarks>
-    public sealed class RestConnection : TikCommandConnectionBase, ITikRestConnection,
+    internal sealed class RestConnection : TikCommandConnectionBase, ITikRestConnection,
         ITikMonitorTransport, IPollingMonitorHost, ITikMenuSchemaConnection
     {
         // How often a continuous monitor re-reads the router: every 1000 ms here, every 500 ms on the CLI
