@@ -54,13 +54,13 @@ namespace tik4net.unittests.Rest
         }
 
         [TestMethod]
-        public void AConnectTimeoutOfZero_LeavesTheProbeBoundedByReceiveTimeout()
+        public void AnInfiniteConnectTimeout_LeavesTheProbeBoundedByReceiveTimeout()
         {
-            // ConnectTimeout <= 0 is "no bound of its own", never "wait forever": the probe waits ReceiveTimeout.
+            // An infinite ConnectTimeout is "no bound of its own", never "wait forever": the probe waits ReceiveTimeout.
             using (var server = new ScriptedHttpServer()) // no scripted reply: the probe stalls
             using (var conn = new RestConnection(useSsl: false))
             {
-                conn.ConnectTimeout = TimeSpan.Zero;
+                conn.ConnectTimeout = System.Threading.Timeout.InfiniteTimeSpan;
                 conn.ReceiveTimeout = TimeSpan.FromMilliseconds(ShortTimeoutMs);
 
                 Exception caught = null;
@@ -70,7 +70,7 @@ namespace tik4net.unittests.Rest
                     catch (Exception ex) { caught = ex; }
                 });
 
-                Assert.IsTrue(open.Wait(GenerousLimitMs), "the open did not end: with ConnectTimeout 0 nothing bounded the probe");
+                Assert.IsTrue(open.Wait(GenerousLimitMs), "the open did not end: with an infinite ConnectTimeout nothing bounded the probe");
                 Assert.IsNotNull(caught, "the open succeeded against a peer that never answers");
                 var timeout = caught as TikConnectionReceiveTimeoutException ?? caught.InnerException as TikConnectionReceiveTimeoutException;
                 Assert.IsNotNull(timeout, "the failure names the timeout that elapsed: " + caught);

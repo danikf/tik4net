@@ -166,21 +166,25 @@ namespace tik4net.unittests.Connection
         }
 
         [TestMethod]
-        public void AnUnboundedTimeoutSaturatesInsteadOfOverflowing()
+        public void TheLongestAndTheInfiniteTimeoutReachTheTransportUnchanged()
         {
-            // TimeSpan.MaxValue in milliseconds does not fit an int; wrapping would arrive as a negative
-            // value, which several transports read as "do not wait at all" — the opposite of what was asked.
+            // TimeSpan.MaxValue in milliseconds does not fit an int, so the setter refuses it rather than clamp it
+            // (ConnectionTimeoutRuleTests); the longest span it takes, and "no bound", arrive as they were set.
+            var longest = TimeSpan.FromMilliseconds(int.MaxValue);
             var setup = new TikConnectionSetup("192.0.2.1", "user", "pwd")
             {
-                ConnectTimeout = TimeSpan.MaxValue,
-                ReceiveTimeout = TimeSpan.MaxValue,
-                SendTimeout = TimeSpan.MaxValue,
+                ConnectTimeout = longest,
+                ReceiveTimeout = System.Threading.Timeout.InfiniteTimeSpan,
+                SendTimeout = longest,
             };
-            using (var conn = setup.CreateUnopened(TikConnectionType.Api))
+            foreach (var type in AllTransports)
             {
-                Assert.AreEqual(TimeSpan.FromMilliseconds(int.MaxValue), conn.ConnectTimeout);
-                Assert.AreEqual(TimeSpan.FromMilliseconds(int.MaxValue), conn.ReceiveTimeout);
-                Assert.AreEqual(TimeSpan.FromMilliseconds(int.MaxValue), conn.SendTimeout);
+                using (var conn = setup.CreateUnopened(type))
+                {
+                    Assert.AreEqual(longest, conn.ConnectTimeout, type.ToString());
+                    Assert.AreEqual(System.Threading.Timeout.InfiniteTimeSpan, conn.ReceiveTimeout, type.ToString());
+                    Assert.AreEqual(longest, conn.SendTimeout, type.ToString());
+                }
             }
         }
 

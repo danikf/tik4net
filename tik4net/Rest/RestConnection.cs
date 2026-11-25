@@ -48,7 +48,7 @@ namespace tik4net.Rest
     /// than a slightly tighter one on half the builds. The probe is a single small
     /// <c>GET /rest/system/resource</c>, so bounding it whole is the same guarantee in practice: an
     /// unreachable or black-holed router cannot hold <c>Open</c> for the OS connect default.
-    /// A value of 0 or less means no bound of its own: the probe is then bounded by
+    /// <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> means no bound of its own: the probe is then bounded by
     /// <see cref="ITikConnection.ReceiveTimeout"/>, as every transport's handshake is.
     /// </para>
     /// <para>

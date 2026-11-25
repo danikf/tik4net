@@ -212,6 +212,16 @@ namespace tik4net.Connection
         // Seconds, ADO.NET's way ("15", "2.5"), or a TimeSpan ("00:00:15").
         private static TimeSpan ParseTime(string key, string v)
         {
+            if (string.Equals(v, "infinite", StringComparison.OrdinalIgnoreCase))
+                return System.Threading.Timeout.InfiniteTimeSpan;
+            TimeSpan parsed = ParseSpan(key, v);
+            return parsed > TimeSpan.Zero && parsed.TotalMilliseconds <= int.MaxValue ? parsed
+                : throw new ArgumentException($"'{key}={v}' is not a timeout: it is positive, or 'infinite' for no bound of its own.",
+                    "connectionString");
+        }
+
+        private static TimeSpan ParseSpan(string key, string v)
+        {
             if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds) && seconds >= 0)
             {
                 try { return TimeSpan.FromSeconds(seconds); }

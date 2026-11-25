@@ -1,12 +1,13 @@
 using System;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace tik4net.integrationtests
 {
     /// <summary>
-    /// <see cref="ITikConnection.ConnectTimeout"/> ≤ 0 means "no bound of its own" over <b>the transport under test</b>:
+    /// <see cref="ITikConnection.ConnectTimeout"/> of <see cref="Timeout.InfiniteTimeSpan"/> means "no bound of its own" over <b>the transport under test</b>:
     /// the TCP connect is left to the OS and every later step of the open waits for the receive timeout, so the open
-    /// succeeds. It used to fail at once on the API, Telnet, SSH and WinBox, whose waits took 0 as "give up now".
+    /// succeeds.
     /// </summary>
     [TestClass]
     [SafeInParallelLegs]
@@ -14,15 +15,15 @@ namespace tik4net.integrationtests
     public class ConnectTimeoutTest : TestBase
     {
         [TestMethod]
-        public void ConnectTimeoutZero_Opens()
+        public void ConnectTimeoutInfinite_Opens()
         {
             var connType = ResolveConnectionType();
             var setup = LabSetup(connType);
-            setup.ConnectTimeout = TimeSpan.Zero;
+            setup.ConnectTimeout = Timeout.InfiniteTimeSpan;
 
             using (var connection = setup.Create(connType))
             {
-                Assert.AreEqual(TimeSpan.Zero, connection.ConnectTimeout, "the setup applied its ConnectTimeout");
+                Assert.AreEqual(Timeout.InfiniteTimeSpan, connection.ConnectTimeout, "the setup applied its ConnectTimeout");
                 Assert.IsFalse(string.IsNullOrEmpty(connection.CreateCommand("/system/identity/print").ExecuteScalar("name")));
             }
         }

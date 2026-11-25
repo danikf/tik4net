@@ -177,7 +177,7 @@ namespace tik4net
         /// a <i>write</i> may block, not how long the router may take to answer.
         /// <list type="bullet">
         /// <item><c>Api</c>, <c>ApiSsl</c>, <c>Telnet</c>, <c>WinboxCli</c>, <c>WinboxNative</c> — applied to
-        /// the TCP socket and its stream. <see cref="TimeSpan.Zero"/> means no send bound.</item>
+        /// the TCP socket and its stream; <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> means no send bound.</item>
         /// <item><c>Rest</c>, <c>RestSsl</c> — HTTP gives no separate send phase to bound, so the request is
         /// bounded by the larger of this and <see cref="ReceiveTimeout"/>.</item>
         /// <item><c>MacTelnet</c>, <c>WinboxCliMac</c>, <c>WinboxNativeMac</c> — <b>ignored.</b> These write
@@ -189,7 +189,12 @@ namespace tik4net
         /// Where it is ignored it is ignored silently, because the alternative — throwing on a property
         /// setter for a value that is merely inapplicable — would make a portable configuration object
         /// impossible to write.
+        /// <para><b>Allowed values:</b> positive and at most <see cref="int.MaxValue"/> milliseconds (about 24.8 days), or
+        /// <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> for no bound of its own — the rule of
+        /// <c>HttpClient.Timeout</c>. Anything else throws <see cref="ArgumentOutOfRangeException"/> from the setter, so the
+        /// getter always returns what was set.</para>
         /// </remarks>
+        /// <exception cref="ArgumentOutOfRangeException">The value breaks the rule above.</exception>
         TimeSpan SendTimeout { get; set; }
 
         /// <summary>
@@ -205,7 +210,12 @@ namespace tik4net
         /// the budget is per caller and runs from dispatch, so concurrent commands do not consume each
         /// other's.
         /// </para>
+        /// <para><b>Allowed values:</b> positive and at most <see cref="int.MaxValue"/> milliseconds (about 24.8 days), or
+        /// <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> for no bound of its own — the rule of
+        /// <c>HttpClient.Timeout</c>. Anything else throws <see cref="ArgumentOutOfRangeException"/> from the setter, so the
+        /// getter always returns what was set.</para>
         /// </remarks>
+        /// <exception cref="ArgumentOutOfRangeException">The value breaks the rule above.</exception>
         TimeSpan ReceiveTimeout { get; set; }
 
         /// <summary>
@@ -224,13 +234,17 @@ namespace tik4net
         /// each transport's own documentation says which.
         /// </para>
         /// <para>
-        /// Zero or less means <b>no bound of its own</b>, on every transport: the TCP connect is left to the operating
-        /// system (Windows gives up after about 21 s), and every later step of the open that nothing else bounds — a
-        /// TLS handshake, the login exchange, the MAC-layer login, REST's probe — waits for <see cref="ReceiveTimeout"/>
-        /// instead. So an open never waits forever unless both are zero or less. (<c>TimeSpan.Zero</c> does not mean
-        /// "fail at once".)
+        /// <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> means <b>no bound of its own</b>, on every transport: the
+        /// TCP connect is left to the operating system (Windows gives up after about 21 s), and every later step of the
+        /// open that nothing else bounds — a TLS handshake, the login exchange, the MAC-layer login, REST's probe — waits
+        /// for <see cref="ReceiveTimeout"/> instead. So an open never waits forever unless both are infinite.
         /// </para>
+        /// <para><b>Allowed values:</b> positive and at most <see cref="int.MaxValue"/> milliseconds (about 24.8 days), or
+        /// <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> for no bound of its own — the rule of
+        /// <c>HttpClient.Timeout</c>. Anything else throws <see cref="ArgumentOutOfRangeException"/> from the setter, so the
+        /// getter always returns what was set.</para>
         /// </remarks>
+        /// <exception cref="ArgumentOutOfRangeException">The value breaks the rule above.</exception>
         TimeSpan ConnectTimeout { get; set; }
 
         /// <summary>

@@ -149,21 +149,43 @@ namespace tik4net
         /// <summary>
         /// How long opening the connection may take before it fails. Default 15 s.
         /// Applied to <see cref="ITikConnection.ConnectTimeout"/> on every transport.
+        /// <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> for no bound of its own.
         /// </summary>
-        public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(15);
+        /// <exception cref="ArgumentOutOfRangeException">Set to zero, a negative span other than
+        /// <see cref="System.Threading.Timeout.InfiniteTimeSpan"/>, or more than <see cref="int.MaxValue"/> milliseconds.</exception>
+        public TimeSpan ConnectTimeout
+        {
+            get => _connectTimeout;
+            set => _connectTimeout = TikTimeouts.Check(value, nameof(value));
+        }
+        private TimeSpan _connectTimeout = TimeSpan.FromSeconds(15);
 
         /// <summary>
         /// How long one command may wait for its answer. Default 30 s. Applied to
         /// <see cref="ITikConnection.ReceiveTimeout"/>. Bounds a command, not the connection: an idle
         /// connection with nothing in flight is not subject to it.
+        /// <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> for no bound of its own.
         /// </summary>
-        public TimeSpan ReceiveTimeout { get; set; } = TimeSpan.FromSeconds(30);
+        /// <exception cref="ArgumentOutOfRangeException">As <see cref="ConnectTimeout"/>.</exception>
+        public TimeSpan ReceiveTimeout
+        {
+            get => _receiveTimeout;
+            set => _receiveTimeout = TikTimeouts.Check(value, nameof(value));
+        }
+        private TimeSpan _receiveTimeout = TimeSpan.FromSeconds(30);
 
         /// <summary>
         /// How long a send may take before it fails. Default 30 s. Applied to
-        /// <see cref="ITikConnection.SendTimeout"/>.
+        /// <see cref="ITikConnection.SendTimeout"/>. <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> for no bound
+        /// of its own.
         /// </summary>
-        public TimeSpan SendTimeout { get; set; } = TimeSpan.FromSeconds(30);
+        /// <exception cref="ArgumentOutOfRangeException">As <see cref="ConnectTimeout"/>.</exception>
+        public TimeSpan SendTimeout
+        {
+            get => _sendTimeout;
+            set => _sendTimeout = TikTimeouts.Check(value, nameof(value));
+        }
+        private TimeSpan _sendTimeout = TimeSpan.FromSeconds(30);
 
         /// <summary>
         /// Wire text encoding, applied to <see cref="ITikConnection.Encoding"/>. Default UTF-8, which is
@@ -434,7 +456,8 @@ namespace tik4net
         /// <c>transport</c> (alias <c>connectionType</c>; a <see cref="TikConnectionType"/> name), <c>host</c>
         /// (<c>server</c>, <c>address</c>), <c>routerMac</c> (<c>mac</c>), <c>user</c> (<c>username</c>, <c>uid</c>),
         /// <c>password</c> (<c>pwd</c>), <c>port</c>, <c>connectTimeout</c> / <c>receiveTimeout</c> /
-        /// <c>sendTimeout</c> (seconds, or a <see cref="TimeSpan"/> such as <c>00:00:15</c>), <c>encoding</c> (a name such
+        /// <c>sendTimeout</c> (seconds, a <see cref="TimeSpan"/> such as <c>00:00:15</c>, or <c>infinite</c> for no bound of its
+        /// own), <c>encoding</c> (a name such
         /// as <c>utf-8</c>), <c>allowInvalidCertificate</c>, <c>certificateFingerprint</c>, <c>sshHostKeyFingerprint</c>,
         /// <c>allowLegacyWinboxLogin</c>, <c>cancellationMode</c>, <c>cliReadPageSize</c>,
         /// <c>cliFieldSeparator</c> (empty for none), <c>catalogCachePath</c> (empty for none), <c>validateWrites</c>,

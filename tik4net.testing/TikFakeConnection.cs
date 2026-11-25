@@ -329,14 +329,31 @@ namespace tik4net.Testing
         public Encoding Encoding { get; set; } = Encoding.UTF8;
 
         /// <inheritdoc/>
-        public TimeSpan SendTimeout { get; set; }
+        /// <remarks>Checked as on every transport, then recorded: the fake sends nothing.</remarks>
+        public TimeSpan SendTimeout
+        {
+            get => _sendTimeout;
+            set => _sendTimeout = tik4net.Connection.TikTimeouts.Check(value, nameof(value));
+        }
+        private TimeSpan _sendTimeout = TimeSpan.FromSeconds(30);
 
         /// <inheritdoc/>
-        public TimeSpan ReceiveTimeout { get; set; }
+        /// <remarks>Checked as on every transport, then recorded: the fake answers at once.</remarks>
+        public TimeSpan ReceiveTimeout
+        {
+            get => _receiveTimeout;
+            set => _receiveTimeout = tik4net.Connection.TikTimeouts.Check(value, nameof(value));
+        }
+        private TimeSpan _receiveTimeout = TimeSpan.FromSeconds(30);
 
         /// <inheritdoc/>
-        /// <remarks>Accepted and ignored — the fake connection reaches no router to be slow.</remarks>
-        public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(15);
+        /// <remarks>Checked as on every transport, then ignored — the fake connection reaches no router to be slow.</remarks>
+        public TimeSpan ConnectTimeout
+        {
+            get => _connectTimeout;
+            set => _connectTimeout = tik4net.Connection.TikTimeouts.Check(value, nameof(value));
+        }
+        private TimeSpan _connectTimeout = TimeSpan.FromSeconds(15);
 
         /// <summary>Fires for each word of an answer, as the binary API reads it: the sentence type (<c>!re</c>, <c>!done</c>,
         /// …), then each field as <c>=name=value</c>.</summary>

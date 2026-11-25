@@ -49,25 +49,25 @@ namespace tik4net.Connection
         public TimeSpan SendTimeout
         {
             get => TimeSpan.FromMilliseconds(SendTimeoutMs);
-            set => SendTimeoutMs = TikTimeouts.ToMilliseconds(value);
+            set => SendTimeoutMs = TikTimeouts.ToMilliseconds(value, nameof(value));
         }
 
         /// <inheritdoc/>
         public TimeSpan ReceiveTimeout
         {
             get => TimeSpan.FromMilliseconds(ReceiveTimeoutMs);
-            set => ReceiveTimeoutMs = TikTimeouts.ToMilliseconds(value);
+            set => ReceiveTimeoutMs = TikTimeouts.ToMilliseconds(value, nameof(value));
         }
 
         /// <inheritdoc/>
         public TimeSpan ConnectTimeout
         {
             get => TimeSpan.FromMilliseconds(ConnectTimeoutMs);
-            set => ConnectTimeoutMs = TikTimeouts.ToMilliseconds(value);
+            set => ConnectTimeoutMs = TikTimeouts.ToMilliseconds(value, nameof(value));
         }
 
         // The transports' sockets and read loops count in milliseconds; these are the public timeouts in that unit.
-        // Zero or less means no bound of our own: the socket's own timeout, and for a connect TikTimeouts.ConnectBoundMs /
+        // Timeout.Infinite (-1; the setters admit nothing else at or below zero) means no bound of our own: the socket's own timeout, and for a connect TikTimeouts.ConnectBoundMs /
         // HandshakeBoundMs (ITikConnection.ConnectTimeout).
         internal int SendTimeoutMs { get; set; } = 30000;
         internal int ReceiveTimeoutMs { get; set; } = 30000;

@@ -6,19 +6,32 @@ namespace tik4net.Connection
     /// <summary>A public <see cref="TimeSpan"/> timeout in the milliseconds the sockets and read loops count in.</summary>
     internal static class TikTimeouts
     {
+        /// <summary>The rule every connection timeout setter states, in its exception message.</summary>
+        internal const string Rule =
+            "A timeout is positive and at most Int32.MaxValue milliseconds, or Timeout.InfiniteTimeSpan for no bound of its own.";
+
         /// <summary>
-        /// <paramref name="value"/> in whole milliseconds, clamped to the <see cref="int"/> range: a longer span is
-        /// the longest wait a socket takes, and <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> stays -1.
-        /// Saturating rather than overflowing keeps "effectively no bound" (<see cref="TimeSpan.MaxValue"/>) from
-        /// arriving as a negative count, which several transports would read as "no wait at all".
+        /// Checks a connection timeout as <c>HttpClient.Timeout</c> does: positive and at most <see cref="int.MaxValue"/>
+        /// milliseconds, or <see cref="Timeout.InfiniteTimeSpan"/>. Anything else throws, so the getter returns what was
+        /// set.
         /// </summary>
-        internal static int ToMilliseconds(TimeSpan value)
-        {
-            double ms = value.TotalMilliseconds;
-            if (ms >= int.MaxValue) return int.MaxValue;
-            if (ms <= int.MinValue) return int.MinValue;
-            return (int)ms;
-        }
+        /// <exception cref="ArgumentOutOfRangeException">Zero, negative and not infinite, or longer than
+        /// <see cref="int.MaxValue"/> milliseconds.</exception>
+        internal static TimeSpan Check(TimeSpan value, string paramName)
+            => value == Timeout.InfiniteTimeSpan || (value > TimeSpan.Zero && value.TotalMilliseconds <= int.MaxValue)
+                ? value
+                : throw new ArgumentOutOfRangeException(paramName, value, Rule);
+
+        /// <summary>
+        /// A checked timeout in the milliseconds the sockets and read loops count in: <see cref="Timeout.InfiniteTimeSpan"/>
+        /// is <see cref="Timeout.Infinite"/> (-1, which every consumer reads as "no bound of our own"), and a positive span
+        /// rounds up, so a sub-millisecond one never becomes 0.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">As <see cref="Check"/>.</exception>
+        internal static int ToMilliseconds(TimeSpan value, string paramName)
+            => Check(value, paramName) == Timeout.InfiniteTimeSpan
+                ? Timeout.Infinite
+                : (int)Math.Min(Math.Ceiling(value.TotalMilliseconds), int.MaxValue);
 
         /// <summary>
         /// The bound for a TCP connect: <paramref name="connectMs"/>, or none of our own when it is ≤ 0, which leaves the
