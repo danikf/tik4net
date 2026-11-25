@@ -79,9 +79,9 @@ namespace tik4net.WinboxNative
 
         // ── What the collaborators reach the connection through (IWinboxNativeHost) ──
 
-        WinboxNativeM2Operations IWinboxNativeHost.Ops => _ops;
-        WinboxRecordCodec IWinboxNativeHost.Codec => _codec;
-        WinboxReferenceTables IWinboxNativeHost.References => _references;
+        WinboxNativeM2Operations IWinboxNativeHost.Ops => Ops;
+        WinboxRecordCodec IWinboxNativeHost.Codec => Codec;
+        WinboxReferenceTables IWinboxNativeHost.References => References;
         WinboxJgCatalog IWinboxNativeHost.Catalog => _catalog;
         WinboxHandlerMap IWinboxNativeHost.HandlerMap => _handlerMap;
         IReadOnlyDictionary<string, string>? IWinboxNativeHost.LabelHints => _labelHints.Value;
@@ -146,11 +146,14 @@ namespace tik4net.WinboxNative
         private readonly Dictionary<string, Dictionary<string, int>> _fieldOverrides =
             new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
 
-        // _session, _ops, _codec, _references are assigned in Open (not the constructor).
-        private IWinboxM2Channel _session = null!;
+        // _session, _ops, _codec, _references are assigned in Open (not the constructor), so null before the first
+        // open. Ops / Codec / References report a use before it as the connection not being open, not as an NRE.
+        private IWinboxM2Channel? _session;
         private WinboxM2Multiplexer? _mux;   // null until open starts the reader loop (every carrier runs one, MAC included)
-        private WinboxNativeM2Operations _ops = null!;
-        private WinboxRecordCodec _codec = null!;   // M2 record → API field decoder (see WinboxRecordCodec)
+        private WinboxNativeM2Operations? _ops;
+        private WinboxRecordCodec? _codec;   // M2 record → API field decoder (see WinboxRecordCodec)
+        private WinboxNativeM2Operations Ops => _ops ?? throw NotOpen();
+        private WinboxRecordCodec Codec => _codec ?? throw NotOpen();
         // The WinBox labels of the command being run (its TikTransportHints, set by the O/R mapper).
         // Set at each command entry — an async method, so the value never outlives the command — and handed to
         // every resolver the command builds.
@@ -213,7 +216,8 @@ namespace tik4net.WinboxNative
                 ? filter
                 : new TikCommandParameter(name.Substring(0, start) + apiName, filter.Value, filter.ParameterFormat);
         }
-        private WinboxReferenceTables _references = null!;   // name ↔ id of the referenced tables (see WinboxReferenceTables)
+        private WinboxReferenceTables? _references;   // name ↔ id of the referenced tables (see WinboxReferenceTables)
+        private WinboxReferenceTables References => _references ?? throw NotOpen();
         // Replaced at open time by the process-shared catalog for this router's plugin set
         // (see WinboxJgCatalog.Load); the empty default keeps pre-open access harmless.
         private WinboxJgCatalog _catalog = new WinboxJgCatalog();
@@ -222,7 +226,7 @@ namespace tik4net.WinboxNative
         // What Open was given, kept so a session the router dropped can be rebuilt without the caller
         // (see ReopenAsync). The password lives no longer than the connection does and no more exposed
         // than the MAC-Telnet transport's, which captures the same four values in its reopen closure.
-        private string _host = null!, _user = null!, _password = null!;
+        private string? _host, _user, _password;   // set by Open, read again by a reopen
         private int _port;
 
         // Guards the rebuild, and tells a caller that arrives with a stale session from one that has to do
@@ -321,7 +325,7 @@ namespace tik4net.WinboxNative
         // than keeping a second, drifting copy of the login sequence.
         private void OpenChannel()
         {
-            string host = _host, user = _user, password = _password;
+            string host = _host ?? throw NotOpen(), user = _user ?? throw NotOpen(), password = _password ?? throw NotOpen();
             int port = _port;
             // A refused handshake leaves the channel unusable, and so does a catalog fetch that stopped (the channel
             // never answers again), so every retry builds a fresh one rather than reopening this one — see TikOpenRetry
@@ -447,10 +451,10 @@ namespace tik4net.WinboxNative
             // stale frame carrying, say, id 3 could be delivered to a *new* request that later gets id 3 —
             // turning a "reply shifted by one" desync into a silent wrong reply. Draining is safe at
             // this exact point because every init exchange has already completed.
-            _ops.DrainBufferedFrames();
+            Ops.DrainBufferedFrames();
 
             _mux = new WinboxM2Multiplexer(session);
-            _ops.UseMultiplexer(_mux);
+            Ops.UseMultiplexer(_mux);
         }
 
         /// <inheritdoc/>
@@ -472,7 +476,7 @@ namespace tik4net.WinboxNative
             _mux?.Dispose();
             _mux = null;
             _session?.Dispose();
-            _session = null!;
+            _session = null;
             // _ops, _codec and _references are deliberately left in place. Close does not wait for a running command,
             // and one that is past its first round trip dereferences them next: nulled, it failed with a
             // NullReferenceException instead of the ClosedWhileRunning below. Left alone, the next round trip reaches
@@ -707,7 +711,7 @@ namespace tik4net.WinboxNative
                 if (IsSingletonWindow(apiPath, handler))
                 {
                     _catalog.GetSingletonCommands(_handlerMap.ResolveDerivedKey(apiPath), out int? getCommand, out _);
-                    var one = await _ops.GetSingletonAsync(handler, cancellationToken,
+                    var one = await Ops.GetSingletonAsync(handler, cancellationToken,
                             WinboxM2Protocol.GetAllFlags | _catalog.GetWindowReadFlags(handler) | extraReadFlags, getCommand)
                         .ConfigureAwait(false);
                     records = (one != null && one.Count > 0)
@@ -719,7 +723,7 @@ namespace tik4net.WinboxNative
                     // The window's own refreshfilter/refetchonopen bits (6.x routes send scope and routing-mark
                     // only with them), plus the stats bit on autorefresh windows for the runtime counters.
                     int flags = _catalog.GetReadFlags(handler) | extraReadFlags;
-                    records = await _ops.GetAllAsync(handler, cancellationToken, flags).ConfigureAwait(false);
+                    records = await Ops.GetAllAsync(handler, cancellationToken, flags).ConfigureAwait(false);
                 }
             }
             catch (WinboxM2OperationException ex) { throw TranslateM2Error(ex, descriptor.CommandText); }
@@ -747,7 +751,7 @@ namespace tik4net.WinboxNative
             // thread on a cache miss (see WinboxRecordCodec.PrimeReferencesAsync).
             var rows = new List<TikRecordSentence>(records.Count);
             RowsTheApiHides.TryGetValue(apiPath, out var hidden);
-            foreach (var fields in await _codec.DecodeRowsAsync(records, plan, cancellationToken, learnKindWords: true)
+            foreach (var fields in await Codec.DecodeRowsAsync(records, plan, cancellationToken, learnKindWords: true)
                          .ConfigureAwait(false))
             {
                 var row = new TikRecordSentence(fields);
@@ -856,7 +860,7 @@ namespace tik4net.WinboxNative
             var fields = await _writer.EncodeNameValueFieldsAsync(handler, WithoutRecordSelector(descriptor), argResolver,
                 skipId: true, cancellationToken, allowReadOnly: true, includeFilters: true).ConfigureAwait(false);
 
-            try { await _ops.InvokeActionAsync(handler, cmd, id, fields, cancellationToken: cancellationToken).ConfigureAwait(false); }
+            try { await Ops.InvokeActionAsync(handler, cmd, id, fields, cancellationToken: cancellationToken).ConfigureAwait(false); }
             catch (WinboxM2OperationException ex) { throw TranslateM2Error(ex, descriptor.CommandText); }
         }
 
@@ -899,7 +903,7 @@ namespace tik4net.WinboxNative
                 skipId: true, cancellationToken: cancellationToken, allowReadOnly: true, includeFilters: true)
                 .ConfigureAwait(false);
 
-            try { await _ops.InvokeActionAsync(handler, cmd, id: -1, fields: fields, cancellationToken: cancellationToken).ConfigureAwait(false); }
+            try { await Ops.InvokeActionAsync(handler, cmd, id: -1, fields: fields, cancellationToken: cancellationToken).ConfigureAwait(false); }
             catch (WinboxM2OperationException ex) { throw TranslateM2Error(ex, descriptor.CommandText); }
 
             // One empty row — the API's answer shape for these commands (see the call site).
@@ -1049,7 +1053,7 @@ namespace tik4net.WinboxNative
         public void SafeModeTake()
             => SafeModeTransition(true, () => GuardClosed(() =>
             {
-                try { _safeModeId = _ops.SafeModeTake(); }
+                try { _safeModeId = Ops.SafeModeTake(); }
                 catch (WinboxM2OperationException ex) { throw TranslateM2Error(ex, "/safe-mode/take"); }
             }));
 
@@ -1057,7 +1061,7 @@ namespace tik4net.WinboxNative
         public void SafeModeRelease()
             => SafeModeTransition(false, () => GuardClosed(() =>
             {
-                try { _ops.SafeModeRelease(_safeModeId); }
+                try { Ops.SafeModeRelease(_safeModeId); }
                 catch (WinboxM2OperationException ex) { throw TranslateM2Error(ex, "/safe-mode/release"); }
                 _safeModeId = 0;
             }));
@@ -1225,7 +1229,7 @@ namespace tik4net.WinboxNative
             var plan = MakeResolver(apiPath, handler).DecodePlan();
             var names = plan.KeyToName;
             var fields = plan.KeyToField;
-            var codec = _codec;   // the open connection's decoder: DescribeFields needs an opened catalog anyway
+            var codec = Codec;   // the open connection's decoder: DescribeFields needs an opened catalog anyway
             var result = new List<(string, WinboxJgField, Func<object, string?>)>();
             foreach (var pair in fields)
             {

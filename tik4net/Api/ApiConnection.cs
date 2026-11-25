@@ -26,8 +26,12 @@ namespace tik4net.Api
         // different mutexes for the two paths would serialize neither against the other.
         private readonly SemaphoreSlim _writeLock = new SemaphoreSlim(1, 1);
         private readonly bool _isSsl;
-        private TcpClient _tcpConnection = null!; // assigned by Open()/OpenAsync(), called right after construction
-        private Stream _tcpConnectionStream = null!; // assigned by Open()/OpenAsync()
+        // Assigned by Open()/OpenAsync(); null before the first open. Read through OpenSocket / OpenStream, which
+        // report a use before the open as the connection not being open rather than as a NullReferenceException.
+        private TcpClient? _tcpConnection;
+        private Stream? _tcpConnectionStream;
+        private TcpClient OpenSocket => _tcpConnection ?? throw NotOpen();
+        private Stream OpenStream => _tcpConnectionStream ?? throw NotOpen();
 
         // One reader owns the socket for the session's whole life; callers wait on their tag. A
         // dispatcher per session: a close terminates it for good, so each open replaces it (ResetSessionState).
@@ -553,7 +557,7 @@ namespace tik4net.Api
             // with a live socket means nothing arrived. Asked of the socket rather than tracked, and guarded
             // because a disposed socket throws.
             string available;
-            try { available = _tcpConnection.Available.ToString("N0", ci) + " byte(s) unread in the socket buffer"; }
+            try { available = OpenSocket.Available.ToString("N0", ci) + " byte(s) unread in the socket buffer"; }
             catch (Exception ex) { available = "socket buffer unreadable (" + ex.GetType().Name + ")"; }
 
             // Names this session in the router's own view of the world — its /ip/firewall/connection row is
@@ -562,7 +566,7 @@ namespace tik4net.Api
             // the two counts side by side can, and finding the right row needs the local port.
             // Masked, because this message travels: see TikEndpointText for what is kept and why.
             string local;
-            try { local = "local endpoint " + Diagnostics.TikEndpointText.Describe(_tcpConnection.Client.LocalEndPoint); }
+            try { local = "local endpoint " + Diagnostics.TikEndpointText.Describe(OpenSocket.Client.LocalEndPoint); }
             catch (Exception ex) { local = "local endpoint unreadable (" + ex.GetType().Name + ")"; }
 
             return " Socket: " + local + "; " + bytes.ToString("N0", ci) + " byte(s) and "
@@ -767,12 +771,13 @@ namespace tik4net.Api
 
                 // One write for the whole sentence: on an unbuffered NetworkStream a write per prefix and per
                 // word is a segment each.
-                _tcpConnectionStream.Write(sentence, 0, sentence.Length);
-                _tcpConnectionStream.Flush();
+                var stream = OpenStream;
+                stream.Write(sentence, 0, sentence.Length);
+                stream.Flush();
             }
             catch(IOException)
             {
-                if (!_tcpConnection.Connected) SetClosed();
+                if (_tcpConnection?.Connected != true) SetClosed();
                 throw;
             }
         }
@@ -809,7 +814,8 @@ namespace tik4net.Api
             // its answer, and a reader that sits on an idle socket between commands would otherwise read its
             // own idleness as a failure and kill a perfectly healthy connection every ReceiveTimeout. The
             // deadline now lives where the waiting happens: ApiSentenceDispatcher.Wait.
-            try { _tcpConnectionStream.ReadTimeout = System.Threading.Timeout.Infinite; }
+            var socketStream = OpenStream;
+            try { socketStream.ReadTimeout = System.Threading.Timeout.Infinite; }
             catch (InvalidOperationException) { /* stream does not support timeouts — nothing to relax */ }
 
             // The loop keeps the dispatcher and the stream it was started with: a reader outliving its
@@ -817,7 +823,7 @@ namespace tik4net.Api
             // It reads through a buffer of its own, so a length prefix is not a receive call per byte;
             // writes stay on the stream itself.
             var dispatcher = _dispatcher;
-            var stream = new ApiReceiveBuffer(_tcpConnectionStream, NoteBytesReceived);
+            var stream = new ApiReceiveBuffer(socketStream, NoteBytesReceived);
             _readerTask = Task.Factory.StartNew(
                 () => ReaderLoop(dispatcher, stream), TaskCreationOptions.LongRunning);
         }
@@ -894,12 +900,13 @@ namespace tik4net.Api
             try
             {
                 AnnounceRows(rows);
-                await _tcpConnectionStream.WriteAsync(sentence, 0, sentence.Length).ConfigureAwait(false);
-                await _tcpConnectionStream.FlushAsync().ConfigureAwait(false);
+                var stream = OpenStream;
+                await stream.WriteAsync(sentence, 0, sentence.Length).ConfigureAwait(false);
+                await stream.FlushAsync().ConfigureAwait(false);
             }
             catch (IOException)
             {
-                if (!_tcpConnection.Connected) SetClosed();
+                if (_tcpConnection?.Connected != true) SetClosed();
                 throw;
             }
             finally
