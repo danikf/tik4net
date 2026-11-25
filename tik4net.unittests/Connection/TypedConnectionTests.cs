@@ -103,6 +103,45 @@ namespace tik4net.unittests.Connection
             }
         }
 
+        // ── A setting the transport honours is a member of its type, not a cast ────
+
+        /// <summary>
+        /// The setting facets every connection of a family implements are on its typed interface, so a caller changes one
+        /// without casting. They were left off and the remarks sent the caller to a cast — the runtime check the typed
+        /// connections exist to remove. The SSH key stays off <see cref="ITikCliConnection"/>: only SSH has one.
+        /// </summary>
+        [TestMethod]
+        public void TheTypedInterfacesCarryTheirFamilysSettingFacets()
+        {
+            var expected = new Dictionary<Type, Type[]>
+            {
+                [typeof(ITikCliConnection)] = new[]
+                    { typeof(ITikCliPagedReadConnection), typeof(ITikCliFieldSeparatorConnection), typeof(ITikCatalogCacheConnection) },
+                [typeof(ITikWinboxNativeConnection)] = new[]
+                    { typeof(ITikCatalogCacheConnection), typeof(ITikWinboxLegacyLoginConnection) },
+            };
+            foreach (var pair in expected)
+                foreach (Type facet in pair.Value)
+                    Assert.IsTrue(facet.IsAssignableFrom(pair.Key), pair.Key.Name + " should carry " + facet.Name);
+
+            // Every transport of the family implements them, so adding them to the type promises nothing new.
+            foreach (var pair in Expected)
+                foreach (Type typed in pair.Value)
+                    if (expected.TryGetValue(typed, out var facets))
+                        using (var conn = ConnectionFactory.CreateConnection(pair.Key))
+                            foreach (Type facet in facets)
+                                Assert.IsTrue(facet.IsInstanceOfType(conn), pair.Key + " should implement " + facet.Name);
+
+            // And the compiler answers it: no cast.
+            ITikCliConnection cli = new tik4net.Testing.TikFakeConnection();
+            cli.CliReadPageSize = 50;
+            cli.CatalogCachePath = null;
+            ITikWinboxNativeConnection native = new tik4net.Testing.TikFakeConnection();
+            native.AllowLegacyWinboxLogin = true;
+            Assert.AreEqual(50, cli.CliReadPageSize);
+            Assert.IsTrue(native.AllowLegacyWinboxLogin);
+        }
+
         // ── The type and the flag answer the same question, where both can ────
 
         [TestMethod]

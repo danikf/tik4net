@@ -604,6 +604,41 @@ namespace tik4net.Testing
         /// <summary>Router MAC for the MAC-layer transports. Settable; the fake reaches no router.</summary>
         public string? RouterMac { get; set; }
 
+        /// <summary>CLI read window, refused when negative as on a CLI connection. Settable; the fake reads no terminal.</summary>
+        public int CliReadPageSize
+        {
+            get => _cliReadPageSize;
+            set
+            {
+                if (value < 0)
+                    throw new ArgumentOutOfRangeException(nameof(value),
+                        "CliReadPageSize is a row count; use 0 to read each table in a single command.");
+                _cliReadPageSize = value;
+            }
+        }
+
+        private int _cliReadPageSize;
+
+        /// <summary>CLI field separator, validated as on a CLI connection. Settable; the fake reads no terminal.</summary>
+        public string? CliFieldSeparator
+        {
+            get => _cliFieldSeparator;
+            set
+            {
+                tik4net.Cli.CliCommandBuilder.ValidateFieldSeparator(value);
+                _cliFieldSeparator = value;
+            }
+        }
+
+        private string? _cliFieldSeparator = TikConnectionSetup.DefaultCliFieldSeparator;
+
+        /// <summary>Where a CLI or WinBox native connection caches the router's menu catalog. Settable; <c>null</c> by
+        /// default, and the fake writes nothing there.</summary>
+        public string? CatalogCachePath { get; set; }
+
+        /// <summary>WinBox native's pre-6.43 login. Settable; the fake logs in to nothing.</summary>
+        public bool AllowLegacyWinboxLogin { get; set; }
+
         /// <summary>
         /// Tab-completion answers this fake will give, keyed by the partial input. A test that exercises
         /// completion scripts it here; anything unscripted completes to nothing rather than throwing,

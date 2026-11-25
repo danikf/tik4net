@@ -69,15 +69,15 @@ namespace tik4net
     /// <see cref="TikConnectionType.WinboxCli"/>).
     /// </summary>
     /// <remarks>
-    /// Carries two things the other transports have no equivalent of: <see cref="ITikCliCompletion"/>, the
-    /// router's own Tab-completion; and <see cref="ITikCancellationModeConnection"/>, because a terminal is the only
-    /// place where cancelling mid-command is a choice between waiting and losing the session.
-    /// <para>
-    /// <b>Setting facets not on this type.</b> Every CLI connection also implements
+    /// Carries what the other transports have no equivalent of: <see cref="ITikCliCompletion"/>, the router's own
+    /// Tab-completion; <see cref="ITikCancellationModeConnection"/>, because a terminal is the only place where cancelling
+    /// mid-command is a choice between waiting and losing the session; and the terminal's read settings —
     /// <see cref="ITikCliPagedReadConnection"/>, <see cref="ITikCliFieldSeparatorConnection"/> and
-    /// <see cref="ITikCatalogCacheConnection"/>, and the SSH connection <see cref="ITikSshKeyConnection"/>.
-    /// <see cref="TikConnectionSetup"/> applies all of them when it creates the connection; a caller who needs one
-    /// afterwards casts: <c>((ITikCliPagedReadConnection)connection).CliReadPageSize = 50</c>.
+    /// <see cref="ITikCatalogCacheConnection"/>. <see cref="TikConnectionSetup"/> applies those when it creates the
+    /// connection, and they are members here for a caller who changes one afterwards.
+    /// <para>
+    /// The SSH connection's key (<see cref="ITikSshKeyConnection"/>) is not on this type: it belongs to SSH alone and
+    /// takes effect at <c>Open</c>, so set it with <see cref="TikConnectionSetup"/>.
     /// </para>
     /// <para>
     /// <b>Thread safety.</b> Safe from several threads, but commands queue rather than overlap: a
@@ -86,7 +86,8 @@ namespace tik4net
     /// </para>
     /// </remarks>
     public interface ITikCliConnection : ITikConnection, ITikConnectionCapabilities,
-        ITikRawSentenceConnection, ITikSafeModeConnection, ITikCancellationModeConnection, ITikCliCompletion
+        ITikRawSentenceConnection, ITikSafeModeConnection, ITikCancellationModeConnection, ITikCliCompletion,
+        ITikCliPagedReadConnection, ITikCliFieldSeparatorConnection, ITikCatalogCacheConnection
     {
     }
 
@@ -114,18 +115,15 @@ namespace tik4net
     /// caller to write. Safe Mode is here because the M2 session can hold it, on RouterOS 6 as on 7 (the WinBox
     /// Safe Mode button).
     /// <para>
-    /// The two members below are the ones a caller reaches <b>after</b> the connection exists. The rest of
-    /// the native transport's own surface — <c>PathAlias</c>, <c>FieldOverride</c>, <c>PathOverride</c> — has to be
-    /// set <b>before</b> <c>Open</c>, so it is reached through the
-    /// <c>configure</c> callback of <c>CreateWinboxNativeConnection</c>, which hands you the concrete
-    /// <see cref="WinboxNative.WinboxNativeConnection"/>. That is the line: what you configure before
-    /// opening comes from the callback, what you use afterwards is on this interface.
+    /// The native transport's own surface is on this interface: <see cref="UseGuiNames"/>,
+    /// <see cref="CatalogHandlerCount"/>, and the name mappings <see cref="PathAlias"/>, <see cref="PathOverride"/> and
+    /// <see cref="FieldOverride"/>. The mappings may be added at any time, before or after <c>Open</c>, but commands read
+    /// them without a lock: add them before the connection is shared between threads.
     /// </para>
     /// <para>
-    /// <b>Setting facets not on this type.</b> The connection also implements <see cref="ITikCatalogCacheConnection"/>
-    /// and <see cref="ITikWinboxLegacyLoginConnection"/>, which <see cref="TikConnectionSetup"/> applies when it creates
-    /// the connection; a caller who needs one afterwards casts:
-    /// <c>((ITikCatalogCacheConnection)connection).CatalogCachePath</c>.
+    /// The catalog cache (<see cref="ITikCatalogCacheConnection"/>) and the legacy login
+    /// (<see cref="ITikWinboxLegacyLoginConnection"/>) are members too; <see cref="TikConnectionSetup"/> applies both
+    /// when it creates the connection, and both take effect at the next <c>Open</c>.
     /// </para>
     /// <para>
     /// <b>Thread safety.</b> Safe from several threads, and commands genuinely overlap once the
@@ -134,7 +132,7 @@ namespace tik4net
     /// </para>
     /// </remarks>
     public interface ITikWinboxNativeConnection : ITikConnection, ITikConnectionCapabilities,
-        ITikSafeModeConnection
+        ITikSafeModeConnection, ITikCatalogCacheConnection, ITikWinboxLegacyLoginConnection
     {
         /// <summary>
         /// When <c>true</c>, paths and field names may also be given as the label the <b>WinBox GUI</b>
