@@ -115,10 +115,12 @@ namespace tik4net.Cli
     /// <summary>What one <see cref="ICliCarrierRead.PollAsync"/> found.</summary>
     internal readonly struct CliCarrierPoll
     {
-        internal CliCarrierPoll(bool received, bool ended, bool neverAcknowledged = false, Exception? midFrame = null)
+        internal CliCarrierPoll(bool received, bool ended, bool neverAcknowledged = false, Exception? midFrame = null,
+            bool endSeen = false)
         {
             Received = received;
             Ended = ended;
+            EndSeen = ended || endSeen;
             NeverAcknowledged = neverAcknowledged;
             MidFrame = midFrame;
         }
@@ -129,6 +131,13 @@ namespace tik4net.Cli
         /// <summary>The router ended the session during this read (the carrier closed, <c>PktEnd</c>,
         /// <c>Mepty.Close</c>): no prompt will follow.</summary>
         internal bool Ended { get; }
+
+        /// <summary>
+        /// The carrier has seen the end, whether or not it reports it yet: <see cref="Ended"/>, or an end MAC-Telnet holds
+        /// back one look so that a counted answer whose last DATA came with it is judged whole first. A prompt with no
+        /// count line does not settle once the end is seen — the answer it ends may be cut.
+        /// </summary>
+        internal bool EndSeen { get; }
 
         /// <summary>The router never took what was sent, after every retransmit: a datagram carrier only.</summary>
         internal bool NeverAcknowledged { get; }

@@ -487,7 +487,9 @@ namespace tik4net.MacTelnet
         /// same poll" on a carrier a pump fills. The flag is read before the text, so everything the pump appended before
         /// it set the flag is in that look's snapshot, and what the router sent around its <c>PktEnd</c>, already in the
         /// socket, is appended and judged by the next: a <c>PktEnd</c> the pump takes just ahead of the answer's last
-        /// DATA (the two leave the router within a millisecond) does not cut a complete answer.
+        /// DATA (the two leave the router within a millisecond) does not cut a complete answer. The held-back end is still
+        /// passed on as <see cref="CliCarrierPoll.EndSeen"/>: only a counted answer may complete on that look, and a prompt
+        /// without a count line does not settle there.
         /// </remarks>
         private sealed class PumpRead : ICliCarrierRead
         {
@@ -523,8 +525,9 @@ namespace tik4net.MacTelnet
                     _endSeen = true;
                 }
 
-                // LastSendAbandoned: the router never took the bytes, even after the pump ran the retransmits out.
-                return Task.FromResult(new CliCarrierPoll(newData, report, _client.LastSendAbandoned));
+                // LastSendAbandoned: the router never took the bytes, even after the pump ran the retransmits out. endSeen: the
+                // end held back is still seen, so an uncounted prompt does not settle on this look (CliCarrierPoll.EndSeen).
+                return Task.FromResult(new CliCarrierPoll(newData, report, _client.LastSendAbandoned, endSeen: ended));
             }
 
             // The token belongs on the polling loop, not on this wait (AsyncSignal says why).

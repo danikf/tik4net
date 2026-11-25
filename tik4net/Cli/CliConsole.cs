@@ -234,11 +234,15 @@ namespace tik4net.Cli
                     // The relay ended mid-command: no prompt will follow, the agent's session is over.
                     RouterOsCliLogin.ThrowIfRomonRelayEnded(Transport, _carrier.RomonTarget, sentCommand, stripped, commandSent: true);
 
-                    // Asked before the end is: a counted answer whose count line and prompt came with the end is whole.
+                    // Asked before the end is: a counted answer whose count line and prompt came with the end is whole. A prompt
+                    // without one is not, once the carrier has seen the end: whether it settled first depends only on how far
+                    // apart the looks were (MAC-Telnet reports its end a look late, and a loaded machine stretches the gap
+                    // past the settle window), so the end wins and is reported below.
                     switch (settle.Observe(stripped, poll.Received, sw.ElapsedMilliseconds, raw.Length))
                     {
                         case CliPromptSettle.Outcome.Complete:
-                        case CliPromptSettle.Outcome.Settled:
+                            return stripped;
+                        case CliPromptSettle.Outcome.Settled when !poll.EndSeen:
                             return stripped;
                     }
 
