@@ -58,7 +58,7 @@ namespace tik4net.unittests.Objects
             Assert.IsFalse(Unparsed.TryGetValue(out _));
             Assert.IsTrue(((TikField<int?>)7).TryGetValue(out int? seven));
             Assert.AreEqual(7, seven);
-            Assert.AreEqual(3, TikField<int?>.FromWire("x").ValueOrDefault(3));
+            Assert.AreEqual(3, TikField<int?>.FromWire("x").GetValueOrDefault(3));
         }
 
         [TestMethod]
@@ -77,6 +77,39 @@ namespace tik4net.unittests.Objects
             Assert.IsTrue(((TikField<bool?>)true).GetValueOrDefault());
             Assert.AreEqual(0, ((TikField<int?>)null).GetValueOrDefault());
             Assert.AreEqual(7, ((TikField<int?>)7).GetValueOrDefault());
+        }
+
+        [TestMethod]
+        public void GetValueOrDefaultWithAFallback_IsTheFallbackWithoutANonNullValue_AsNullable()
+        {
+            // Nullable<T>.GetValueOrDefault(T): the fallback for "no value", which an assigned null is too; the result is
+            // the non-nullable type, so `string s = rule.Comment.GetValueOrDefault("")` raises no nullable warning.
+            string fromAbsent = Absent.GetValueOrDefault("-");
+            Assert.AreEqual("-", fromAbsent);
+            Assert.AreEqual("-", PresentNull.GetValueOrDefault("-"));
+            Assert.AreEqual("-", Unparsed.GetValueOrDefault("-"));
+            Assert.AreEqual("x", ((TikField<string?>)"x").GetValueOrDefault("-"));
+
+            int fromNull = ((TikField<int?>)null).GetValueOrDefault(1500);
+            Assert.AreEqual(1500, fromNull);
+            Assert.AreEqual(1500, default(TikField<int?>).GetValueOrDefault(1500));
+            Assert.AreEqual(1500, TikField<int?>.FromWire("x").GetValueOrDefault(1500));
+            Assert.AreEqual(9000, ((TikField<int?>)9000).GetValueOrDefault(1500));
+
+            var negated = TikNegatableField<string?>.Not("10.0.0.0/8");
+            Assert.AreEqual("10.0.0.0/8", negated.GetValueOrDefault("-"), "a negated value is present");
+            Assert.AreEqual("-", default(TikNegatableField<string?>).GetValueOrDefault("-"));
+            Assert.AreEqual(5, default(TikNegatableField<int?>).GetValueOrDefault(5));
+        }
+
+        [TestMethod]
+        public void TwoFieldsCompareState_ButBothNoValuesAreEqNull()
+        {
+            // The two equalities answer two questions (CC24): `== null` asks "has no value", field == field asks "same
+            // state" — an absent field and an assigned null differ to a save, so they differ here.
+            Assert.IsTrue(Absent == null && PresentNull == null);
+            Assert.IsFalse(Absent == PresentNull);
+            Assert.IsTrue(Absent.Value == PresentNull.Value, "their values compare equal");
         }
 
         // ── FromWire writes a word the enum lacks ────────────────────────────

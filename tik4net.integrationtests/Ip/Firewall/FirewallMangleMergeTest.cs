@@ -143,7 +143,7 @@ namespace tik4net.integrationtests
         private static string Describe(FirewallMangle m)
             => string.Format("{0}|{1}|src={2}|dst={3}|jump={4}|mark={5}",
                 m.Chain, m.Action, Address(m.SrcAddress), Address(m.DstAddress),
-                m.JumpTarget.ValueOrDefault(""), m.NewPacketMark.ValueOrDefault(""));
+                m.JumpTarget.GetValueOrDefault(""), m.NewPacketMark.GetValueOrDefault(""));
 
         /// <summary>
         /// A single host address, in whichever of the two equivalent spellings the transport reports.

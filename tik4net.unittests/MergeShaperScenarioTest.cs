@@ -147,8 +147,8 @@ namespace tik4net.unittests
 
         private static string Describe(FirewallMangle m)
             => string.Format("{0}|{1}|src={2}|dst={3}|jump={4}|mark={5}|{6}",
-                m.Chain, m.Action, m.SrcAddress.ValueOrDefault(""), m.DstAddress.ValueOrDefault(""),
-                m.JumpTarget.ValueOrDefault(""), m.NewPacketMark.ValueOrDefault(""), m.Comment.ValueOrDefault(""));
+                m.Chain, m.Action, m.SrcAddress.GetValueOrDefault(""), m.DstAddress.GetValueOrDefault(""),
+                m.JumpTarget.GetValueOrDefault(""), m.NewPacketMark.GetValueOrDefault(""), m.Comment.GetValueOrDefault(""));
 
         // ══ Mangle merge ══════════════════════════════════════════════════════
 

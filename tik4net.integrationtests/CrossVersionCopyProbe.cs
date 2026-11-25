@@ -47,7 +47,7 @@ namespace tik4net.integrationtests
                         });
                 },
                 load: conn => conn.LoadList<FirewallAddressList>(conn.CreateParameter("list", list)),
-                key: row => row.Comment.ValueOrDefault(null) ?? "");
+                key: row => row.Comment.GetValueOrDefault(""));
         }
 
         [TestMethod]
@@ -76,7 +76,7 @@ namespace tik4net.integrationtests
                     });
                 },
                 load: conn => conn.LoadList<FirewallFilter>(conn.CreateParameter("chain", chain)),
-                key: row => row.Comment.ValueOrDefault(null) ?? "");
+                key: row => row.Comment.GetValueOrDefault(""));
         }
 
         private static void Copy<TEntity>(Action<ITikConnection> seed, Func<ITikConnection, IEnumerable<TEntity>> load,

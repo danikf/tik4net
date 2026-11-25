@@ -262,7 +262,7 @@ namespace tik4net.examples
 
         private static void QueueTreeMerge(ITikConnection connection)
         {
-            var original = connection.LoadAll<QueueTree>().Where(q=> q.Name == "Q1" || q.Name == "Q2" || q.Name.ValueOrDefault("").StartsWith("Q3"));
+            var original = connection.LoadAll<QueueTree>().Where(q=> q.Name == "Q1" || q.Name == "Q2" || q.Name.GetValueOrDefault("").StartsWith("Q3"));
 
             string unique = Guid.NewGuid().ToString();
             List<QueueTree> expected = new List<QueueTree>()

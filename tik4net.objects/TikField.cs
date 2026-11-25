@@ -101,7 +101,7 @@ namespace tik4net.Objects
         /// <exception cref="TikUnparsedValueException">
         /// The router printed a value <typeparamref name="T"/> cannot hold (<see cref="TikFieldState.Unparsed"/>). Returning
         /// <c>null</c> would invent a value; read <see cref="RawValue"/>, or use <see cref="TryGetValue"/> or
-        /// <see cref="ValueOrDefault"/> where an unreadable value is expected.
+        /// <c>GetValueOrDefault(fallback)</c> where an unreadable value is expected.
         /// </exception>
         public T Value => _core.Value;
 
@@ -118,7 +118,10 @@ namespace tik4net.Objects
         /// </remarks>
         public static TikField<T> Absent => default;
 
-        /// <summary><see cref="Value"/> when present, <paramref name="fallback"/> when absent or unparsed.</summary>
+        /// <summary>Replaced by <see cref="TikFieldExtensions.GetValueOrDefault{T}(TikField{T}, T)"/>.</summary>
+        [Obsolete("Use GetValueOrDefault(fallback): it returns the fallback for an assigned null too, and a non-nullable "
+            + "value (string, not string?), as Nullable<T>.GetValueOrDefault(T) does.", error: true)]
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public T ValueOrDefault(T fallback) => _core.ValueOrDefault(fallback);
 
         /// <summary>
@@ -253,7 +256,13 @@ namespace tik4net.Objects
         /// <summary>The negation of <c>a == b</c>.</summary>
         public static bool operator !=(T a, TikField<T> b) => !(b == a);
 
-        /// <summary>Same state, same value, same raw word.</summary>
+        /// <summary>Same state, same value, same raw word — what <see cref="Equals(TikField{T})"/> and change tracking compare.</summary>
+        /// <remarks>
+        /// A different question from <c>field == null</c> / <c>field == value</c>, which ask about the value: an
+        /// <see cref="Absent"/> field and an assigned <c>null</c> are both <c>== null</c> ("no value"), yet not equal to each
+        /// other, because a save sends the second (it unsets) and not the first. To compare the values of two fields, compare
+        /// <see cref="Value"/>: <c>a.Comment.Value == b.Comment.Value</c>.
+        /// </remarks>
         public static bool operator ==(TikField<T> a, TikField<T> b) => a.Equals(b);
 
         /// <summary>The negation of <c>a == b</c>.</summary>
@@ -334,33 +343,57 @@ namespace tik4net.Objects
     public static class TikFieldExtensions
     {
         /// <summary>
-        /// The value when present, <c>default(T)</c> otherwise (<c>bool d = addr.Disabled.GetValueOrDefault();</c>). For an
-        /// explicit fallback, use <see cref="TikField{T}.ValueOrDefault(T)"/>: there is no <c>GetValueOrDefault(fallback)</c>.
+        /// The value when present, <c>default(T)</c> otherwise (<c>bool d = addr.Disabled.GetValueOrDefault();</c>).
         /// </summary>
         public static T GetValueOrDefault<T>(this TikField<T?> value) where T : struct
             => value.State == TikFieldState.Present ? value.Value.GetValueOrDefault() : default;
 
         /// <summary>
-        /// The value when present, <c>null</c> otherwise. For an explicit fallback, use
-        /// <see cref="TikField{T}.ValueOrDefault(T)"/>.
+        /// The value when present and not <c>null</c>; <paramref name="fallback"/> when absent, unparsed or an assigned
+        /// <c>null</c> (<c>int mtu = iface.Mtu.GetValueOrDefault(1500);</c>), as <see cref="Nullable{T}.GetValueOrDefault(T)"/>.
+        /// </summary>
+        public static T GetValueOrDefault<T>(this TikField<T?> value, T fallback) where T : struct
+            => value.State == TikFieldState.Present ? value.Value.GetValueOrDefault(fallback) : fallback;
+
+        /// <summary>
+        /// The value when present, <c>null</c> otherwise.
         /// </summary>
         public static T? GetValueOrDefault<T>(this TikField<T?> value) where T : class
             => value.State == TikFieldState.Present ? value.Value : null;
 
         /// <summary>
+        /// The value when present and not <c>null</c>; <paramref name="fallback"/> when absent, unparsed or an assigned
+        /// <c>null</c> (<c>string comment = rule.Comment.GetValueOrDefault("");</c>). The result is not nullable.
+        /// </summary>
+        public static T GetValueOrDefault<T>(this TikField<T?> value, T fallback) where T : class
+            => value.State == TikFieldState.Present ? value.Value ?? fallback : fallback;
+
+        /// <summary>
         /// The value when present, <c>default(T)</c> otherwise. A negated value is present: this returns the value it
-        /// negates, so check <see cref="TikNegatableField{T}.IsNegated"/> where that matters. For an explicit fallback,
-        /// use <see cref="TikNegatableField{T}.ValueOrDefault(T)"/>.
+        /// negates, so check <see cref="TikNegatableField{T}.IsNegated"/> where that matters.
         /// </summary>
         public static T GetValueOrDefault<T>(this TikNegatableField<T?> value) where T : struct
             => value.State == TikFieldState.Present ? value.Value.GetValueOrDefault() : default;
 
         /// <summary>
-        /// The value when present (negated or not), <c>null</c> otherwise. For an explicit fallback, use
-        /// <see cref="TikNegatableField{T}.ValueOrDefault(T)"/>.
+        /// The value when present and not <c>null</c> — negated or not, so check <see cref="TikNegatableField{T}.IsNegated"/>
+        /// where that matters —; <paramref name="fallback"/> when absent, unparsed or an assigned <c>null</c>.
+        /// </summary>
+        public static T GetValueOrDefault<T>(this TikNegatableField<T?> value, T fallback) where T : struct
+            => value.State == TikFieldState.Present ? value.Value.GetValueOrDefault(fallback) : fallback;
+
+        /// <summary>
+        /// The value when present (negated or not), <c>null</c> otherwise.
         /// </summary>
         public static T? GetValueOrDefault<T>(this TikNegatableField<T?> value) where T : class
             => value.State == TikFieldState.Present ? value.Value : null;
+
+        /// <summary>
+        /// The value when present (negated or not) and not <c>null</c>; <paramref name="fallback"/> when absent, unparsed or
+        /// an assigned <c>null</c>. The result is not nullable.
+        /// </summary>
+        public static T GetValueOrDefault<T>(this TikNegatableField<T?> value, T fallback) where T : class
+            => value.State == TikFieldState.Present ? value.Value ?? fallback : fallback;
     }
 
     /// <summary>The mapper's non-generic view of a <see cref="TikField{T}"/> or a <see cref="TikNegatableField{T}"/>.</summary>

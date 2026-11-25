@@ -62,7 +62,7 @@ namespace tik4net.Objects
         /// </summary>
         /// <exception cref="TikUnparsedValueException">
         /// The router printed a value <typeparamref name="T"/> cannot hold (<see cref="TikFieldState.Unparsed"/>). Read
-        /// <see cref="RawValue"/>, or use <see cref="TryGetValue"/> or <see cref="ValueOrDefault"/>.
+        /// <see cref="RawValue"/>, or use <see cref="TryGetValue"/> or <c>GetValueOrDefault(fallback)</c>.
         /// </exception>
         public T Value => _core.Value;
 
@@ -186,10 +186,10 @@ namespace tik4net.Objects
         /// </remarks>
         public static TikNegatableField<T> Absent => default;
 
-        /// <summary>
-        /// <see cref="Value"/> when present — negated or not, so check <see cref="IsNegated"/> where that matters —,
-        /// <paramref name="fallback"/> when absent or unparsed.
-        /// </summary>
+        /// <summary>Replaced by <see cref="TikFieldExtensions.GetValueOrDefault{T}(TikNegatableField{T}, T)"/>.</summary>
+        [Obsolete("Use GetValueOrDefault(fallback): it returns the fallback for an assigned null too, and a non-nullable "
+            + "value (string, not string?), as Nullable<T>.GetValueOrDefault(T) does.", error: true)]
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
         public T ValueOrDefault(T fallback) => _core.ValueOrDefault(fallback);
 
         /// <summary>
@@ -253,7 +253,14 @@ namespace tik4net.Objects
         /// <summary>The negation of <c>a == b</c>.</summary>
         public static bool operator !=(T a, TikNegatableField<T> b) => !(b == a);
 
-        /// <summary>Same state, same value, same raw word, same negation.</summary>
+        /// <summary>Same state, same value, same raw word, same negation — what <see cref="Equals(TikNegatableField{T})"/> and
+        /// change tracking compare.</summary>
+        /// <remarks>
+        /// A different question from <c>field == null</c> / <c>field == value</c>, which ask about the value: an
+        /// <see cref="Absent"/> field and an assigned <c>null</c> are both <c>== null</c>, yet not equal to each other,
+        /// because a save sends the second and not the first. To compare the values of two fields, compare
+        /// <see cref="Value"/> and <see cref="IsNegated"/>.
+        /// </remarks>
         public static bool operator ==(TikNegatableField<T> a, TikNegatableField<T> b) => a.Equals(b);
 
         /// <summary>The negation of <c>a == b</c>.</summary>
