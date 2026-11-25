@@ -20,7 +20,7 @@ namespace tik4net
         /// <summary>
         /// Command which throws error.
         /// </summary>
-        public ITikCommand Command { get; private set; }
+        public ITikCommand Command { get; }
 
         /// <summary>
         /// Creates the exception for <paramref name="command"/> with the given message.
@@ -109,14 +109,14 @@ namespace tik4net
         /// Code of the error. Never null: <c>-1</c> when the router named no category, as on every trap sentence.
         /// </summary>
         /// <seealso cref="ITikTrapSentence.CategoryCode"/>
-        public string? Code { get; private set; }
+        public string Code { get; }
 
         /// <summary>
         /// Code description of the error. Never null: <c>category not provided</c> when the router named no category,
         /// as on every trap sentence.
         /// </summary>
         /// <seealso cref="ITikTrapSentence.CategoryDescription"/>
-        public string? CodeDescription { get; private set; }
+        public string CodeDescription { get; }
 
         /// <summary>
         /// .ctor <see cref="Code"/> and <see cref="CodeDescription"/> are set from <paramref name="trapSentence"/>.
@@ -199,7 +199,7 @@ namespace tik4net
     public class TikPathNotMappedException : TikNoSuchCommandException
     {
         /// <summary>The API path that could not be mapped, e.g. <c>/interface/eoip</c>.</summary>
-        public string ApiPath { get; private set; }
+        public string ApiPath { get; }
 
         /// <summary>
         /// Creates the exception for <paramref name="command"/>, naming the unmapped <paramref name="apiPath"/>.
