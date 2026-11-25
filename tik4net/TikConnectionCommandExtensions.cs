@@ -1,15 +1,17 @@
 using System;
-using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading;
-using tik4net.Objects.Tracking;
 
-namespace tik4net.Objects
+namespace tik4net
 {
-    public static partial class TikConnectionExtensions
+    /// <summary>
+    /// One-line commands on a connection: <c>connection.ExecuteNonQuery("/system/identity/set", …)</c> and
+    /// <c>connection.ExecuteScalar(…)</c>, the shorthand for <see cref="ITikConnection.CreateCommand(string, ITikCommandParameter[])"/>
+    /// followed by the command's own <see cref="ITikCommand.ExecuteNonQuery"/> / <see cref="ITikCommand.ExecuteScalar()"/>.
+    /// </summary>
+    /// <remarks>
+    /// In <c>tik4net.dll</c>, with the rest of the command surface: nothing here reflects, so the two are trim- and
+    /// AOT-safe, unlike the O/R mapper's <c>tik4net.Objects.TikConnectionExtensions</c>.
+    /// </remarks>
+    public static class TikConnectionCommandExtensions
     {
         /// <summary>
         /// Executes given <paramref name="commandText"/> on router and ensures that operation was successful.
