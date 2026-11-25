@@ -77,8 +77,15 @@ namespace tik4net
     }
 
     /// <summary>
-    /// Exception when login failed (invalid credentials)
+    /// Exception when an open failed: the login was refused or did not complete, or a step of the open after the
+    /// login failed.
     /// </summary>
+    /// <remarks>
+    /// Every failure of <see cref="ITikConnection.Open(string, string, string)"/> that is not one of the exceptions
+    /// it lets through as themselves arrives as this type. The message says which part failed: it begins
+    /// <c>Cannot log in.</c> for the login and <c>Cannot open the connection.</c> for a step after it, such as
+    /// WinBox native's menu catalog.
+    /// </remarks>
     public class TikConnectionLoginException : TikConnectionException
     {
         /// <summary>
@@ -88,6 +95,13 @@ namespace tik4net
             : base("Cannot log in. " + innerException.Message, innerException)
         {
         }
+
+        /// <summary>
+        /// An open that failed after the router accepted the login. Its message does not say the login failed,
+        /// because it did not.
+        /// </summary>
+        internal static TikConnectionLoginException AfterLogin(Exception innerException)
+            => new TikConnectionLoginException("Cannot open the connection. " + innerException.Message, innerException);
 
         /// <summary>
         /// Initializes a new instance for a subclass that composes its own message and has no underlying

@@ -376,9 +376,11 @@ namespace tik4net.WinboxNative
             {
                 RomonConnectionInfo = null;
                 IWinboxM2Channel session = CreateChannel();
+                bool loggedIn = false;
                 try
                 {
                     session.Open(host, port, user, password, ConnectTimeoutMs, ReceiveTimeoutMs, SendTimeoutMs);
+                    loggedIn = true;
                     InitAfterAuth(session, RouterKeyAfterAuth(session, host, user));
                 }
                 catch (Exception ex) when (TikOpenGuard.PassesThrough(ex))
@@ -389,7 +391,8 @@ namespace tik4net.WinboxNative
                 catch (Exception ex)
                 {
                     session.Dispose();
-                    throw new TikConnectionLoginException(ex);
+                    // The type is the open's contract either way; the message says whether the login was the part that failed.
+                    throw loggedIn ? TikConnectionLoginException.AfterLogin(ex) : new TikConnectionLoginException(ex);
                 }
             }, TikOpenRetry.IsTransientNativeOpenFailure);
         }

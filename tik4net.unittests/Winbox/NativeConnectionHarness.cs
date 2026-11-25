@@ -106,7 +106,12 @@ namespace tik4net.unittests.Winbox
             public bool SendAbandoned => false;
             public bool SendStalled => false;
             public long BytesReceived => 0;
-            public void Open(string host, int port, string user, string password, int connectTimeoutMs, int ioTimeoutMs, int sendTimeoutMs = 0) { }
+            /// <summary>Thrown by <see cref="Open"/> when set: a login that fails before the session is authenticated.</summary>
+            internal Exception? OpenFailure;
+            public void Open(string host, int port, string user, string password, int connectTimeoutMs, int ioTimeoutMs, int sendTimeoutMs = 0)
+            {
+                if (OpenFailure != null) throw OpenFailure;
+            }
             public byte[] NextReqIdField() => M2Message.U8Sys(WinboxM2Protocol.SysKey.RequestId, ++_nextId);
             public void Send(byte[] m2)
             {
