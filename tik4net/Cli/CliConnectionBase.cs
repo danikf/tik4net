@@ -291,14 +291,7 @@ namespace tik4net.Cli
         /// <remarks>On a terminal transport it holds the menu grammar <c>DescribeMenu</c> answers, per RouterOS build.
         /// The build is asked the first time a menu is described (one command); it is read when that happens, so a
         /// change before then takes effect.</remarks>
-        public string? CatalogCachePath { get; set; } = DefaultCatalogCachePath;
-
-        /// <summary>
-        /// What a new CLI connection starts with in <see cref="CatalogCachePath"/>:
-        /// <see cref="TikConnectionSetup.DefaultCatalogCachePath"/>, the WinBox <c>.jg</c> cache's directory. The router-free unit tests clear it once
-        /// for the whole assembly, so their fake routers neither answer the build question nor touch the machine's cache.
-        /// </summary>
-        internal static string? DefaultCatalogCachePath = TikConnectionSetup.DefaultCatalogCachePath;
+        public string? CatalogCachePath { get; set; } = TikConnectionSetup.DefaultCatalogCachePath;
 
         /// <summary>
         /// <c>/console/inspect</c> where the router has it (RouterOS 7), Tab completion where it does not (RouterOS 6):

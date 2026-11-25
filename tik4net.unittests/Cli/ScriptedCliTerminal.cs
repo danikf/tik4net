@@ -71,7 +71,11 @@ namespace tik4net.unittests.Cli
     {
         /// <param name="connectionType">The transport the double stands in for, where a test needs one (a RoMON relay
         /// reports it as the agent's); <c>null</c> otherwise.</param>
-        private protected ScriptedCliConnectionBase(TikConnectionType? connectionType = null) : base(connectionType) { }
+        /// <remarks>No persistent grammar cache: a CLI connection with one asks the router for its build the first time a
+        /// menu is described (one command more than a test scripts) and writes under the machine's own cache directory. The
+        /// cache's own tests set a directory of their own.</remarks>
+        private protected ScriptedCliConnectionBase(TikConnectionType? connectionType = null) : base(connectionType)
+            => CatalogCachePath = null;
 
         /// <summary>Opens over a scripted console, through the open every CLI transport takes.</summary>
         private protected void OpenScripted(ScriptedCliTerminal terminal, Func<CancellationToken, Task>? login = null)
