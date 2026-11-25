@@ -13,8 +13,8 @@ namespace tik4net
     /// <remarks>
     /// <para>
     /// <see cref="TikConnectionSetup"/> is the entry point: it carries the options (timeouts, TLS policy,
-    /// router MAC, encoding) and opens the transport named. <see cref="ConnectionFactory"/> still works and
-    /// is the shorter spelling when no option needs stating, but it has nowhere to put one.
+    /// router MAC, encoding) and opens the transport named. <see cref="ConnectionFactory"/> still works, but
+    /// its create and open members are obsolete (a warning, not an error): it has nowhere to put an option.
     /// </para>
     /// <b>What a connection is, and what it is not.</b> This interface is the lifecycle (open, close,
     /// timeouts, encoding, diagnostics) and the command factory — what every transport has. The parts a

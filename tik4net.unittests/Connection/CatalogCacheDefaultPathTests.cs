@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using tik4net.Connection;
 
 namespace tik4net.unittests.Connection
 {
@@ -33,7 +34,7 @@ namespace tik4net.unittests.Connection
         public void ANewSetupAndANewNativeConnectionStartFromTheDefault()
         {
             Assert.AreEqual(TikConnectionSetup.DefaultCatalogCachePath, new TikConnectionSetup("192.0.2.1", "u", "").CatalogCachePath);
-            using (var native = ConnectionFactory.CreateConnection(TikConnectionType.WinboxNative))
+            using (var native = TikConnectionRegistry.Create(TikConnectionType.WinboxNative))
                 Assert.AreEqual(TikConnectionSetup.DefaultCatalogCachePath, ((ITikCatalogCacheConnection)native).CatalogCachePath);
         }
     }

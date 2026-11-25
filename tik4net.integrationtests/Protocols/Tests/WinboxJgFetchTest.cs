@@ -17,6 +17,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -121,7 +122,7 @@ namespace tik4net.integrationtests
                 {
                     System.Threading.Thread.Sleep(5000);
                     var sw = System.Diagnostics.Stopwatch.StartNew();
-                    using (var conn = ConnectionFactory.CreateConnection(TikConnectionType.WinboxNative))
+                    using (var conn = TikConnectionRegistry.Create(TikConnectionType.WinboxNative))
                     {
                         var native = (tik4net.WinboxNative.WinboxNativeConnection)conn;
                         native.CatalogCachePath = cacheDir;

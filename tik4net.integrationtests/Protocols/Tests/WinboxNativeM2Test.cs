@@ -775,7 +775,7 @@ namespace tik4net.integrationtests
                 Console.WriteLine($"Set Name: err=0x{ec1:X}, frame={respSetName.Length}B");
 
                 // Verify via API whether name changed
-                var apiConn = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass);
+                var apiConn = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api);
                 var ifacesBefore = apiConn.LoadAll<Interface>().ToList();
                 Console.WriteLine("API after Set-Name:");
                 foreach (var i in ifacesBefore)
@@ -793,7 +793,7 @@ namespace tik4net.integrationtests
                 // The comment field key is unknown. Try user keys in range.
                 // From catalog: comment is {type:'comment'} with no id → well-known key
                 // Let's check the API: what's ether1's current comment?
-                using (var apiConn2 = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var apiConn2 = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                 {
                     var ether1 = apiConn2.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1");
                     string originalComment = ether1?.Comment.Value ?? "";
@@ -861,7 +861,7 @@ namespace tik4net.integrationtests
                 client.Authenticate(host, WINBOX_PORT, user, pass);
 
                 string originalComment;
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                 {
                     var ether1 = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1");
                     originalComment = ether1?.Comment.Value ?? "";
@@ -894,7 +894,7 @@ namespace tik4net.integrationtests
 
                     // Check via API if comment changed
                     bool changed = false;
-                    using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                    using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                     {
                         var ether1After = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1");
                         changed = ether1After?.Comment == testComment;
@@ -1156,7 +1156,7 @@ namespace tik4net.integrationtests
                 int[] ADDR = { 20, 1 };
 
                 // Get addresses via API for reference
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                 {
                     var cmd = api.CreateCommand("/ip/address/print");
                     int count = 0;
@@ -1208,7 +1208,7 @@ namespace tik4net.integrationtests
             var (host, user, pass) = Cfg();
 
             // Get API interface ids using the O/R mapper
-            using (var apiConn = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+            using (var apiConn = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
             {
                 var ifaces = apiConn.LoadAll<Interface>().ToList();
                 Console.WriteLine($"Total API interfaces: {ifaces.Count}");
@@ -1470,7 +1470,7 @@ namespace tik4net.integrationtests
 
                 // Get API info
                 string origComment;
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                 {
                     var ifaces = api.LoadAll<Interface>().ToList();
                     Console.WriteLine("API interfaces:");
@@ -1511,7 +1511,7 @@ namespace tik4net.integrationtests
 
                     // Check via API
                     bool changed = false;
-                    using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                    using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                     {
                         var eth1 = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1");
                         changed = eth1?.Comment == probe;
@@ -1555,13 +1555,13 @@ namespace tik4net.integrationtests
                     if (ec != 0) { Console.WriteLine($"  user key=0x{ck:X} id=2: err=0x{ec:X}"); continue; }
 
                     bool changed = false;
-                    using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                    using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                         changed = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1")?.Comment == probe;
                     Console.WriteLine($"  user key=0x{ck:X} id=2: ec=0 changed={changed}");
                     if (changed)
                     {
                         Console.WriteLine($"*** FOUND user comment key: 0x{ck:X} for id=2 ***");
-                        using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                        using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                         {
                             var eth = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1");
                             if (eth != null) { eth.Comment = origComment; api.Save(eth); }
@@ -1603,7 +1603,7 @@ namespace tik4net.integrationtests
                 client.Authenticate(host, WINBOX_PORT, user, pass);
 
                 // API reference
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                 {
                     Console.WriteLine("API /ip/address:");
                     var cmd = api.CreateCommand("/ip/address/print");
@@ -1783,7 +1783,7 @@ namespace tik4net.integrationtests
 
                 // Step 3: Read original comment via API
                 string origComment;
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                     origComment = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1")?.Comment.Value ?? "";
                 Console.WriteLine($"Original comment: '{origComment}'");
 
@@ -1807,7 +1807,7 @@ namespace tik4net.integrationtests
 
                 // Step 5: Verify via API
                 bool changed = false;
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                     changed = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1")?.Comment == newComment;
                 Console.WriteLine($"Comment changed: {changed}");
 
@@ -1826,7 +1826,7 @@ namespace tik4net.integrationtests
 
                 // Verify restoration
                 string finalComment;
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                     finalComment = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1")?.Comment.Value ?? "";
                 Console.WriteLine($"Final comment after restore: '{finalComment}'");
                 Assert.AreEqual(origComment, finalComment, "Comment should be restored to original");
@@ -2011,7 +2011,7 @@ namespace tik4net.integrationtests
                 client.Authenticate(host, WINBOX_PORT, user, pass);
 
                 string origComment;
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                 {
                     var eth = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1");
                     origComment = eth?.Comment.Value ?? "My comment";
@@ -2045,7 +2045,7 @@ namespace tik4net.integrationtests
 
                     // Check API
                     bool changed = false;
-                    using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                    using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                         changed = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1")?.Comment == probe;
                     Console.WriteLine($"  id={id}: ec=0 CHANGED={changed}");
 
@@ -2094,7 +2094,7 @@ namespace tik4net.integrationtests
                 client.Authenticate(host, WINBOX_PORT, user, pass);
 
                 string origComment;
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                     origComment = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1")?.Comment.Value ?? "My comment";
                 Console.WriteLine($"Original comment: '{origComment}'");
 
@@ -2138,7 +2138,7 @@ namespace tik4net.integrationtests
 
                     // Check API
                     bool changed = false;
-                    using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                    using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                         changed = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1")?.Comment == probe;
                     Console.WriteLine($"  setCmd=0x{setCmd:X}: ec=0 CHANGED={changed}");
                     if (changed)
@@ -2157,7 +2157,7 @@ namespace tik4net.integrationtests
                         try { client.RecvAndDecryptPublic(2000); } catch { }
                         // Verify restoration
                         string restored;
-                        using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                        using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                             restored = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1")?.Comment.Value ?? "";
                         Console.WriteLine($"Restored to: '{restored}'");
                         return;
@@ -2193,13 +2193,13 @@ namespace tik4net.integrationtests
                     bool changed = false;
                     if (ec == 0)
                     {
-                        using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                        using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                             changed = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1")?.Comment == probe;
                     }
                     Console.WriteLine($"  cmd=2 no-id: ec=0x{ec:X} changed={changed}");
                     if (changed)
                     {
-                        using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                        using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                         {
                             var eth = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1");
                             if (eth != null) { eth.Comment = origComment; api.Save(eth); }
@@ -2343,7 +2343,7 @@ namespace tik4net.integrationtests
                 client.Authenticate(host, WINBOX_PORT, user, pass);
 
                 string origComment;
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                     origComment = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1")?.Comment.Value ?? "My comment";
                 Console.WriteLine($"Original comment: '{origComment}'");
 
@@ -2369,7 +2369,7 @@ namespace tik4net.integrationtests
                     bool changed = false;
                     if (ec == 0)
                     {
-                        using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                        using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                             changed = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1")?.Comment == probe;
                     }
                     Console.WriteLine($"  A result: ec=0x{ec:X} CHANGED={changed}");
@@ -2405,7 +2405,7 @@ namespace tik4net.integrationtests
                     uint ec = fr.TryGetValue(0xFF0008, out var e) ? Convert.ToUInt32(e.Item2) : 0;
                     Console.WriteLine($"  B: ec=0x{ec:X} (ec=0 means Name field was accepted by handler)");
                     // Check if name changed (sanity - should remain "ether1")
-                    using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                    using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                     {
                         var eth = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "ether1");
                         Console.WriteLine($"  API name after B: '{eth?.Name}' comment: '{eth?.Comment}'");
@@ -2433,7 +2433,7 @@ namespace tik4net.integrationtests
                     Console.WriteLine($"  C (lo id=1): ec=0x{ec:X}");
                     if (ec == 0)
                     {
-                        using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                        using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                         {
                             var lo = api.LoadAll<Interface>().FirstOrDefault(i => i.Name == "lo");
                             Console.WriteLine($"  lo comment after C: '{lo?.Comment}'");

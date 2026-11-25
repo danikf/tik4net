@@ -35,7 +35,7 @@ namespace tik4net.integrationtests
                 string host = LabConfig.Get("host");
                 string user = LabConfig.Get("user");
                 string pass = LabConfig.Get("pass") ?? "";
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                     api.CreateCommand("/safe-mode/release").ExecuteNonQuery();
             }
             catch { /* nothing held, or API unavailable — ignore */ }

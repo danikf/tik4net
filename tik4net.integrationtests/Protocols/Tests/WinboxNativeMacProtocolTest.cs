@@ -24,7 +24,7 @@ namespace tik4net.integrationtests
         public static void EnableMacWinboxServer(TestContext _)
         {
             var (host, user, pass) = Cfg();
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
             {
                 try
                 {
@@ -81,7 +81,7 @@ namespace tik4net.integrationtests
             var (host, user, pass) = Cfg();
 
             string original;
-            using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+            using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                 original = api.LoadAll<Interface>().FirstOrDefault(i => i.DefaultName == "ether1")?.Comment.Value ?? "";
             Console.WriteLine($"Original: '{original}'");
 
@@ -97,7 +97,7 @@ namespace tik4net.integrationtests
                 Assert.AreEqual(testComment, e1v.Comment, "Comment should be updated via WinBox native MAC");
             }
 
-            using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+            using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
             {
                 var e1 = api.LoadAll<Interface>().First(i => i.DefaultName == "ether1");
                 e1.Comment = original;
@@ -114,7 +114,7 @@ namespace tik4net.integrationtests
             var (host, user, pass) = Cfg();
 
             string original;
-            using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+            using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                 original = api.LoadAll<Interface>().FirstOrDefault(i => i.DefaultName == "ether1")?.Comment.Value ?? "";
 
             const string testComment = "tik4net-winboxnativemac-safemode";
@@ -134,7 +134,7 @@ namespace tik4net.integrationtests
             }
 
             // Verify the committed change persisted (seen from a fresh API session), then restore.
-            using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+            using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
             {
                 var e1 = api.LoadAll<Interface>().First(i => i.DefaultName == "ether1");
                 Assert.AreEqual(testComment, e1.Comment, "released safe-mode change should persist");

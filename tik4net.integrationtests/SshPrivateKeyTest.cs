@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Ssh;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -34,7 +35,7 @@ namespace tik4net.integrationtests
             var key = new TestRsaKey();
             var stranger = new TestRsaKey();
 
-            using (var admin = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+            using (var admin = TikConnectionRegistry.Create(TikConnectionType.Api))
             {
                 admin.Open(host, LabConfig.Get("user"), LabConfig.Get("pass"));
                 admin.CreateCommandAndParameters("/user/add", "name", user, "group", "full",

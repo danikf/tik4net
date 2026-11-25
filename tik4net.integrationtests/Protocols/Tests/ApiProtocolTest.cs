@@ -1,5 +1,5 @@
 // ApiProtocolTest.cs — MikroTik API protocol: login + list interfaces + set/restore comment on ether1
-// Uses the production tik4net + tik4net.objects library (ConnectionFactory + O/R mapper).
+// Uses the production tik4net + tik4net.objects library (TikConnectionSetup + O/R mapper).
 // DataTestMethod variant covers all 4 transports (Api / ApiSsl / Rest / RestSsl) in one run.
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -7,6 +7,7 @@ using System;
 using System.Linq;
 using tik4net.Objects;
 using tik4net.Objects.Interface;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -23,7 +24,7 @@ namespace tik4net.integrationtests
             var user = LabConfig.Get("user");
             var pass = LabConfig.Get("pass") ?? "";
 
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
             {
                 var interfaces = conn.LoadAll<Interface>().ToList();
 
@@ -45,7 +46,7 @@ namespace tik4net.integrationtests
             var user = LabConfig.Get("user");
             var pass = LabConfig.Get("pass") ?? "";
 
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
             {
                 Login_ListInterfaces_SetComment_Body(conn);
             }
@@ -70,7 +71,7 @@ namespace tik4net.integrationtests
             Console.WriteLine($"=== Transport: {type} ===");
             try
             {
-                using (var conn = ConnectionFactory.CreateConnection(type))
+                using (var conn = TikConnectionRegistry.Create(type))
                 {
                     TestBase.ApplyLabPolicy(conn);   // two of the four rows are TLS against a self-signed cert
                     conn.Open(host, user, pass);

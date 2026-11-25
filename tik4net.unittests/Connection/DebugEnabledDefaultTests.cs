@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net;
 using tik4net.Ssh;
+using tik4net.Connection;
 
 namespace tik4net.unittests.Connection
 {
@@ -24,7 +25,7 @@ namespace tik4net.unittests.Connection
             Tik4NetSsh.Register();
             foreach (var type in Enum.GetValues(typeof(TikConnectionType)).Cast<TikConnectionType>())
             {
-                using (var conn = ConnectionFactory.CreateConnection(type))
+                using (var conn = TikConnectionRegistry.Create(type))
                     Assert.AreEqual(Debugger.IsAttached, conn.DebugEnabled, type.ToString());
             }
         }
@@ -32,7 +33,7 @@ namespace tik4net.unittests.Connection
         [TestMethod]
         public void AnExplicitSettingWins()
         {
-            using (var conn = ConnectionFactory.CreateConnection(TikConnectionType.Telnet))
+            using (var conn = TikConnectionRegistry.Create(TikConnectionType.Telnet))
             {
                 conn.DebugEnabled = !Debugger.IsAttached;
                 Assert.AreEqual(!Debugger.IsAttached, conn.DebugEnabled);

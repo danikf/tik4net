@@ -28,8 +28,8 @@ namespace tik4net
         /// (<c>print as-value</c>); Listen and Safe Mode are supported (polling), Streaming is not.
         /// The implementation lives in the satellite NuGet package <c>tik4net.ssh</c> (separate because
         /// of its <c>Renci.SshNet</c> dependency). Create it via <c>setup.CreateSshConnection()</c> or
-        /// <c>new tik4net.Ssh.SshConnection()</c>; to use it through <see cref="ConnectionFactory"/> call
-        /// <c>tik4net.Ssh.Tik4NetSsh.Register()</c> once at startup.
+        /// <c>new tik4net.Ssh.SshConnection()</c>, or with <c>setup.Create(TikConnectionType.Ssh)</c>, for which
+        /// referencing the package is enough: tik4net loads it by name the first time the type is asked for.
         /// Requires the <c>ssh</c> service to be enabled on the router (<c>/ip/service set ssh disabled=no</c>).
         /// </summary>
         Ssh,

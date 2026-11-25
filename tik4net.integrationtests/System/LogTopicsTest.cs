@@ -63,10 +63,7 @@ namespace tik4net.integrationtests
         /// </remarks>
         private static void WriteMarkerOverApi(string marker)
         {
-            using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api,
-                       LabConfig.Get("host"),
-                       LabConfig.Get("user"),
-                       LabConfig.Get("pass")))
+            using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(LabConfig.Get("host")), LabConfig.Get("user"), LabConfig.Get("pass")).Create(TikConnectionType.Api))
             {
                 api.LogInfo(marker);
             }

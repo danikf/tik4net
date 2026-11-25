@@ -7,6 +7,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Linq;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -57,7 +58,7 @@ namespace tik4net.integrationtests
         [TestCategory("Prerequisites")]
         public void Router_ApiService_IsEnabled()
         {
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, Host, User, Pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(Host), User, Pass).Create(TikConnectionType.Api))
             {
                 var version = conn.CreateCommand("/system/resource/print")
                                   .ExecuteSingleRow().GetResponseField("version");
@@ -75,7 +76,7 @@ namespace tik4net.integrationtests
         [TestCategory("Prerequisites")]
         public void Router_ApiSslService_IsEnabled()
         {
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, Host, User, Pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(Host), User, Pass).Create(TikConnectionType.Api))
             {
                 var svc = FindService(conn, "api-ssl");
                 if (svc == null) { Assert.Inconclusive("Service 'api-ssl' not found in /ip/service."); return; }
@@ -87,7 +88,7 @@ namespace tik4net.integrationtests
         [TestCategory("Prerequisites")]
         public void Router_ApiSslCertificate_IsConfigured()
         {
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, Host, User, Pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(Host), User, Pass).Create(TikConnectionType.Api))
             {
                 var svc = FindService(conn, "api-ssl");
                 if (svc == null) { Assert.Inconclusive("Service 'api-ssl' not found in /ip/service."); return; }
@@ -101,7 +102,7 @@ namespace tik4net.integrationtests
         {
             try
             {
-                using (var conn = ConnectionFactory.CreateConnection(TikConnectionType.ApiSsl))
+                using (var conn = TikConnectionRegistry.Create(TikConnectionType.ApiSsl))
                 {
                     TestBase.ApplyLabPolicy(conn);   // the lab CHR's certificate is self-signed
                     conn.Open(Host, User, Pass);
@@ -122,7 +123,7 @@ namespace tik4net.integrationtests
         [TestCategory("Prerequisites")]
         public void Router_TelnetService_IsEnabled()
         {
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, Host, User, Pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(Host), User, Pass).Create(TikConnectionType.Api))
             {
                 var svc = FindService(conn, "telnet");
                 if (svc == null) { Assert.Inconclusive("Service 'telnet' not found in /ip/service."); return; }
@@ -136,7 +137,7 @@ namespace tik4net.integrationtests
         [TestCategory("Prerequisites")]
         public void Router_WinboxService_IsEnabled()
         {
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, Host, User, Pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(Host), User, Pass).Create(TikConnectionType.Api))
             {
                 var svc = FindService(conn, "winbox");
                 if (svc == null) { Assert.Inconclusive("Service 'winbox' not found in /ip/service."); return; }
@@ -150,7 +151,7 @@ namespace tik4net.integrationtests
         [TestCategory("Prerequisites")]
         public void Router_RestService_IsEnabled()
         {
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, Host, User, Pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(Host), User, Pass).Create(TikConnectionType.Api))
             {
                 var svc = FindService(conn, "www");
                 if (svc == null) { Assert.Inconclusive("Service 'www' not found in /ip/service."); return; }
@@ -162,7 +163,7 @@ namespace tik4net.integrationtests
         [TestCategory("Prerequisites")]
         public void Router_RestSslService_IsEnabled()
         {
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, Host, User, Pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(Host), User, Pass).Create(TikConnectionType.Api))
             {
                 var svc = FindService(conn, "www-ssl");
                 if (svc == null) { Assert.Inconclusive("Service 'www-ssl' not found in /ip/service."); return; }
@@ -174,7 +175,7 @@ namespace tik4net.integrationtests
         [TestCategory("Prerequisites")]
         public void Router_RestSslCertificate_IsConfigured()
         {
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, Host, User, Pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(Host), User, Pass).Create(TikConnectionType.Api))
             {
                 var svc = FindService(conn, "www-ssl");
                 if (svc == null) { Assert.Inconclusive("Service 'www-ssl' not found in /ip/service."); return; }
@@ -188,7 +189,7 @@ namespace tik4net.integrationtests
         [TestCategory("Prerequisites")]
         public void Router_MacTelnetServer_IsEnabled()
         {
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, Host, User, Pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(Host), User, Pass).Create(TikConnectionType.Api))
             {
                 try
                 {

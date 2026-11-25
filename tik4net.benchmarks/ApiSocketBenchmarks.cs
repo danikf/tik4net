@@ -27,7 +27,7 @@ namespace tik4net.Benchmarks
         public void Setup()
         {
             _router = new LoopbackApiRouter(FirewallRows.Rows(RowCount));
-            _connection = ConnectionFactory.OpenConnection(TikConnectionType.Api, "127.0.0.1", _router.Port, "admin", "");
+            _connection = new TikConnectionSetup(TikRouterAddress.FromHost("127.0.0.1"), "admin", "") { Port = _router.Port }.Create(TikConnectionType.Api);
         }
 
         [GlobalCleanup]

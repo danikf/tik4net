@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Cli;
 using tik4net.unittests.Cli;
+using tik4net.Connection;
 
 namespace tik4net.unittests.Connection
 {
@@ -183,7 +184,7 @@ namespace tik4net.unittests.Connection
             {
                 if (type == TikConnectionType.Ssh) continue; // satellite package, not referenced here
 
-                using (var conn = ConnectionFactory.CreateConnection(type))
+                using (var conn = TikConnectionRegistry.Create(type))
                 {
                     bool flag = conn.Supports(TikConnectionCapability.RawCommand);
                     bool iface = conn is ITikRawSentenceConnection;
@@ -203,7 +204,7 @@ namespace tik4net.unittests.Connection
             foreach (var type in new[] { TikConnectionType.Rest, TikConnectionType.RestSsl,
                                          TikConnectionType.WinboxNative, TikConnectionType.WinboxNativeMac })
             {
-                using (var conn = ConnectionFactory.CreateConnection(type))
+                using (var conn = TikConnectionRegistry.Create(type))
                 {
                     Assert.IsFalse(conn.Supports(TikConnectionCapability.RawCommand), type.ToString());
                     // Absent, not present-and-throwing: there is no CallCommandSync, and no CreateRawCommand (which
@@ -243,7 +244,7 @@ namespace tik4net.unittests.Connection
             {
                 if (type == TikConnectionType.Ssh) continue; // satellite package, not referenced here
 
-                using (var conn = ConnectionFactory.CreateConnection(type))
+                using (var conn = TikConnectionRegistry.Create(type))
                 {
                     bool flag = conn.Supports(TikConnectionCapability.RawCommand);
 

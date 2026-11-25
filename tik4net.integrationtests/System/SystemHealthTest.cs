@@ -3,6 +3,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Objects;
 using tik4net.Objects.System;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -59,7 +60,7 @@ namespace tik4net.integrationtests
             string user = LabConfig.Get("user");
             string pass = LabConfig.Get("pass") ?? "";
 
-            using (var apiConnection = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+            using (var apiConnection = TikConnectionRegistry.Create(TikConnectionType.Api))
             {
                 apiConnection.Open(host, user, pass);
                 var viaApi = apiConnection.LoadSingle<SystemHealth>();
@@ -88,7 +89,7 @@ namespace tik4net.integrationtests
             string user = LabConfig.Get("user");
             string pass = LabConfig.Get("pass") ?? "";
 
-            using (var apiConnection = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+            using (var apiConnection = TikConnectionRegistry.Create(TikConnectionType.Api))
             {
                 apiConnection.Open(host, user, pass);
                 string original = apiConnection.LoadSingle<SystemHealth>().StateAfterReboot.Value;

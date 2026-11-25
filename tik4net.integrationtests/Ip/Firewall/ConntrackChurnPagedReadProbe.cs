@@ -22,6 +22,7 @@ using System.Net.Sockets;
 using System.Threading;
 using tik4net.Objects;
 using tik4net.Objects.Ip.Firewall;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -65,7 +66,7 @@ namespace tik4net.integrationtests
                     Log($"══ conntrack paged read under churn — {transport}, page {page}, {pps} datagrams/s ══");
                     Thread.Sleep(12000);   // past one udp-timeout, so rows are expiring as fast as they arrive
 
-                    using (ITikConnection connection = ConnectionFactory.CreateConnection(transport))
+                    using (ITikConnection connection = TikConnectionRegistry.Create(transport))
                     {
                         string mac = LabConfig.Get("routerMac");
                         if (!string.IsNullOrEmpty(mac) && connection is ITikMacLayerConnection macConn)

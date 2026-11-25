@@ -73,6 +73,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using tik4net;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -95,7 +96,7 @@ namespace tik4net.integrationtests
 
         private static ITikConnection Open(TikConnectionType type)
         {
-            var conn = ConnectionFactory.CreateConnection(type);
+            var conn = TikConnectionRegistry.Create(type);
             string mac = LabConfig.Get("routerMac");
             if (!string.IsNullOrEmpty(mac))
             {

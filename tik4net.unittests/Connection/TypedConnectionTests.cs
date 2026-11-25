@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using tik4net.Connection;
 
 namespace tik4net.unittests.Connection
 {
@@ -39,7 +40,7 @@ namespace tik4net.unittests.Connection
             var wrong = new List<string>();
 
             foreach (var kv in Expected)
-                using (var conn = ConnectionFactory.CreateConnection(kv.Key))
+                using (var conn = TikConnectionRegistry.Create(kv.Key))
                     foreach (var iface in kv.Value)
                         if (!iface.IsInstanceOfType(conn))
                             wrong.Add($"{kv.Key} does not implement {iface.Name}");
@@ -65,7 +66,7 @@ namespace tik4net.unittests.Connection
         [TestMethod]
         public void RestCarriesNeitherRawNorSafeMode()
         {
-            using (var rest = ConnectionFactory.CreateConnection(TikConnectionType.Rest))
+            using (var rest = TikConnectionRegistry.Create(TikConnectionType.Rest))
             {
                 Assert.IsFalse(rest is ITikRawSentenceConnection, "no command language of its own");
                 Assert.IsFalse(rest is ITikSafeModeConnection, "stateless — no session to bind a rollback to");
@@ -80,7 +81,7 @@ namespace tik4net.unittests.Connection
             {
                 if (type == TikConnectionType.Ssh) continue;
 
-                using (var conn = ConnectionFactory.CreateConnection(type))
+                using (var conn = TikConnectionRegistry.Create(type))
                 {
                     bool isApi = type == TikConnectionType.Api || type == TikConnectionType.ApiSsl;
                     Assert.AreEqual(isApi, conn is ITikTaggedConnection, type.ToString());
@@ -98,7 +99,7 @@ namespace tik4net.unittests.Connection
             {
                 if (type == TikConnectionType.Ssh) continue;
 
-                using (var conn = ConnectionFactory.CreateConnection(type))
+                using (var conn = TikConnectionRegistry.Create(type))
                     Assert.AreEqual(macTypes.Contains(type), conn is ITikMacLayerConnection, type.ToString());
             }
         }
@@ -128,7 +129,7 @@ namespace tik4net.unittests.Connection
             foreach (var pair in Expected)
                 foreach (Type typed in pair.Value)
                     if (expected.TryGetValue(typed, out var facets))
-                        using (var conn = ConnectionFactory.CreateConnection(pair.Key))
+                        using (var conn = TikConnectionRegistry.Create(pair.Key))
                             foreach (Type facet in facets)
                                 Assert.IsTrue(facet.IsInstanceOfType(conn), pair.Key + " should implement " + facet.Name);
 
@@ -154,7 +155,7 @@ namespace tik4net.unittests.Connection
             {
                 if (type == TikConnectionType.Ssh) continue;
 
-                using (var conn = ConnectionFactory.CreateConnection(type))
+                using (var conn = TikConnectionRegistry.Create(type))
                 {
                     Assert.AreEqual(conn.Supports(TikConnectionCapability.RawCommand),
                         conn is ITikRawSentenceConnection, $"{type}: RawCommand vs ITikRawSentenceConnection");

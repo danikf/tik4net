@@ -3,6 +3,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Objects;
 using tik4net.Objects.Interface.Wireless;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -32,7 +33,7 @@ namespace tik4net.integrationtests
 
         private static ITikConnection OpenApi()
         {
-            var api = ConnectionFactory.CreateConnection(TikConnectionType.Api);
+            var api = TikConnectionRegistry.Create(TikConnectionType.Api);
             api.Open(LabConfig.Get("host"),
                      LabConfig.Get("user"),
                      LabConfig.Get("pass") ?? "");

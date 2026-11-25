@@ -14,6 +14,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Linq;
 using tik4net;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -40,13 +41,13 @@ namespace tik4net.integrationtests
             var (host, user, pass) = Cfg();
 
             int apiRows, nativeRows;
-            using (var api = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+            using (var api = TikConnectionRegistry.Create(TikConnectionType.Api))
             {
                 api.Open(host, user, pass);
                 apiRows = api.CreateCommand("/log/print").ExecuteList().Count();
             }
 
-            using (var native = ConnectionFactory.CreateConnection(TikConnectionType.WinboxNative))
+            using (var native = TikConnectionRegistry.Create(TikConnectionType.WinboxNative))
             {
                 native.Open(host, user, pass);
                 nativeRows = native.CreateCommand("/log/print").ExecuteList().Count();

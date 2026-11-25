@@ -10,6 +10,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Linq;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -45,7 +46,7 @@ namespace tik4net.integrationtests
         {
             try
             {
-                using (var conn = ConnectionFactory.CreateConnection(TikConnectionType.Ssh))
+                using (var conn = TikConnectionRegistry.Create(TikConnectionType.Ssh))
                 {
                     conn.Open(Host, user, pass);
 

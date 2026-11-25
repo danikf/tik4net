@@ -3,6 +3,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Renci.SshNet;
 using tik4net.Ssh;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -38,7 +39,7 @@ namespace tik4net.integrationtests
 
         private static ITikConnection Admin()
         {
-            var admin = ConnectionFactory.CreateConnection(TikConnectionType.Api);
+            var admin = TikConnectionRegistry.Create(TikConnectionType.Api);
             admin.Open(Host, LabConfig.Get("user"), LabConfig.Get("pass"));
             return admin;
         }

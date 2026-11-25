@@ -110,7 +110,8 @@ to paper over an unproven gap.**
 ### One entry point, and one place an option is applied
 
 `TikConnectionSetup` is the entry point; `ConnectionFactory` is a compatibility shim over the same
-registry that hands out connections with their own defaults and no options. **Apply options through
+registry that hands out connections with their own defaults and no options, and its create/open members
+are `[Obsolete]` (warning). Tests that need a bare transport call `TikConnectionRegistry.Create`. **Apply options through
 `TikConnectionSetup.ApplyTo` rather than copying properties by hand** — a transport declares what it can
 honour by implementing `ITikTlsConnection` / `ITikMacLayerConnection` / `ITikCancellationModeConnection`,
 and the option matrix in `tik4net.unittests` fails when a new option or transport skips that route.

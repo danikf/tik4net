@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using tik4net.Connection;
 
 namespace tik4net.unittests
 {
@@ -92,7 +93,7 @@ namespace tik4net.unittests
             var wrong = new List<string>();
             foreach (var kv in Expected)
             {
-                using (var conn = ConnectionFactory.CreateConnection(kv.Key))
+                using (var conn = TikConnectionRegistry.Create(kv.Key))
                 {
                     var actual = (conn as ITikConnectionCapabilities)?.Capabilities;
                     if (actual != kv.Value)

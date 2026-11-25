@@ -71,7 +71,7 @@ namespace tik4net.integrationtests
                 var m2Names = records.Select(r => Str(r, KEY_NAME))
                                      .Where(n => !string.IsNullOrEmpty(n)).OrderBy(n => n).ToList();
 
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                 {
                     var apiNames = api.LoadAll<Interface>().Select(i => i.Name).OrderBy(n => n).ToList();
                     Console.WriteLine($"M2 names : {string.Join(", ", m2Names)}");
@@ -196,7 +196,7 @@ namespace tik4net.integrationtests
                 Console.WriteLine($"comment (sfe0009) before = '{m2CommentBefore}'");
 
                 string original;
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                     original = api.LoadAll<Interface>().First(i => i.Name == "ether1").Comment.Value ?? "";
                 Console.WriteLine($"comment (API) before = '{original}'");
 
@@ -205,7 +205,7 @@ namespace tik4net.integrationtests
                 Console.WriteLine($"set status = 0x{st:X}");
                 Assert.AreEqual(0, st, "set should return status 0");
 
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                 {
                     string after = api.LoadAll<Interface>().First(i => i.Name == "ether1").Comment.Value ?? "";
                     Console.WriteLine($"comment (API) after set = '{after}'");
@@ -214,7 +214,7 @@ namespace tik4net.integrationtests
                     Assert.AreEqual(test, after, "Native set must change the comment seen by the API.");
                 }
 
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                 {
                     string restored = api.LoadAll<Interface>().First(i => i.Name == "ether1").Comment.Value ?? "";
                     Console.WriteLine($"comment (API) restored = '{restored}'");

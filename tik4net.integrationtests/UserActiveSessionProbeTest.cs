@@ -48,6 +48,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -109,7 +110,7 @@ namespace tik4net.integrationtests
         private static ITikConnection OpenOne(TikConnectionType type)
         {
             var (host, user, pass) = Cfg();
-            var conn = ConnectionFactory.CreateConnection(type);
+            var conn = TikConnectionRegistry.Create(type);
             TestBase.ApplyLabPolicy(conn);   // MAC coordinates + the lab's self-signed certificate
             conn.Open(host, user, pass);
             return conn;
@@ -120,7 +121,7 @@ namespace tik4net.integrationtests
         {
             tik4net.Ssh.Tik4NetSsh.Register();
 
-            using (var monitor = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+            using (var monitor = TikConnectionRegistry.Create(TikConnectionType.Api))
             {
                 var (host, user, pass) = Cfg();
                 monitor.Open(host, user, pass);
@@ -210,7 +211,7 @@ namespace tik4net.integrationtests
             int watchMinutes = int.Parse(
                 Environment.GetEnvironmentVariable("TIK4NET_WATCH_MINUTES") ?? "45");
 
-            using (var monitor = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+            using (var monitor = TikConnectionRegistry.Create(TikConnectionType.Api))
             {
                 var (host, user, pass) = Cfg();
                 monitor.Open(host, user, pass);

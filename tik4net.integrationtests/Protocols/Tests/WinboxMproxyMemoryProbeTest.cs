@@ -29,6 +29,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -55,7 +56,7 @@ namespace tik4net.integrationtests
         private static long FreeMemory()
         {
             var (host, user, pass) = Cfg();
-            using (var conn = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+            using (var conn = TikConnectionRegistry.Create(TikConnectionType.Api))
             {
                 conn.Open(host, user, pass);
                 var row = conn.CreateCommandAndParameters("/system/resource/print").ExecuteSingleRow();

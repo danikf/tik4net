@@ -36,6 +36,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using tik4net.Diagnostics;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -114,7 +115,7 @@ namespace tik4net.integrationtests
 
         private static ITikConnection Open(TikConnectionType type)
         {
-            var conn = ConnectionFactory.CreateConnection(type);
+            var conn = TikConnectionRegistry.Create(type);
             string mac = LabConfig.Get("routerMac");
             if (!string.IsNullOrEmpty(mac) && conn is ITikMacLayerConnection macConn)
                 macConn.RouterMac = mac;

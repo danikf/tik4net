@@ -466,7 +466,7 @@ namespace tik4net.integrationtests
                 Assert.IsNotNull(mine, "the rule '" + kv.Key + "' is not readable over the transport under test");
 
                 string reference;
-                using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+                using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
                 {
                     var cmd = api.CreateCommand(Path + "/print");
                     cmd.AddParameter("comment", kv.Key, TikCommandParameterFormat.Filter);

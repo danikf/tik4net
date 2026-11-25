@@ -5,6 +5,8 @@ using tik4net;
 using tik4net.Api;
 using tik4net.Ssh;
 
+#pragma warning disable CS0618 // the obsolete factory is the subject of these tests
+
 namespace tik4net.unittests.Connection
 {
     /// <summary>

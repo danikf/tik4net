@@ -6,6 +6,7 @@ using System.Text;
 using tik4net.Objects;
 using tik4net.Objects.Interface;
 using tik4net.Objects.Interface.Ethernet;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -41,7 +42,7 @@ namespace tik4net.integrationtests
             string user = LabConfig.Get("user");
             string pass = LabConfig.Get("pass") ?? "";
 
-            using (var apiConnection = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+            using (var apiConnection = TikConnectionRegistry.Create(TikConnectionType.Api))
             {
                 apiConnection.Open(host, user, pass);
                 var viaApi = apiConnection.LoadAll<InterfaceEthernet>().ToList();
@@ -81,7 +82,7 @@ namespace tik4net.integrationtests
             string user = LabConfig.Get("user");
             string pass = LabConfig.Get("pass") ?? "";
 
-            using (var apiConnection = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+            using (var apiConnection = TikConnectionRegistry.Create(TikConnectionType.Api))
             {
                 apiConnection.Open(host, user, pass);
                 var apiBefore = apiConnection.LoadAll<InterfaceEthernet>().Single(e => e.Name == TestConstants.Interface);
@@ -132,7 +133,7 @@ namespace tik4net.integrationtests
             string user = LabConfig.Get("user");
             string pass = LabConfig.Get("pass") ?? "";
 
-            using (var apiConnection = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+            using (var apiConnection = TikConnectionRegistry.Create(TikConnectionType.Api))
             {
                 apiConnection.Open(host, user, pass);
                 var apiBefore = apiConnection.LoadAll<InterfaceEthernet>().Single(e => e.Name == TestConstants.Interface);
@@ -178,7 +179,7 @@ namespace tik4net.integrationtests
                 return cmd.ExecuteSingleRow();
             }
 
-            using (var apiConnection = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+            using (var apiConnection = TikConnectionRegistry.Create(TikConnectionType.Api))
             {
                 apiConnection.Open(host, user, pass);
                 string apiValue = Row(apiConnection).GetResponseField("arp-timeout");

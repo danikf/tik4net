@@ -21,6 +21,7 @@ using System.Linq;
 using tik4net.Objects;
 using tik4net.Objects.Ip.Firewall;
 using tik4net.Objects.Queue;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -57,7 +58,7 @@ namespace tik4net.integrationtests
                 var transport = (TikConnectionType)Enum.Parse(typeof(TikConnectionType), name.Trim(), ignoreCase: true);
                 Log("");
                 Log($"══ {transport} — {reads} read(s) of each table ══");
-                using (ITikConnection connection = ConnectionFactory.CreateConnection(transport))
+                using (ITikConnection connection = TikConnectionRegistry.Create(transport))
                 {
                     string mac = LabConfig.Get("routerMac");
                     if (!string.IsNullOrEmpty(mac) && connection is ITikMacLayerConnection macConn)

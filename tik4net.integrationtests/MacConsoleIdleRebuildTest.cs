@@ -70,8 +70,7 @@ namespace tik4net.integrationtests
                 // The dropped session rolled Safe Mode back on the router. Release any hold that outlives it.
                 try
                 {
-                    using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api,
-                        LabConfig.Get("host"), LabConfig.Get("user"), LabConfig.Get("pass") ?? ""))
+                    using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(LabConfig.Get("host")), LabConfig.Get("user"), LabConfig.Get("pass") ?? "").Create(TikConnectionType.Api))
                         api.CreateCommand("/safe-mode/release").ExecuteNonQuery();
                 }
                 catch { /* nothing held */ }

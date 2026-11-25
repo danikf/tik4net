@@ -37,6 +37,7 @@ using tik4net.Diagnostics;
 using tik4net.Objects;
 using tik4net.Objects.Ip.Firewall;
 using tik4net.Winbox;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -153,7 +154,7 @@ namespace tik4net.integrationtests
                     var sw = Stopwatch.StartNew();
                     try
                     {
-                        using (ITikConnection connection = ConnectionFactory.CreateConnection(
+                        using (ITikConnection connection = TikConnectionRegistry.Create(
                                    TikConnectionType.WinboxNative))
                         {
                             connection.Open(LabConfig.Get("host"),
@@ -570,7 +571,7 @@ namespace tik4net.integrationtests
             var sw = Stopwatch.StartNew();
             long lastTick = 0;
 
-            using (ITikConnection connection = ConnectionFactory.CreateConnection(leg))
+            using (ITikConnection connection = TikConnectionRegistry.Create(leg))
             {
                 string mac = LabConfig.Get("routerMac");
                 if (!string.IsNullOrEmpty(mac) && connection is ITikMacLayerConnection macConn)

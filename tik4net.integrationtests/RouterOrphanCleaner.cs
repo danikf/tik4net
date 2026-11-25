@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -137,7 +138,7 @@ namespace tik4net.integrationtests
             ITikConnection conn;
             try
             {
-                conn = ConnectionFactory.CreateConnection(TikConnectionType.Api);
+                conn = TikConnectionRegistry.Create(TikConnectionType.Api);
                 conn.Open(host, user, pass);
             }
             catch

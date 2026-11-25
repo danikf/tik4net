@@ -5,7 +5,7 @@ namespace tik4net.integrationtests
     /// <summary>
     /// Assembly-wide test setup. Registers satellite transports (SSH lives in tik4net.ssh, which core
     /// cannot reference) so the generic suite can reach them via
-    /// <see cref="ConnectionFactory.CreateConnection"/> when <c>tik.connectionType=Ssh</c> is selected
+    /// <c>TikConnectionRegistry.Create</c> when <c>tik.connectionType=Ssh</c> is selected
     /// through a runsettings file, then sweeps any leftover test residue off the router so a prior run's
     /// orphans cannot collide with this one (see <see cref="RouterOrphanCleaner"/>).
     /// </summary>

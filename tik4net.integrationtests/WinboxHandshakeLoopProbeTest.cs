@@ -121,7 +121,7 @@ namespace tik4net.integrationtests
 
         private static ITikConnection OpenOne(TikConnectionType type)
         {
-            var conn = ConnectionFactory.CreateConnection(type);
+            var conn = TikConnectionRegistry.Create(type);
             string mac = LabConfig.Get("routerMac");
             if (!string.IsNullOrEmpty(mac))
             {
@@ -490,7 +490,7 @@ namespace tik4net.integrationtests
             error = null;
             try
             {
-                using (var conn = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+                using (var conn = TikConnectionRegistry.Create(TikConnectionType.Api))
                 {
                     conn.Open(LabConfig.Get("host"),
                               LabConfig.Get("user"),

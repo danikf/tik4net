@@ -29,7 +29,7 @@ namespace tik4net.integrationtests
             var user = LabConfig.Get("user");
             var pass = LabConfig.Get("pass") ?? "";
 
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
             {
                 try
                 {

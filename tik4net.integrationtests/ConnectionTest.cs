@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -16,7 +17,7 @@ namespace tik4net.integrationtests
 
         private static ITikConnection CreateOpenedConnection(TikConnectionType? connectionTypeOverride = null, string hostOverride = null, string userOverride = null, string passwordOverride = null)
         {
-            var result = ConnectionFactory.CreateConnection(connectionTypeOverride ?? DEFAULT_CONNECTION_TYPE);
+            var result = TikConnectionRegistry.Create(connectionTypeOverride ?? DEFAULT_CONNECTION_TYPE);
             TestBase.ApplyLabPolicy(result);   // one of these tests opens API-SSL against a self-signed cert
             result.Open(hostOverride ?? LabConfig.Get("host"),
                 userOverride ?? LabConfig.Get("user"),
@@ -182,7 +183,7 @@ namespace tik4net.integrationtests
         [ExpectedException(typeof(TikConnectionReceiveTimeoutException))]
         public void ReceiveTimeoutWillThrowExceptionWhenShortTimeout()
         {
-            using (var connection = ConnectionFactory.CreateConnection(DEFAULT_CONNECTION_TYPE))
+            using (var connection = TikConnectionRegistry.Create(DEFAULT_CONNECTION_TYPE))
             {
                 connection.Open(LabConfig.Get("host"), LabConfig.Get("user"), LabConfig.Get("pass"));
                 connection.ReceiveTimeout = TimeSpan.FromMilliseconds(1); //very short timeout
@@ -206,7 +207,7 @@ namespace tik4net.integrationtests
         [SafeInParallelLegs]
         public void OpenConnectionToUnaccessibleAddressThrowsExceptionAfterTimeout()
         {
-            using (var connection = ConnectionFactory.CreateConnection(DEFAULT_CONNECTION_TYPE))
+            using (var connection = TikConnectionRegistry.Create(DEFAULT_CONNECTION_TYPE))
             {
                 connection.ReceiveTimeout = TimeSpan.FromMilliseconds(500); //wait for 2x 500ms
                 connection.Open("192.168.99.1" /*Not accessible IP*/, LabConfig.Get("user"), LabConfig.Get("pass"));
@@ -230,7 +231,7 @@ namespace tik4net.integrationtests
                 {
                     Task.Run(async () =>
                         {
-                            using (var connection = ConnectionFactory.CreateConnection(DEFAULT_CONNECTION_TYPE))
+                            using (var connection = TikConnectionRegistry.Create(DEFAULT_CONNECTION_TYPE))
                             {
                                 connection.ReceiveTimeout = TimeSpan.FromMilliseconds(timeouts[attempt]);
                                 await connection.OpenAsync(LabConfig.Get("host"), LabConfig.Get("user"), LabConfig.Get("pass"));
@@ -254,7 +255,7 @@ namespace tik4net.integrationtests
         {
             Task.Run(async () =>
             {
-                using (var connection = ConnectionFactory.CreateConnection(DEFAULT_CONNECTION_TYPE))
+                using (var connection = TikConnectionRegistry.Create(DEFAULT_CONNECTION_TYPE))
                 {
                     await connection.OpenAsync(LabConfig.Get("host"), LabConfig.Get("user"), LabConfig.Get("pass"));
                     connection.ReceiveTimeout = TimeSpan.FromMilliseconds(1); //very short timeout + using async version

@@ -25,9 +25,10 @@ namespace tik4net
     /// for it. There is no third case where a value is set here and quietly dropped.
     /// </para>
     /// <para>
-    /// <see cref="ConnectionFactory"/> remains as a compatibility shim over the same machinery. It creates
-    /// connections with their <b>own defaults</b> — it has no options object — which is the reason to prefer
-    /// this class in new code.
+    /// <see cref="ConnectionFactory"/> remains as a compatibility shim over the same machinery, and its create
+    /// and open members are marked <c>[Obsolete]</c> (a warning): its short overloads have no
+    /// options object, so a connection from them carries the transport's <b>own defaults</b>. Each warning
+    /// names the call on this class that replaces it.
     /// </para>
     /// <para>
     /// The router is named by a <see cref="TikRouterAddress"/> — a host, a MAC, or both. A MAC-only setup is

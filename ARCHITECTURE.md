@@ -521,7 +521,9 @@ drift into applying different defaults. The short overloads
 transport defaults in place; `OpenConnection(TikConnectionType, TikConnectionSetup)` and
 `CreateConnection(TikConnectionType, TikConnectionSetup)` take a setup and apply it in full, so
 `ConnectionFactory` code can state an option without being restructured. `RegisterConnectionFactory` is
-also here — it is how the SSH satellite plugs itself in. Prefer `TikConnectionSetup` directly in new code.
+also here — it is how the SSH satellite plugs itself in. Every member except `RegisterConnectionFactory` is
+`[Obsolete]` as a warning whose message names the `TikConnectionSetup` call that replaces it, so new code
+finds one entry point.
 `CreateConnection(TikConnectionType)` is the one member that cannot route through a setup, because a setup
 is built around the router address and that overload is not told one.
 

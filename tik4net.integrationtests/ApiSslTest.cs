@@ -3,6 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Text;
 using tik4net.Objects.Interface;
 using tik4net.Objects;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -20,7 +21,7 @@ namespace tik4net.integrationtests
         [TestInitialize]
         public void Init()
         {
-            _connection = ConnectionFactory.CreateConnection(TikConnectionType.ApiSsl);
+            _connection = TikConnectionRegistry.Create(TikConnectionType.ApiSsl);
             TestBase.ApplyLabPolicy(_connection);   // the lab CHR's certificate is self-signed
             _connection.Open(LabConfig.Get("host"), LabConfig.Get("user"),
                 LabConfig.Get("pass"));

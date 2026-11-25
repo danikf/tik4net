@@ -19,6 +19,12 @@ namespace tik4net
     /// arrive through.
     /// </para>
     /// <para>
+    /// The create and open members are <c>[Obsolete]</c> as a <b>warning</b>, so that new code
+    /// finds one entry point; existing code keeps compiling and behaves as before. Each warning names the
+    /// <see cref="TikConnectionSetup"/> call that replaces the member. <see cref="RegisterConnectionFactory"/>
+    /// is not obsolete: nothing else replaces a registered SSH factory.
+    /// </para>
+    /// <para>
     /// When you have a setup already, hand it over:
     /// <see cref="OpenConnection(TikConnectionType, TikConnectionSetup)"/> takes one and applies it in full.
     /// That overload is the reason this class is not a dead end — code written against
@@ -36,6 +42,15 @@ namespace tik4net
     /// </remarks>
     public static class ConnectionFactory
     {
+        // The messages name the replacement call, so a caller can rewrite the line from the warning alone.
+        private const string ObsoletePrefix = "ConnectionFactory is a compatibility shim over TikConnectionSetup, the one entry point. ";
+        private const string ObsoleteOpen = ObsoletePrefix + "Use new TikConnectionSetup(host, user, password).Create(connectionType); a port is setup.Port.";
+        private const string ObsoleteOpenAsync = ObsoletePrefix + "Use new TikConnectionSetup(host, user, password).CreateAsync(connectionType); a port is setup.Port.";
+        private const string ObsoleteWithSetup = ObsoletePrefix + "Use setup.Create(connectionType).";
+        private const string ObsoleteWithSetupAsync = ObsoletePrefix + "Use setup.CreateAsync(connectionType).";
+        private const string ObsoleteWithSetupUnopened = ObsoletePrefix + "Use setup.CreateUnopened(connectionType).";
+        private const string ObsoleteCreateUnopened = ObsoletePrefix + "Use new TikConnectionSetup(host, user, password).CreateUnopened(connectionType), then setup.Open(connection).";
+
         /// <summary>
         /// Registers a factory for <see cref="TikConnectionType.Ssh"/>, the one type implemented in a satellite package
         /// (<c>tik4net.ssh</c>, which core cannot reference because of its <c>Renci.SshNet</c> dependency); thereafter
@@ -80,6 +95,7 @@ namespace tik4net
         /// is not part of the application, or the value is not a declared <see cref="TikConnectionType"/>.
         /// </exception>
         /// <seealso cref="ITikConnection.Open(string, string, string)"/>
+        [Obsolete(ObsoleteCreateUnopened)]
         public static ITikConnection CreateConnection(TikConnectionType connectionType)
             => TikConnectionRegistry.Create(connectionType);
 
@@ -95,6 +111,7 @@ namespace tik4net
         /// The setup does not carry the coordinate this transport addresses the router by — a host for the
         /// IP transports, a host or a MAC for the MAC-layer ones.
         /// </exception>
+        [Obsolete(ObsoleteWithSetupUnopened)]
         public static ITikConnection CreateConnection(TikConnectionType connectionType, TikConnectionSetup setup)
         {
             Guard.ArgumentNotNull(setup, nameof(setup));
@@ -113,6 +130,7 @@ namespace tik4net
         /// <exception cref="TikConnectionLoginException">Invalid credentials.</exception>
         /// <exception cref="System.Net.Sockets.SocketException">Network connection failed.</exception>
         /// <exception cref="TikCommandTrapException">Some other Tik4Net error.</exception>
+        [Obsolete(ObsoleteOpen)]
         public static ITikConnection OpenConnection(TikConnectionType connectionType, string host, string user, string password)
             => SetupFor(host, null, user, password).Create(connectionType);
 
@@ -129,6 +147,7 @@ namespace tik4net
         /// <exception cref="TikConnectionLoginException">Invalid credentials.</exception>
         /// <exception cref="System.Net.Sockets.SocketException">Network connection failed.</exception>
         /// <exception cref="TikCommandTrapException">Some other Tik4Net error.</exception>
+        [Obsolete(ObsoleteOpen)]
         public static ITikConnection OpenConnection(TikConnectionType connectionType, string host, int port, string user, string password)
             => SetupFor(host, port, user, password).Create(connectionType);
 
@@ -147,6 +166,7 @@ namespace tik4net
         /// <exception cref="TikConnectionLoginException">Invalid credentials.</exception>
         /// <exception cref="System.Net.Sockets.SocketException">Network connection failed.</exception>
         /// <exception cref="TikCommandTrapException">Some other Tik4Net error.</exception>
+        [Obsolete(ObsoleteWithSetup)]
         public static ITikConnection OpenConnection(TikConnectionType connectionType, TikConnectionSetup setup)
         {
             Guard.ArgumentNotNull(setup, nameof(setup));
@@ -167,6 +187,7 @@ namespace tik4net
         /// <seealso cref="TikConnectionLoginException">Invalid credentials.</seealso>
         /// <seealso cref="System.Net.Sockets.SocketException">Network connection failed.</seealso>
         /// <seealso cref="TikCommandTrapException">Some other Tik4Net error.</seealso>
+        [Obsolete(ObsoleteOpenAsync)]
         public static Task<ITikConnection> OpenConnectionAsync(TikConnectionType connectionType, string host, string user, string password,
             CancellationToken cancellationToken = default)
             => SetupFor(host, null, user, password).CreateAsync(connectionType, cancellationToken);
@@ -186,6 +207,7 @@ namespace tik4net
         /// <seealso cref="TikConnectionLoginException">Invalid credentials.</seealso>
         /// <seealso cref="System.Net.Sockets.SocketException">Network connection failed.</seealso>
         /// <seealso cref="TikCommandTrapException">Some other Tik4Net error.</seealso>
+        [Obsolete(ObsoleteOpenAsync)]
         public static Task<ITikConnection> OpenConnectionAsync(TikConnectionType connectionType, string host, int port, string user, string password,
             CancellationToken cancellationToken = default)
             => SetupFor(host, port, user, password).CreateAsync(connectionType, cancellationToken);
@@ -198,6 +220,7 @@ namespace tik4net
         /// <param name="setup">Router coordinates and connection options.</param>
         /// <param name="cancellationToken">Cancels the open; how far it reaches is the transport's answer.</param>
         /// <returns>Opened instance of mikrotik Connection.</returns>
+        [Obsolete(ObsoleteWithSetupAsync)]
         public static Task<ITikConnection> OpenConnectionAsync(TikConnectionType connectionType, TikConnectionSetup setup,
             CancellationToken cancellationToken = default)
         {

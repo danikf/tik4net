@@ -5,6 +5,7 @@ using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net;
 using tik4net.Ssh;
+using tik4net.Connection;
 
 namespace tik4net.unittests.Connection
 {
@@ -468,7 +469,7 @@ namespace tik4net.unittests.Connection
             // The interface and the capability flag answer the same question, and a caller may use either.
             foreach (var type in AllTransports)
             {
-                using (var conn = ConnectionFactory.CreateConnection(type))
+                using (var conn = TikConnectionRegistry.Create(type))
                     Assert.AreEqual(conn.Supports(TikConnectionCapability.SafeMode),
                         conn is ITikSafeModeConnection, type.ToString());
             }
@@ -498,7 +499,7 @@ namespace tik4net.unittests.Connection
             // did not throw on the way out. The shim is gone and the guarantee got stronger — REST does not
             // implement ITikSafeModeConnection, so that finally block does not compile against a REST
             // connection rather than needing to be defended at runtime.
-            using (var rest = ConnectionFactory.CreateConnection(TikConnectionType.Rest))
+            using (var rest = TikConnectionRegistry.Create(TikConnectionType.Rest))
             {
                 Assert.IsFalse(rest is ITikSafeModeConnection,
                     "REST is stateless — there is no session to bind a rollback to, so the facet must be absent");
@@ -509,7 +510,7 @@ namespace tik4net.unittests.Connection
             // The transports that DO have it carry the facet, so no cast-and-hope is needed.
             foreach (var type in new[] { TikConnectionType.Api, TikConnectionType.Telnet,
                                          TikConnectionType.WinboxNative })
-                using (var conn = ConnectionFactory.CreateConnection(type))
+                using (var conn = TikConnectionRegistry.Create(type))
                     Assert.IsTrue(conn is ITikSafeModeConnection, type.ToString());
         }
 
@@ -541,7 +542,9 @@ namespace tik4net.unittests.Connection
             foreach (var type in AllTransports)
             {
                 using (var viaSetup = setup.CreateUnopened(type))
+#pragma warning disable CS0618 // the obsolete entry point is the subject: it must still reach every transport
                 using (var viaFactory = ConnectionFactory.CreateConnection(type))
+#pragma warning restore CS0618
                     Assert.AreEqual(viaSetup.GetType(), viaFactory.GetType(), type.ToString());
             }
         }
@@ -553,7 +556,7 @@ namespace tik4net.unittests.Connection
             // what it returns carries the transport's own defaults and nothing of any setup.
             foreach (var type in AllTransports)
             {
-                using (var conn = ConnectionFactory.CreateConnection(type))
+                using (var conn = TikConnectionRegistry.Create(type))
                 {
                     Assert.AreEqual(TimeSpan.FromMilliseconds(15000), conn.ConnectTimeout, type + ": ConnectTimeout");
                     Assert.AreEqual(TimeSpan.FromMilliseconds(30000), conn.ReceiveTimeout, type + ": ReceiveTimeout");

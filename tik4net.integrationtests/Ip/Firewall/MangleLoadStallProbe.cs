@@ -6,6 +6,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Objects;
 using tik4net.Objects.Ip.Firewall;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
@@ -28,7 +29,8 @@ namespace tik4net.integrationtests
     /// </para>
     /// <para>
     /// Connected the way the reporting application does — <c>ConnectionFactory.CreateConnection</c> plus
-    /// <c>Open</c>, no <c>TikConnectionSetup</c> — so the defaults under test are the ones it gets.
+    /// <c>Open</c>, no <c>TikConnectionSetup</c> — so the defaults under test are the ones it gets. The probe
+    /// calls what that method calls, <c>TikConnectionRegistry.Create</c>: the transport with its own defaults.
     /// </para>
     /// </remarks>
     [TestClass]
@@ -48,7 +50,7 @@ namespace tik4net.integrationtests
                 var sw = Stopwatch.StartNew();
                 long lastTick = 0;
 
-                using (ITikConnection connection = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+                using (ITikConnection connection = TikConnectionRegistry.Create(TikConnectionType.Api))
                 {
                     connection.ReceiveTimeout = TimeSpan.FromMilliseconds(ReceiveTimeoutMs);
                     connection.OnReadRow += (s, e) =>
@@ -102,7 +104,7 @@ namespace tik4net.integrationtests
                 var sw = Stopwatch.StartNew();
                 long lastTick = 0;
 
-                using (ITikConnection connection = ConnectionFactory.CreateConnection(TikConnectionType.Api))
+                using (ITikConnection connection = TikConnectionRegistry.Create(TikConnectionType.Api))
                 {
                     connection.ReceiveTimeout = TimeSpan.FromMilliseconds(ReceiveTimeoutMs);
                     connection.OnReadRow += (s, e) =>

@@ -27,7 +27,7 @@ namespace tik4net.integrationtests
             var user = LabConfig.Get("user");
             var pass = LabConfig.Get("pass") ?? "";
 
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
             {
                 try
                 {
@@ -78,7 +78,7 @@ namespace tik4net.integrationtests
             var pass = LabConfig.Get("pass") ?? "";
 
             string original;
-            using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+            using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
             {
                 var e1 = api.LoadAll<Interface>().FirstOrDefault(i => i.DefaultName == "ether1");
                 original = e1?.Comment.Value ?? "";
@@ -100,7 +100,7 @@ namespace tik4net.integrationtests
                 Assert.AreEqual(testComment, e1v.Comment, "Comment should be updated via WinBox CLI MAC");
             }
 
-            using (var api = ConnectionFactory.OpenConnection(TikConnectionType.Api, host, user, pass))
+            using (var api = new TikConnectionSetup(TikRouterAddress.FromHost(host), user, pass).Create(TikConnectionType.Api))
             {
                 var e1 = api.LoadAll<Interface>().First(i => i.DefaultName == "ether1");
                 e1.Comment = original;

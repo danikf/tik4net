@@ -594,9 +594,7 @@ namespace tik4net.integrationtests
             string target = Environment.GetEnvironmentVariable("TIK4NET_ROMON_TARGET");
             if (string.IsNullOrEmpty(target) || Environment.GetEnvironmentVariable("TIK4NET_ROMON_PROBE") != "1")
                 Assert.Inconclusive("Set TIK4NET_ROMON_PROBE=1 and TIK4NET_ROMON_TARGET=<romon id>.");
-            using (var conn = ConnectionFactory.OpenConnection(TikConnectionType.WinboxNative,
-                LabConfig.Get("host"), LabConfig.Get("user"),
-                LabConfig.Get("pass") ?? ""))
+            using (var conn = new TikConnectionSetup(TikRouterAddress.FromHost(LabConfig.Get("host")), LabConfig.Get("user"), LabConfig.Get("pass") ?? "").Create(TikConnectionType.WinboxNative))
             {
                 var cmd = conn.CreateCommandAndParameters("/tool/romon/ping", "id", target, "count", "1");
                 foreach (var row in cmd.ExecuteList())
