@@ -38,7 +38,7 @@ namespace tik4net.Testing
         private readonly TikFakeConnection _fakeConnection;
         private readonly List<ITikCommandParameter> _parameters = new List<ITikCommandParameter>();
         private ITikConnection _connection;
-        private string _commandText = null!;   // null until set; EnsureCommandTextSet guards the execute paths
+        private string _commandText = "";     // empty until set; EnsureCommandTextSet guards the execute paths
         private int _running;                  // 1 while a run holds the command
         private volatile string? _asyncTag;    // set while ExecuteWithCallback runs
         private volatile Thread? _asyncThread;

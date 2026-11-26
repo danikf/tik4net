@@ -50,7 +50,7 @@ namespace tik4net.Winbox
         private long? _bootEpochHundredths;
         // Set together with _uptimeAtFetch in RouterUptimeSeconds; only read there, guarded by
         // _uptimeAtFetch.HasValue, so it is never read before that first assignment.
-        private Stopwatch _sinceUptimeFetch = null!;
+        private Stopwatch _sinceUptimeFetch = new Stopwatch();   // restarted with each uptime fetch (RouterClock)
         private bool _uptimeUnreadable;
 
         // The Unix epoch, the origin every dateandtime/clockdate value on the wire counts from.

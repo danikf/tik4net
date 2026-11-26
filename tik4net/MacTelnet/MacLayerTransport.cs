@@ -76,10 +76,10 @@ namespace tik4net.MacTelnet
         // ── Transport state ──────────────────────────────────────────────────────
         // All five are assigned in BaseConnect (not the constructor) — subclasses must call it before use.
         /// <summary>The bound UDP socket. Assigned by <c>BaseConnect</c>, not the constructor.</summary>
-        protected UdpClient  _udp = null!;
+        protected UdpClient? _udp;
         /// <summary>Subnet broadcast endpoint — where SESSIONSTART goes, and where everything goes while
         /// <see cref="_routerUnicastEp"/> is null.</summary>
-        protected IPEndPoint _routerEp = null!;           // subnet broadcast — used for SESSIONSTART
+        protected IPEndPoint? _routerEp;                  // subnet broadcast — used for SESSIONSTART
         // The router's own IP:20561, when there is one to send to — DATA and ACK go here. Null means there
         // is not, and then everything goes to _routerEp (subnet broadcast) instead: a session addressed by
         // MAC alone starts that way, and stays that way, because the router never reveals an address to
@@ -88,9 +88,16 @@ namespace tik4net.MacTelnet
         /// by MAC alone. See the note above for why a session can legitimately stay on broadcast throughout.</summary>
         protected IPEndPoint? _routerUnicastEp;
         /// <summary>This host's MAC on the NIC facing the router — the source address of every packet.</summary>
-        protected byte[]     _localMac = null!;
+        protected byte[]?    _localMac;
         /// <summary>The router's MAC — what selects it out of the broadcast.</summary>
-        protected byte[]     _routerMac = null!;
+        protected byte[]?    _routerMac;
+        // The four above are null until BaseConnect; these report a use before it as not connected rather than as an NRE.
+        private protected UdpClient Udp => _udp ?? throw NotConnected();
+        private protected IPEndPoint RouterEp => _routerEp ?? throw NotConnected();
+        private protected byte[] LocalMac => _localMac ?? throw NotConnected();
+        private protected byte[] RouterMac => _routerMac ?? throw NotConnected();
+        private static InvalidOperationException NotConnected()
+            => new InvalidOperationException("The MAC-layer session is not connected.");
         /// <summary>Random per-session key echoed in every packet, separating this session from another
         /// client's on the same segment.</summary>
         protected ushort     _sessionKey;
@@ -284,13 +291,13 @@ namespace tik4net.MacTelnet
                 {
                     if (DateTime.UtcNow >= resendAt)
                     {
-                        foreach (var probe in probes) probe.SendSessionStart(_routerMac, _clientType);
+                        foreach (var probe in probes) probe.SendSessionStart(RouterMac, _clientType);
                         resendAt = DateTime.UtcNow.AddMilliseconds(SessionStartRetryMs);
                     }
 
                     foreach (var probe in probes)
                     {
-                        if (!probe.TryReadAck(_routerMac, out uint ackCounter)) continue;
+                        if (!probe.TryReadAck(RouterMac, out uint ackCounter)) continue;
 
                         Adopt(probe, probes);
                         NoteAck(ackCounter);
@@ -325,9 +332,9 @@ namespace tik4net.MacTelnet
 
             if (Diagnostics.TikWireTrace.Enabled)
                 Diagnostics.TikWireTrace.Emit(WireTraceChannel, Diagnostics.TikWireDir.Note,
-                    "NIC ADOPTED local=" + _udp.Client.LocalEndPoint
-                    + " srcMac=" + TikMacText.Format(_localMac)
-                    + " bcast=" + _routerEp.Address + TraceTag);
+                    "NIC ADOPTED local=" + Udp.Client.LocalEndPoint
+                    + " srcMac=" + TikMacText.Format(LocalMac)
+                    + " bcast=" + RouterEp.Address + TraceTag);
         }
 
         // A NIC being tried: its own socket, source MAC, broadcast address and session key. Deliberately
@@ -335,9 +342,16 @@ namespace tik4net.MacTelnet
         // that they cannot be confused for one another.
         private sealed class CandidateProbe : IDisposable
         {
-            internal UdpClient Udp = null!;
-            internal byte[] LocalMac = null!;
-            internal IPEndPoint Broadcast = null!;
+            internal CandidateProbe(UdpClient udp, byte[] localMac, IPEndPoint broadcast)
+            {
+                Udp = udp;
+                LocalMac = localMac;
+                Broadcast = broadcast;
+            }
+
+            internal readonly UdpClient Udp;
+            internal readonly byte[] LocalMac;
+            internal readonly IPEndPoint Broadcast;
             internal string? NicName;
             internal ushort SessionKey;
             internal Action<string>? Trace;
@@ -414,11 +428,9 @@ namespace tik4net.MacTelnet
                 byte[] kb = new byte[2];
                 using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(kb);
 
-                return new CandidateProbe
+                return new CandidateProbe(udp, nic.Mac ?? GetLocalMac(null),
+                    new IPEndPoint(nic.Broadcast ?? IPAddress.Broadcast, MacLayerPacket.Port))
                 {
-                    Udp        = udp,
-                    LocalMac   = nic.Mac ?? GetLocalMac(null),
-                    Broadcast  = new IPEndPoint(nic.Broadcast ?? IPAddress.Broadcast, MacLayerPacket.Port),
                     NicName    = nic.Name,
                     SessionKey = BitConverter.ToUInt16(kb, 0),
                     Trace      = Diagnostics.TikWireTrace.Enabled
@@ -507,8 +519,8 @@ namespace tik4net.MacTelnet
             // reached through a gateway), so that case does not regress.
             _udp?.Dispose();
             _udp = new UdpClient(AddressFamily.InterNetwork) { EnableBroadcast = true };
-            _udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            _udp.Client.Bind(new IPEndPoint(nic.LocalIp ?? IPAddress.Any, 0));
+            Udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            Udp.Client.Bind(new IPEndPoint(nic.LocalIp ?? IPAddress.Any, 0));
 
             // SESSIONSTART always goes to broadcast. Everything else goes to the router's own address when
             // we have one, and to broadcast when we do not.
@@ -538,8 +550,8 @@ namespace tik4net.MacTelnet
             if (Diagnostics.TikWireTrace.Enabled)
                 Diagnostics.TikWireTrace.Emit(WireTraceChannel, Diagnostics.TikWireDir.Note,
                     "SESSION OPEN key=0x" + _sessionKey.ToString("x4", CultureInfo.InvariantCulture)
-                    + " local=" + _udp.Client.LocalEndPoint
-                    + " srcMac=" + TikMacText.Format(_localMac)
+                    + " local=" + Udp.Client.LocalEndPoint
+                    + " srcMac=" + TikMacText.Format(LocalMac)
                     + " clientType=0x" + _clientType.ToString("x4", CultureInfo.InvariantCulture));
         }
 
@@ -724,7 +736,7 @@ namespace tik4net.MacTelnet
                 head = _unacked[0];
                 _lastRetransmitUtc = DateTime.UtcNow;
                 _retransmits++;
-                _udp.Send(head.Packet, head.Packet.Length, Dst);
+                Udp.Send(head.Packet, head.Packet.Length, Dst);
             }
 
             if (Diagnostics.TikWireTrace.Enabled)
@@ -1016,7 +1028,7 @@ namespace tik4net.MacTelnet
                 }
 
                 bool acked = false;
-                while (_udp.Available > 0 && !acked)
+                while (Udp.Available > 0 && !acked)
                     acked = ReceiveOne((type, payload, counter) =>
                     {
                         if (type != PktAck) return false;
@@ -1047,7 +1059,7 @@ namespace tik4net.MacTelnet
         /// Where everything except SESSIONSTART is sent: the router's own address once its first reply has
         /// told us what it is, and subnet broadcast until then — or forever, when the router has no IP.
         /// </summary>
-        protected IPEndPoint Dst => _routerUnicastEp ?? _routerEp;
+        protected IPEndPoint Dst => _routerUnicastEp ?? RouterEp;
 
         /// <summary>
         /// Latches onto the address the router answers from, so the rest of the session is unicast rather
@@ -1090,8 +1102,8 @@ namespace tik4net.MacTelnet
         private void SendCore(byte type, byte[]? payload)
         {
             uint counter = (type == PktData) ? _outCounter : 0u;
-            byte[] pkt = MacLayerPacket.Build(type, _localMac, _routerMac, _sessionKey, _clientType, counter, payload);
-            _udp.Send(pkt, pkt.Length, (type == PktSessionStart) ? _routerEp : Dst);
+            byte[] pkt = MacLayerPacket.Build(type, LocalMac, RouterMac, _sessionKey, _clientType, counter, payload);
+            Udp.Send(pkt, pkt.Length, (type == PktSessionStart) ? RouterEp : Dst);
 
             // The counter belongs in the note: it is the stream offset this packet claims, and the
             // router's ACK counter is what it must be compared against. Without it the trace cannot
@@ -1133,8 +1145,8 @@ namespace tik4net.MacTelnet
         {
             lock (SendGate)
             {
-                byte[] pkt = MacLayerPacket.Build(type, _localMac, _routerMac, _sessionKey, _clientType, counter);
-                _udp.Send(pkt, pkt.Length, Dst);
+                byte[] pkt = MacLayerPacket.Build(type, LocalMac, RouterMac, _sessionKey, _clientType, counter);
+                Udp.Send(pkt, pkt.Length, Dst);
 
                 // Traced because a regressing ACK cannot be seen from the receive side alone - the router's
                 // reaction (a retransmit burst) reads as router misbehaviour until you can see what we told
@@ -1155,7 +1167,7 @@ namespace tik4net.MacTelnet
             var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
             while (DateTime.UtcNow < deadline)
             {
-                if (_udp.Available > 0)
+                if (Udp.Available > 0)
                 {
                     if (ReceiveOne(handler)) return;
                 }
@@ -1235,7 +1247,7 @@ namespace tik4net.MacTelnet
         /// </remarks>
         protected bool RecvAvailable(Func<byte, byte[], uint, bool> handler)
         {
-            while (_udp != null && _udp.Available > 0)
+            while (_udp != null && Udp.Available > 0)
                 if (ReceiveOne(handler)) return true;
 
             // An empty socket is exactly the "my command never landed" moment, and it means the same thing
@@ -1297,12 +1309,12 @@ namespace tik4net.MacTelnet
         private bool ReadDatagram(out MacLayerReply reply, int timeoutMs = 0)
         {
             IPEndPoint ep = new IPEndPoint(IPAddress.Any, 0);
-            byte[] pkt = timeoutMs > 0 ? ReceiveWithin(_udp, timeoutMs, ref ep) : _udp.Receive(ref ep);
+            byte[] pkt = timeoutMs > 0 ? ReceiveWithin(Udp, timeoutMs, ref ep) : Udp.Receive(ref ep);
             if (!MacLayerPacket.TryParseReply(pkt, out reply)) return false;
             byte type = reply.Type;
             uint counter = reply.Counter;
             byte[] payload = reply.Payload, srcMac = reply.SrcMac;
-            if (srcMac.SequenceEqual(_localMac)) return false;  // skip own echo
+            if (srcMac.SequenceEqual(LocalMac)) return false;  // skip own echo
 
             // Another session's packet: another MikroTik's on the segment, or a session that held this ephemeral port
             // before. Taking it appended its data to ours, acknowledged it in our stream, and let its PktEnd end this
@@ -1320,7 +1332,7 @@ namespace tik4net.MacTelnet
             // with several MikroTiks it can see somebody else's session traffic; that must not become the
             // address we send the rest of this session to. Which packets are accepted is decided by the session key
             // above, not by the source MAC.
-            if (srcMac.SequenceEqual(_routerMac))
+            if (srcMac.SequenceEqual(RouterMac))
                 LatchRouterUnicast(ep);
 
             // Counterpart of the Send emit above. Without it the trace shows only our half of

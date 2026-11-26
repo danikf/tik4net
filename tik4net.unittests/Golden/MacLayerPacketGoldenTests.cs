@@ -156,13 +156,11 @@ namespace tik4net.unittests.Golden
             var probeType = typeof(MacLayerTransport).GetNestedType("CandidateProbe", BindingFlags.NonPublic)!;
             using (var router = Router())
             {
-                var candidate = (IDisposable)Activator.CreateInstance(probeType, nonPublic: true)!;
+                var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+                var candidate = (IDisposable)Activator.CreateInstance(probeType, BindingFlags.NonPublic | BindingFlags.Instance, null,
+                    new object[] { udp, ClientMac, (IPEndPoint)router.Client.LocalEndPoint! }, null)!;
                 using (candidate)
                 {
-                    var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
-                    probeType.GetField("Udp", Inst)!.SetValue(candidate, udp);
-                    probeType.GetField("LocalMac", Inst)!.SetValue(candidate, ClientMac);
-                    probeType.GetField("Broadcast", Inst)!.SetValue(candidate, (IPEndPoint)router.Client.LocalEndPoint!);
                     probeType.GetField("SessionKey", Inst)!.SetValue(candidate, SessionKey);
                     probeType.GetMethod("SendSessionStart", Inst)!.Invoke(candidate, new object[] { RouterMac, MacTelnetClientType });
                     lines.Add("probe SESSIONSTART " + Drain(router));

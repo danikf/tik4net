@@ -16,8 +16,12 @@ namespace tik4net.Telnet
     /// </summary>
     internal sealed class TelnetClient : ICliByteStream
     {
-        private TcpClient _tcpClient = null!; // assigned by Connect(), called right after construction
-        private NetworkStream _stream = null!; // assigned by Connect(), called right after construction
+        // Assigned by Connect(), called right after construction; read through TcpClient / Stream, which report a use
+        // before it as not connected rather than as an NRE.
+        private TcpClient? _tcpClient;
+        private NetworkStream? _stream;
+        private TcpClient TcpClient => _tcpClient ?? throw new InvalidOperationException("The Telnet socket is not connected.");
+        private NetworkStream Stream => _stream ?? throw new InvalidOperationException("The Telnet socket is not connected.");
         private readonly Encoding _encoding;
         private readonly Func<int> _receiveTimeout;
         // Read at each use rather than taken once: ITikConnection.ReceiveTimeout may change on an open connection,
@@ -55,17 +59,17 @@ namespace tik4net.Telnet
             _tcpClient = new TcpClient { NoDelay = true };
             try
             {
-                TikTcp.Connect(_tcpClient, host, port, _connectTimeoutMs);
+                TikTcp.Connect(TcpClient, host, port, _connectTimeoutMs);
             }
             catch
             {
-                _tcpClient.Close();
+                TcpClient.Close();
                 throw;
             }
 
-            _stream = _tcpClient.GetStream();
-            _stream.ReadTimeout = ReceiveTimeoutMs;
-            _stream.WriteTimeout = _sendTimeoutMs > 0 ? _sendTimeoutMs : Timeout.Infinite;
+            _stream = TcpClient.GetStream();
+            Stream.ReadTimeout = ReceiveTimeoutMs;
+            Stream.WriteTimeout = _sendTimeoutMs > 0 ? _sendTimeoutMs : Timeout.Infinite;
         }
 
         // ── Login ─────────────────────────────────────────────────────────────
@@ -118,10 +122,10 @@ namespace tik4net.Telnet
 
         // ── ICliByteStream ────────────────────────────────────────────────────
 
-        bool ICliByteStream.HasData => _stream.DataAvailable;
+        bool ICliByteStream.HasData => Stream.DataAvailable;
 
         Task<int> ICliByteStream.ReadAsync(byte[] buffer, CancellationToken ct)
-            => _stream.ReadAsync(buffer, 0, buffer.Length, ct);
+            => Stream.ReadAsync(buffer, 0, buffer.Length, ct);
 
         // DataAvailable stays false once the router has closed, so a close never arrives as a 0 read here: the socket is
         // readable with nothing to read instead.
@@ -131,7 +135,7 @@ namespace tik4net.Telnet
             {
                 try
                 {
-                    Socket socket = _tcpClient.Client;
+                    Socket socket = TcpClient.Client;
                     return socket.Poll(0, SelectMode.SelectRead) && socket.Available == 0;
                 }
                 catch (ObjectDisposedException) { return true; }
@@ -140,6 +144,6 @@ namespace tik4net.Telnet
         }
 
         Task ICliByteStream.WriteAsync(byte[] bytes, CancellationToken ct)
-            => _stream.WriteAsync(bytes, 0, bytes.Length, ct);
+            => Stream.WriteAsync(bytes, 0, bytes.Length, ct);
     }
 }

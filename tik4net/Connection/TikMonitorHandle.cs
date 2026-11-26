@@ -35,7 +35,7 @@ namespace tik4net.Connection
         // Cancelled with the flag, for a worker blocked in one long read that has to be interrupted rather than polled
         // (the CLI's streaming ping). Never disposed: it has no timer, and a callback registered late still runs.
         private readonly CancellationTokenSource _cancel = new CancellationTokenSource();
-        private Thread _thread = null!; // assigned by AttachThread() right after the transport starts the worker
+        private Thread? _thread; // assigned by AttachThread() right after the transport starts the worker
 
         /// <summary>True once the caller has asked the worker loop to stop; the loop checks it each pass.</summary>
         internal bool CancelRequested => _cancelRequested;

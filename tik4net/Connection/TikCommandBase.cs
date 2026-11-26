@@ -15,8 +15,8 @@ namespace tik4net.Connection
     internal abstract class TikCommandBase : ITikCommand
     {
         private readonly List<ITikCommandParameter> _parameters = new List<ITikCommandParameter>();
-        private ITikConnection _connection = null!;   // set by the constructor
-        private string _commandText = null!;          // null until set; EnsureCommandTextSet guards the execute paths
+        private ITikConnection _connection;
+        private string _commandText = "";            // empty until set; EnsureCommandTextSet guards the execute paths
         private int _running;                         // 1 while a run holds the command: set and cleared only by BeginRun / EndRun
 
         /// <summary>
@@ -27,7 +27,7 @@ namespace tik4net.Connection
             TikCommandParameterFormat defaultParameterFormat, IEnumerable<ITikCommandParameter>? parameters)
         {
             DefaultParameterFormat = defaultParameterFormat;
-            Connection = connection;   // AcceptConnection is a type check and touches no state of the derived class
+            _connection = AcceptConnection(connection);   // a type check, touching no state of the derived class
             if (commandText != null)
                 CommandText = commandText;
             if (parameters != null)

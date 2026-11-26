@@ -20,8 +20,12 @@ namespace tik4net.Ssh
     /// </summary>
     internal sealed class SshShellClient : ICliByteStream
     {
-        private SshClient _ssh = null!; // assigned in Connect, not the constructor; read only afterwards
-        private ShellStream _shell = null!; // assigned in Connect, not the constructor; read only afterwards
+        // Assigned in Connect, not the constructor, and cleared by Close so a disposed client is never reused. Read
+        // through Ssh / Shell, which report a use outside that window as not connected rather than as an NRE.
+        private SshClient? _ssh;
+        private ShellStream? _shell;
+        private SshClient Ssh => _ssh ?? throw new InvalidOperationException("The SSH client is not connected.");
+        private ShellStream Shell => _shell ?? throw new InvalidOperationException("The SSH shell is not open.");
 
         // Every read and write after the shell opens: the console over this channel. One Enter is a bare CR: over a
         // PTY a CR LF is two Enters (Telnet's NVT reads it as one).
@@ -58,7 +62,7 @@ namespace tik4net.Ssh
             try
             {
                 _ssh = CreateClient(host, port, RouterOsCliLogin.WithTerminalLoginFlags(user), password, key);
-                ConnectOrTimeOut(_ssh);
+                ConnectOrTimeOut(Ssh);
             }
             catch (SshAuthenticationException)
             {
@@ -67,7 +71,7 @@ namespace tik4net.Ssh
                 TikWireTrace.Emit("ssh.login", TikWireDir.Note, "login with terminal flags refused - retrying the plain user name");
                 SafeDispose(_ssh);
                 _ssh = CreateClient(host, port, user, password, key);
-                try { ConnectOrTimeOut(_ssh); }
+                try { ConnectOrTimeOut(Ssh); }
                 catch (SshAuthenticationException ex) { throw new TikConnectionLoginException(ex); }
             }
 
@@ -78,8 +82,8 @@ namespace tik4net.Ssh
             // and Ctrl+C (ISIG) into SIGINT. RouterOS runs its own interactive line editor and expects
             // raw keystrokes, exactly like the Telnet byte stream. So disable echo, canonical mode,
             // signal generation, extended input and flow control, letting every byte pass through.
-            _shell = _ssh.CreateShellStream("vt100", 0, 0, 4096, 25, 8192, RawTerminalModes);
-            _shell.Closed += (_, __) => _shellClosed = true;
+            _shell = Ssh.CreateShellStream("vt100", 0, 0, 4096, 25, 8192, RawTerminalModes);
+            Shell.Closed += (_, __) => _shellClosed = true;
         }
 
         // Set when the server closes the channel. A closed ShellStream has no data available and no read to
@@ -89,7 +93,7 @@ namespace tik4net.Ssh
         // DataAvailable of a stream whose channel has closed can throw rather than answer false.
         private bool ShellHasData()
         {
-            try { return _shell.DataAvailable; }
+            try { return Shell.DataAvailable; }
             catch (ObjectDisposedException) { _shellClosed = true; return false; }
         }
 
@@ -223,10 +227,10 @@ namespace tik4net.Ssh
             if (_shell != null)
                 _pty.EndSession(answerSafeModeQuestion);
             try { _shell?.Dispose(); } catch { /* ignore */ }
-            try { if (_ssh?.IsConnected == true) _ssh.Disconnect(); } catch { /* ignore */ }
+            try { if (_ssh?.IsConnected == true) Ssh.Disconnect(); } catch { /* ignore */ }
             SafeDispose(_ssh);
-            _ssh = null!; // cleared after Close so a disposed client is never reused
-            _shell = null!; // cleared after Close so a disposed shell is never reused
+            _ssh = null;
+            _shell = null;
         }
 
         private static void SafeDispose(SshClient? client)
@@ -240,7 +244,7 @@ namespace tik4net.Ssh
 
         // SSH.NET's Read returns what is buffered; it is only called while data is available, so it does not block.
         Task<int> ICliByteStream.ReadAsync(byte[] buffer, CancellationToken ct)
-            => Task.FromResult(_shell.Read(buffer, 0, buffer.Length));
+            => Task.FromResult(Shell.Read(buffer, 0, buffer.Length));
 
         bool ICliByteStream.ClosedAndDrained => ShellClosedAndDrained;
 
@@ -249,8 +253,8 @@ namespace tik4net.Ssh
             ct.ThrowIfCancellationRequested();
             try
             {
-                _shell.Write(bytes, 0, bytes.Length);
-                _shell.Flush();
+                Shell.Write(bytes, 0, bytes.Length);
+                Shell.Flush();
             }
             catch (ObjectDisposedException)
             {

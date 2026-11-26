@@ -275,12 +275,12 @@ namespace tik4net.Winbox
         }
 
         // The catalog field an entity's WinBox label names for apiName, when this version's catalog has it.
-        private bool TryLabelHint(string apiName, out WinboxJgField field)
+        private bool TryLabelHint(string apiName, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out WinboxJgField field)
         {
-            field = null!;
+            field = null;
             var jg = JgFields;
             return _labelHints != null && jg != null
-                && _labelHints.TryGetValue(apiName, out string? name) && jg.TryGetValue(name, out field!);
+                && _labelHints.TryGetValue(apiName, out string? name) && jg.TryGetValue(name, out field);
         }
 
         /// <summary>

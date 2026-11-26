@@ -99,7 +99,7 @@ namespace tik4net.Rest
         // _baseUrl: assigned in OpenInternalAsync (Open/OpenAsync), not the constructor — nothing
         // reads it before Open. _httpClient is genuinely nullable: Close() and a failed Open reset it to null.
         private HttpClient? _httpClient;
-        private string _baseUrl = null!;
+        private string? _baseUrl;
 
         private const string ConsoleInspectPath = "/console/inspect";
 
@@ -526,7 +526,7 @@ namespace tik4net.Rest
 
         private HttpRequestMessage BuildHttpRequest(RestRequestBuilder.RestRequest req)
         {
-            var httpReq = new HttpRequestMessage(req.Method, _baseUrl + req.RelativePath);
+            var httpReq = new HttpRequestMessage(req.Method, (_baseUrl ?? throw NotOpen()) + req.RelativePath);
             if (req.JsonBody != null)
             {
                 httpReq.Content = new StringContent(req.JsonBody, Encoding);

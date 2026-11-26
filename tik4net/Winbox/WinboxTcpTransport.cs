@@ -15,11 +15,11 @@ namespace tik4net.Winbox
     internal sealed class WinboxTcpTransport : IDisposable
     {
         // Assigned in Connect(), not the constructor - the type is only usable after Connect() succeeds.
-        private TcpClient     _tcp = null!;
-        private NetworkStream _ns = null!;
+        private TcpClient?     _tcp;
+        private NetworkStream? _ns;
 
-        public NetworkStream Stream => _ns;
-        public TcpClient     Client  => _tcp;
+        public NetworkStream Stream => _ns ?? throw new InvalidOperationException("The WinBox socket is not connected.");
+        public TcpClient     Client  => _tcp ?? throw new InvalidOperationException("The WinBox socket is not connected.");
 
         /// <summary>
         /// Opens the TCP socket. <paramref name="connectTimeoutMs"/> bounds only the connect handshake;
@@ -31,22 +31,22 @@ namespace tik4net.Winbox
         {
             _tcp = new TcpClient();
             // No close on failure here: the session's Dispose does that.
-            TikTcp.Connect(_tcp, host, port, connectTimeoutMs);
+            TikTcp.Connect(Client, host, port, connectTimeoutMs);
 
-            _tcp.ReceiveTimeout = ioTimeoutMs;
+            Client.ReceiveTimeout = ioTimeoutMs;
             // Falls back to ioTimeoutMs when the caller has no separate send bound, which is what this
             // always did - but a caller who sets ITikConnection.SendTimeout now gets that value applied
             // here instead of silently getting the receive one.
-            _tcp.SendTimeout    = sendTimeoutMs > 0 ? sendTimeoutMs : ioTimeoutMs;
+            Client.SendTimeout    = sendTimeoutMs > 0 ? sendTimeoutMs : ioTimeoutMs;
 
             // Nagle off, matching TelnetClient. Every M2 message is one small write and the next one is
             // not issued until this one is answered, so coalescing can only ever add latency waiting for
             // an acknowledgement. Hygiene rather than a fix: an A/B (six runs, 950 round trips)
             // found no significant difference, because the stall it was chasing is not ours at all —
             // see Docs/findings-router-throughput-ceiling.md.
-            _tcp.NoDelay = true;
+            Client.NoDelay = true;
 
-            _ns = _tcp.GetStream();
+            _ns = Client.GetStream();
         }
 
         public bool DataAvailable => _ns?.DataAvailable ?? false;
@@ -68,7 +68,7 @@ namespace tik4net.Winbox
                     "tag=0x" + firstTag.ToString("x2", CultureInfo.InvariantCulture));
 
             byte[] frame = WinboxChunkFraming.Chunk(data, firstTag);
-            _ns.Write(frame, 0, frame.Length);
+            Stream.Write(frame, 0, frame.Length);
         }
 
         /// <summary>
@@ -96,7 +96,7 @@ namespace tik4net.Winbox
                 TikWireTrace.Emit("wbxtcp.frame", TikWireDir.Send, m2, 0, m2.Length, "tag=0x01 raw");
 
             byte[] frameBytes = WinboxChunkFraming.BuildRawFrame(m2);
-            _ns.Write(frameBytes, 0, frameBytes.Length);
+            Stream.Write(frameBytes, 0, frameBytes.Length);
         }
 
         /// <summary>
@@ -123,7 +123,7 @@ namespace tik4net.Winbox
                         "read want=" + (count - total) + " into " + total + "/" + count);
 
                 int n;
-                try { n = _ns.Read(buf, total, count - total); }
+                try { n = Stream.Read(buf, total, count - total); }
                 catch (IOException ex) when (BytesRead == 0 && total == 0 && ex.InnerException is SocketException se
                     && (se.SocketErrorCode == SocketError.ConnectionReset || se.SocketErrorCode == SocketError.ConnectionAborted))
                 {
@@ -150,8 +150,8 @@ namespace tik4net.Winbox
         // ends before the router has sent one byte says so, and TikOpenRetry retries it.
         private static IOException ClosedBeforeAnyByte(Exception? inner) => new WinboxSessionLimitException(inner);
 
-        public void SetReceiveTimeout(int ms) => _tcp.ReceiveTimeout = ms;
-        public int  GetReceiveTimeout()       => _tcp.ReceiveTimeout;
+        public void SetReceiveTimeout(int ms) => Client.ReceiveTimeout = ms;
+        public int  GetReceiveTimeout()       => Client.ReceiveTimeout;
 
         /// <summary>
         /// Runs <paramref name="read"/> with the socket's receive timeout (SO_RCVTIMEO) set to
@@ -160,10 +160,10 @@ namespace tik4net.Winbox
         /// </summary>
         internal T WithReceiveTimeout<T>(int timeoutMs, Func<T> read)
         {
-            int old = _tcp.ReceiveTimeout;
-            _tcp.ReceiveTimeout = timeoutMs;
+            int old = Client.ReceiveTimeout;
+            Client.ReceiveTimeout = timeoutMs;
             try { return read(); }
-            finally { _tcp.ReceiveTimeout = old; }
+            finally { Client.ReceiveTimeout = old; }
         }
 
         public void Dispose()
