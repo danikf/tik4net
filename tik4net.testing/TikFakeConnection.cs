@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using tik4net.Connection;
 using tik4net.Objects;
 using tik4net.Helpers;
 
@@ -34,6 +35,11 @@ namespace tik4net.Testing
     /// After the call, inspect <see cref="SentCommands"/> or use <see cref="AssertWasSent(string)"/>
     /// to verify what the code sent.
     /// </para>
+    /// <para>
+    /// It derives from <see cref="TikConnectionBase"/>, the base of every tik4net transport, so the open state, the
+    /// timeouts and their validation, the row events and the factories are the transports' own. What is the fake's is
+    /// the script, the record of what was sent, the Safe Mode counters and the capability set.
+    /// </para>
     /// </remarks>
     /// <example>
     /// <code>
@@ -45,7 +51,7 @@ namespace tik4net.Testing
     /// var list = conn.LoadAll&lt;IpAddress&gt;();
     /// </code>
     /// </example>
-    public sealed class TikFakeConnection : ITikConnection, ITikConnectionCapabilities,
+    public sealed class TikFakeConnection : TikConnectionBase,
         ITikRawSentenceConnection, ITikSafeModeConnection, ITikTaggedConnection, ITikTlsConnection,
         ITikCancellationModeConnection, ITikMacLayerConnection, tik4net.Cli.ITikCliCompletion,
         ITikApiConnection, ITikRestConnection, ITikCliConnection, ITikMacCliConnection,
@@ -57,11 +63,17 @@ namespace tik4net.Testing
         private readonly List<string[]> _sentCommands = new List<string[]>();
         private readonly HashSet<string> _cancelledTags = new HashSet<string>();
         private readonly HashSet<string> _runningTags = new HashSet<string>();   // guarded by _cancelledTags
-        private volatile bool _isOpened = true;
         private TikConnectionCapability _capabilities =
             TikConnectionCapability.Crud | TikConnectionCapability.Listen
             | TikConnectionCapability.AsyncCommands | TikConnectionCapability.SafeMode
             | TikConnectionCapability.Tagging | TikConnectionCapability.RawCommand;
+
+        /// <summary>A fake connection, open from creation; it reaches no router.</summary>
+        public TikFakeConnection()
+            : base(connectionType: null)
+        {
+            SetOpened();
+        }
 
         // ── Builder methods ────────────────────────────────────────────────────
 
@@ -267,7 +279,8 @@ namespace tik4net.Testing
         // ── Capabilities ───────────────────────────────────────────────────────
 
         /// <summary>
-        /// What this fake claims to support; by default what it actually implements (<see cref="TikConnectionCapability.Crud"/>,
+        /// What this fake claims to support (<see cref="WithCapabilities"/> sets it); by default what it actually
+        /// implements (<see cref="TikConnectionCapability.Crud"/>,
         /// <see cref="TikConnectionCapability.Listen"/>, <see cref="TikConnectionCapability.AsyncCommands"/>,
         /// <see cref="TikConnectionCapability.SafeMode"/>, <see cref="TikConnectionCapability.Tagging"/> and
         /// <see cref="TikConnectionCapability.RawCommand"/>).
@@ -280,7 +293,8 @@ namespace tik4net.Testing
         /// <see cref="TikConnectionCapability.SafeMode"/> is recorded, not performed (the counters below).
         /// </para>
         /// <para>
-        /// Set it to test how your code behaves against a transport that lacks something — clearing
+        /// Set it with <see cref="WithCapabilities"/> to test how your code behaves against a transport that lacks
+        /// something — clearing
         /// <see cref="TikConnectionCapability.AsyncCommands"/>, for instance, makes <c>ExecuteListAsync</c> throw
         /// <see cref="TikConnectionCapabilityNotSupportedException"/> here exactly as it would over a CLI
         /// transport. It is deliberately <b>not</b> the full flag set: a fake that claims everything cannot be
@@ -301,72 +315,40 @@ namespace tik4net.Testing
         /// API's does.
         /// </para>
         /// </remarks>
-        /// <exception cref="ArgumentException">The value holds <see cref="TikConnectionCapability.MenuSchema"/>: the fake
-        /// cannot describe a menu, and a flag it could not back would fail later with an exception no transport throws.</exception>
-        public TikConnectionCapability Capabilities
+        public override TikConnectionCapability Capabilities => _capabilities;
+
+        /// <summary>
+        /// Sets <see cref="Capabilities"/> to the union of <paramref name="capabilities"/>, replacing what it was: none
+        /// given is none at all. To add a flag, name the current set too —
+        /// <c>fake.WithCapabilities(fake.Capabilities, TikConnectionCapability.Streaming)</c>; to remove one, give what is
+        /// left — <c>fake.WithCapabilities(fake.Capabilities &amp; ~TikConnectionCapability.AsyncCommands)</c>.
+        /// </summary>
+        /// <returns>This fake, for chaining.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="capabilities"/> is null.</exception>
+        /// <exception cref="ArgumentException">The union holds <see cref="TikConnectionCapability.MenuSchema"/>: the fake
+        /// cannot describe a menu, and a flag it could not back would fail later with an exception no transport throws.
+        /// Nothing is changed.</exception>
+        public TikFakeConnection WithCapabilities(params TikConnectionCapability[] capabilities)
         {
-            get => _capabilities;
-            set
-            {
-                if ((value & TikConnectionCapability.MenuSchema) != 0)
-                    throw new ArgumentException("TikFakeConnection cannot describe a menu, so it cannot declare "
-                        + "TikConnectionCapability.MenuSchema.", nameof(value));
-                _capabilities = value;
-            }
+            Guard.ArgumentNotNull(capabilities, nameof(capabilities));
+            var value = TikConnectionCapability.None;
+            foreach (var capability in capabilities)
+                value |= capability;
+            if ((value & TikConnectionCapability.MenuSchema) != 0)
+                throw new ArgumentException("TikFakeConnection cannot describe a menu, so it cannot declare "
+                    + "TikConnectionCapability.MenuSchema.", nameof(capabilities));
+            _capabilities = value;
+            return this;
         }
 
         // ── ITikConnection ─────────────────────────────────────────────────────
-
-        /// <inheritdoc/>
-        public bool DebugEnabled { get; set; }
-
-        /// <summary>True from creation, after <c>Open</c>, and until <see cref="Close"/> or <see cref="Dispose"/>.</summary>
-        /// <remarks>A command on a closed fake throws <see cref="TikConnectionNotOpenException"/>, as on every transport.</remarks>
-        public bool IsOpened => _isOpened;
-
-        /// <inheritdoc/>
-        /// <remarks>Recorded, not used: the fake has no bytes to encode. UTF-8 by default, as on every transport.</remarks>
-        public Encoding Encoding { get; set; } = Encoding.UTF8;
-
-        /// <inheritdoc/>
-        /// <remarks>Checked as on every transport, then recorded: the fake sends nothing.</remarks>
-        public TimeSpan SendTimeout
-        {
-            get => _sendTimeout;
-            set => _sendTimeout = tik4net.Connection.TikTimeouts.Check(value, nameof(value));
-        }
-        private TimeSpan _sendTimeout = TimeSpan.FromSeconds(30);
-
-        /// <inheritdoc/>
-        /// <remarks>Checked as on every transport, then recorded: the fake answers at once.</remarks>
-        public TimeSpan ReceiveTimeout
-        {
-            get => _receiveTimeout;
-            set => _receiveTimeout = tik4net.Connection.TikTimeouts.Check(value, nameof(value));
-        }
-        private TimeSpan _receiveTimeout = TimeSpan.FromSeconds(30);
-
-        /// <inheritdoc/>
-        /// <remarks>Checked as on every transport, then ignored — the fake connection reaches no router to be slow.</remarks>
-        public TimeSpan ConnectTimeout
-        {
-            get => _connectTimeout;
-            set => _connectTimeout = tik4net.Connection.TikTimeouts.Check(value, nameof(value));
-        }
-        private TimeSpan _connectTimeout = TimeSpan.FromSeconds(15);
-
-        /// <summary>Fires for each word of an answer, as the binary API reads it: the sentence type (<c>!re</c>, <c>!done</c>,
-        /// …), then each field as <c>=name=value</c>.</summary>
-        public event EventHandler<TikConnectionCommCallbackEventArgs>? OnReadRow;
-
-        /// <summary>Fires for each row a command sends.</summary>
-        public event EventHandler<TikConnectionCommCallbackEventArgs>? OnWriteRow;
+        // The state, the timeouts, Encoding, DebugEnabled and the row events are TikConnectionBase's.
 
         /// <summary>Opens the fake again after <see cref="Close"/>; it reaches no router.</summary>
-        public void Open(string host, string user, string password) => _isOpened = true;
+        public override void Open(string host, string user, string password) => SetOpened();
 
         /// <summary>Opens the fake again after <see cref="Close"/>; it reaches no router.</summary>
-        public void Open(string host, int port, string user, string password) => _isOpened = true;
+        public override void Open(string host, int port, string user, string password) => SetOpened();
 
         /// <summary>Opens the fake again after <see cref="Close"/> — and an already-cancelled token throws.</summary>
         /// <remarks>
@@ -374,30 +356,29 @@ namespace tik4net.Testing
         /// "cancel the open" pass while the real connection throws, which is the one thing a test double must
         /// never do.
         /// </remarks>
-        public System.Threading.Tasks.Task OpenAsync(string host, string user, string password,
-            System.Threading.CancellationToken cancellationToken = default)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            _isOpened = true;
-            return System.Threading.Tasks.Task.CompletedTask;
-        }
+        public override Task OpenAsync(string host, string user, string password,
+            CancellationToken cancellationToken = default)
+            => OpenInternalAsync(cancellationToken);
 
-        /// <inheritdoc cref="OpenAsync(string, string, string, System.Threading.CancellationToken)"/>
-        public System.Threading.Tasks.Task OpenAsync(string host, int port, string user, string password,
-            System.Threading.CancellationToken cancellationToken = default)
+        /// <inheritdoc cref="OpenAsync(string, string, string, CancellationToken)"/>
+        public override Task OpenAsync(string host, int port, string user, string password,
+            CancellationToken cancellationToken = default)
+            => OpenInternalAsync(cancellationToken);
+
+        private Task OpenInternalAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            _isOpened = true;
-            return System.Threading.Tasks.Task.CompletedTask;
+            SetOpened();
+            return Task.CompletedTask;
         }
 
         /// <summary>
         /// Closes the fake: later commands throw <see cref="TikConnectionNotOpenException"/>, and a running
-        /// <c>ExecuteWithCallback</c> ends in its <c>onDone</c>, as the caller's own close ends it on every transport.
+        /// <c>ExecuteWithCallbackAsync</c> ends, as the caller's own close ends it on every transport.
         /// </summary>
-        public void Close()
+        public override void Close()
         {
-            _isOpened = false;
+            SetClosed();
             string[] running;
             lock (_cancelledTags)
                 running = _runningTags.ToArray();
@@ -415,66 +396,21 @@ namespace tik4net.Testing
         public int SafeModeUnrollCount { get; private set; }
 
         /// <summary>True between a <see cref="SafeModeTake"/> and its matching release/unroll (client-side bookkeeping).</summary>
-        public bool IsSafeModeHeld { get; private set; }
+        public bool IsSafeModeHeld => SafeModeHeld;
 
         /// <summary>Records a safe-mode take. No router involved — just bookkeeping for tests.</summary>
-        public void SafeModeTake() { SafeModeTakeCount++; IsSafeModeHeld = true; }
+        public void SafeModeTake() { SafeModeTakeCount++; SafeModeHeld = true; }
 
         /// <summary>Records a safe-mode release (commit).</summary>
-        public void SafeModeRelease() { SafeModeReleaseCount++; IsSafeModeHeld = false; }
+        public void SafeModeRelease() { SafeModeReleaseCount++; SafeModeHeld = false; }
 
         /// <summary>Records a safe-mode unroll (rollback).</summary>
-        public void SafeModeUnroll() { SafeModeUnrollCount++; IsSafeModeHeld = false; }
+        public void SafeModeUnroll() { SafeModeUnrollCount++; SafeModeHeld = false; }
 
-        /// <summary>Closes the fake, as <see cref="Close"/>.</summary>
-        public void Dispose() => Close();
-
-        /// <inheritdoc/>
-        public ITikCommand CreateCommand()
-            => new TikFakeCommand(this);
-
-        /// <inheritdoc/>
-        public ITikCommand CreateCommand(TikCommandParameterFormat defaultParameterFormat)
-            => new TikFakeCommand(this) { DefaultParameterFormat = defaultParameterFormat };
-
-        /// <inheritdoc/>
-        public ITikCommand CreateCommand(string commandText, params ITikCommandParameter[] parameters)
-        {
-            var cmd = new TikFakeCommand(this) { CommandText = commandText };
-            foreach (var p in parameters) cmd.Parameters.Add(p);
-            return cmd;
-        }
-
-        /// <inheritdoc/>
-        public ITikCommand CreateCommand(string commandText, TikCommandParameterFormat defaultParameterFormat, params ITikCommandParameter[] parameters)
-        {
-            var cmd = new TikFakeCommand(this) { CommandText = commandText, DefaultParameterFormat = defaultParameterFormat };
-            foreach (var p in parameters) cmd.Parameters.Add(p);
-            return cmd;
-        }
-
-        /// <inheritdoc/>
-        public ITikCommand CreateCommandAndParameters(string commandText, params string[] parameterNamesAndValues)
-            => CreateCommandAndParameters(commandText, TikCommandParameterFormat.Default, parameterNamesAndValues);
-
-        /// <inheritdoc/>
-        public ITikCommand CreateCommandAndParameters(string commandText, TikCommandParameterFormat defaultParameterFormat, params string[] parameterNamesAndValues)
-        {
-            Guard.NamesAndValuesArePaired(parameterNamesAndValues, nameof(parameterNamesAndValues));
-            // The parameters are created unformatted and resolved when the command runs, as on every transport.
-            var cmd = new TikFakeCommand(this) { CommandText = commandText, DefaultParameterFormat = defaultParameterFormat };
-            for (int i = 0; i + 1 < parameterNamesAndValues.Length; i += 2)
-                cmd.Parameters.Add(CreateParameter(parameterNamesAndValues[i], parameterNamesAndValues[i + 1]));
-            return cmd;
-        }
-
-        /// <inheritdoc/>
-        public ITikCommandParameter CreateParameter(string name, string? value)
-            => new TikFakeParameter(name, value, TikCommandParameterFormat.Default);
-
-        /// <inheritdoc/>
-        public ITikCommandParameter CreateParameter(string name, string? value, TikCommandParameterFormat parameterFormat)
-            => new TikFakeParameter(name, value, parameterFormat);
+        // The factories are TikConnectionBase's: each builds the fake's command here, with the core parameter class.
+        private protected override ITikCommand CreateCommandInternal(string? commandText,
+            TikCommandParameterFormat defaultParameterFormat, ITikCommandParameter[] parameters)
+            => new TikFakeCommand(this, commandText, defaultParameterFormat, parameters);
 
         /// <inheritdoc/>
         public IEnumerable<ITikSentence> CallCommandSync(params string[] commandRows)
@@ -493,14 +429,12 @@ namespace tik4net.Testing
         // and the first handler that matches.
         internal IList<ITikSentence> Dispatch(string[] rows)
         {
-            if (!_isOpened)
-                throw new TikConnectionNotOpenException("Fake connection is not open.");
+            EnsureOpened();
             lock (_sentCommands)
                 _sentCommands.Add(rows);
-            var write = OnWriteRow;
-            if (write != null)
+            if (RowTracingEnabled)
                 foreach (var row in rows)
-                    write(this, new TikConnectionCommCallbackEventArgs(row));
+                    FireWriteRow(row);
 
             var handler = _handlers.FirstOrDefault(h => h.Predicate(rows));
             if (handler.Response == null)
@@ -509,11 +443,10 @@ namespace tik4net.Testing
                     "Register one via WithResponse / WithEntities / WithScalarResponse / WithNonQuery / WithTrap / WithFatal.");
             var answer = handler.Response(rows).ToList();
 
-            var read = OnReadRow;
-            if (read != null)
+            if (RowTracingEnabled)
                 foreach (var sentence in answer)
                     foreach (var word in WordsOf(sentence))
-                        read(this, new TikConnectionCommCallbackEventArgs(word));
+                        FireReadRow(word);
             return answer;
         }
 
@@ -598,7 +531,7 @@ namespace tik4net.Testing
         // feature into a compile error. A method taking ITikApiConnection or ITikCliConnection needs a double
         // it can be given, so the fake implements every facet and every composite. It is not claiming to BE an
         // API or a CLI connection - a double stands in for whatever the code under test asked for, and the
-        // capability set (Capabilities, settable per test) is still the thing that answers "can it".
+        // capability set (Capabilities, set per test with WithCapabilities) is still the thing that answers "can it".
 
         /// <summary>Per-command tagging. Settable; the fake does not act on it.</summary>
         public bool SendTagWithSyncCommand { get; set; } = true;

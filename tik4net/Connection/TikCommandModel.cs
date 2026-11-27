@@ -33,6 +33,22 @@ namespace tik4net.Connection
         /// </summary>
         internal bool IsSecret { get; set; }
 
+        /// <summary>
+        /// The parameters of <c>name, value, name, value, …</c>, each without a format of its own: the one pairing of
+        /// <c>CreateCommandAndParameters</c> and <c>AddParameterAndValues</c>. An unpaired last name is refused, and so
+        /// is an empty name, before any parameter is returned.
+        /// </summary>
+        /// <exception cref="System.ArgumentException">The last name has no value, or a name is empty.</exception>
+        internal static ITikCommandParameter[] FromPairs(string[] namesAndValues, string argumentName)
+        {
+            Guard.ArgumentNotNull(namesAndValues, argumentName);
+            Guard.NamesAndValuesArePaired(namesAndValues, argumentName);
+            var parameters = new ITikCommandParameter[namesAndValues.Length / 2];
+            for (int i = 0; i < parameters.Length; i++)
+                parameters[i] = new TikCommandParameter(namesAndValues[i * 2], namesAndValues[i * 2 + 1]);
+            return parameters;
+        }
+
         /// <summary>The value as a text about the command may show it: <c>***</c> for a <see cref="IsSecret"/> parameter.</summary>
         internal static string? Shown(ITikCommandParameter parameter)
             => parameter is TikCommandParameter { IsSecret: true } ? "***" : parameter.Value;

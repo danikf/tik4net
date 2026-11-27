@@ -31,7 +31,7 @@ namespace tik4net.unittests
             var fake = new TikFakeConnection()
                 .WithScalarResponse(cmd => cmd.FirstOrDefault() == "/export", "# export");
             Assert.IsTrue(fake.Supports(TikConnectionCapability.RawCommand), "the fake's flags agree with its facets");
-            fake.Capabilities &= ~TikConnectionCapability.RawCommand;
+            fake.WithCapabilities(fake.Capabilities & ~TikConnectionCapability.RawCommand);
             ITikRawSentenceConnection conn = fake;
 
             Assert.IsFalse(fake.Supports(TikConnectionCapability.RawCommand));

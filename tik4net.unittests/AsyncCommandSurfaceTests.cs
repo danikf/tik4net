@@ -335,7 +335,7 @@ namespace tik4net.unittests
         [TestMethod]
         public async Task TikFakeConnection_CanBeToldItHasNoAsyncSurface()
         {
-            var connection = new tik4net.Testing.TikFakeConnection { Capabilities = TikConnectionCapability.Crud };
+            var connection = new tik4net.Testing.TikFakeConnection().WithCapabilities(TikConnectionCapability.Crud);
 
             try
             {

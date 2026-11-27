@@ -118,54 +118,50 @@ namespace tik4net.Connection
 
         // ── Command factory ───────────────────────────────────────────────────
 
-        // The one thing a transport decides; the eight factory overloads below are the same for every transport.
-        // A null commandText is a command whose text the caller sets later.
-        private protected abstract ITikCommand NewCommand(string? commandText, TikCommandParameterFormat format,
-            ITikCommandParameter[] parameters);
+        // The one thing a transport decides; the seven factory overloads below are the same for every transport, and
+        // each forwards here. A null commandText is a command whose text the caller sets later. The parameters are
+        // given to the command as they are and resolved when it runs, so the command's default format applies to
+        // them whether they were passed here or added afterwards.
+        private protected abstract ITikCommand CreateCommandInternal(string? commandText,
+            TikCommandParameterFormat defaultParameterFormat, ITikCommandParameter[] parameters);
 
-        // One parameter class for every transport (it refuses an empty name).
-        private static ITikCommandParameter NewParameter(string name, string? value, TikCommandParameterFormat format)
-            => new tik4net.Connection.TikCommandParameter(name, value, format);
+        // Not virtual: a parameter is a value of name, value and format, one class for every transport (it refuses
+        // an empty name).
+        private static ITikCommandParameter CreateParameterInternal(string name, string? value,
+            TikCommandParameterFormat parameterFormat)
+            => new TikCommandParameter(name, value, parameterFormat);
 
         /// <inheritdoc/>
         public ITikCommand CreateCommand()
-            => NewCommand(null, TikCommandParameterFormat.Default, Array.Empty<ITikCommandParameter>());
-
-        /// <inheritdoc/>
-        public ITikCommand CreateCommand(TikCommandParameterFormat defaultParameterFormat)
-            => NewCommand(null, defaultParameterFormat, Array.Empty<ITikCommandParameter>());
+            => CreateCommandInternal(null, TikCommandParameterFormat.Default, Array.Empty<ITikCommandParameter>());
 
         /// <inheritdoc/>
         public ITikCommand CreateCommand(string commandText, params ITikCommandParameter[] parameters)
-            => NewCommand(commandText, TikCommandParameterFormat.Default, parameters);
+            => CreateCommandInternal(commandText, TikCommandParameterFormat.Default, parameters);
 
         /// <inheritdoc/>
         public ITikCommand CreateCommand(string commandText, TikCommandParameterFormat defaultParameterFormat,
             params ITikCommandParameter[] parameters)
-            => NewCommand(commandText, defaultParameterFormat, parameters);
+            => CreateCommandInternal(commandText, defaultParameterFormat, parameters);
 
         /// <inheritdoc/>
         public ITikCommand CreateCommandAndParameters(string commandText, params string[] parameterNamesAndValues)
-            => CreateCommandAndParameters(commandText, TikCommandParameterFormat.Default, parameterNamesAndValues);
+            => CreateCommandInternal(commandText, TikCommandParameterFormat.Default,
+                TikCommandParameter.FromPairs(parameterNamesAndValues, nameof(parameterNamesAndValues)));
 
         /// <inheritdoc/>
         public ITikCommand CreateCommandAndParameters(string commandText, TikCommandParameterFormat defaultParameterFormat,
             params string[] parameterNamesAndValues)
-        {
-            // The parameters are created with TikCommandParameterFormat.Default and resolved at execution, so it
-            // does not matter that the command's default format is set before they are added.
-            var cmd = NewCommand(commandText, defaultParameterFormat, Array.Empty<ITikCommandParameter>());
-            cmd.AddParameterAndValues(parameterNamesAndValues);
-            return cmd;
-        }
+            => CreateCommandInternal(commandText, defaultParameterFormat,
+                TikCommandParameter.FromPairs(parameterNamesAndValues, nameof(parameterNamesAndValues)));
 
         /// <inheritdoc/>
         public ITikCommandParameter CreateParameter(string name, string? value)
-            => NewParameter(name, value, TikCommandParameterFormat.Default);
+            => CreateParameterInternal(name, value, TikCommandParameterFormat.Default);
 
         /// <inheritdoc/>
         public ITikCommandParameter CreateParameter(string name, string? value, TikCommandParameterFormat parameterFormat)
-            => NewParameter(name, value, parameterFormat);
+            => CreateParameterInternal(name, value, parameterFormat);
 
         // ── Open state ────────────────────────────────────────────────────────
 

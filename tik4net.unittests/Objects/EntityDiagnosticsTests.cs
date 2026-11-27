@@ -119,7 +119,7 @@ namespace tik4net.unittests.Objects
             // Its windows carry fields the API never prints; every read would list them.
             var router = Router(Row("*1", ("name", "a"), ("mtu", "1500"), ("routing-table", "main"), ("comment", ""),
                 ("window-only", "1")));
-            router.Capabilities |= TikConnectionCapability.FieldLabels;
+            router.WithCapabilities(router.Capabilities, TikConnectionCapability.FieldLabels);
             var reports = Watch(router);
 
             router.LoadAll<DiagEntity>().ToList();

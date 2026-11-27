@@ -172,7 +172,7 @@ namespace tik4net.Connection
 
         // ── ITikConnection — Command factory ──────────────────────────────────
 
-        private protected sealed override ITikCommand NewCommand(string? commandText, TikCommandParameterFormat format,
+        private protected sealed override ITikCommand CreateCommandInternal(string? commandText, TikCommandParameterFormat format,
             ITikCommandParameter[] parameters)
             => new TikGenericCommand(this, commandText, format, parameters);
 

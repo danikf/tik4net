@@ -170,8 +170,8 @@ property of the transport alone.
 
 `ITikCommand` is ADO.NET-shaped: `ExecuteNonQuery`, `ExecuteScalar`, `ExecuteSingleRow`,
 `ExecuteList`, `ExecuteListWithDuration`, `ExecuteListUntilDone`, `ExecuteWithCallbackAsync`. Every public member of
-`TikCommandBase` is a non-virtual forward to one `private protected` `*Internal` method the command classes implement;
-no public member calls another. Parameters are `ITikCommandParameter`
+`ITikCommand` and `ITikCommandAsync` lives once, on `TikCommandBase`, as a non-virtual forward to one `private protected`
+`*Internal` (or `*InternalAsync`) method the command classes implement; no public member calls another. Parameters are `ITikCommandParameter`
 with a `TikCommandParameterFormat` of `Filter` (`?name=value`) or `NameValue` (`=name=value`).
 
 `ExecuteWithCallbackAsync` ends every run through one class, `TikCallbackRun`, on every transport (`ApiCommand`,
@@ -317,9 +317,13 @@ not per-handler (`Docs/jg-catalog-format.md` has the `.jg` shapes):
 `TikConnectionBase` (`tik4net/Connection/`) is what every transport, the binary API included, shares: the open
 flag (volatile — the API's reader thread clears it), the timeouts, encoding, `OnReadRow`/`OnWriteRow` with
 `FireReadRow`/`FireWriteRow`, the safe-mode flag, the per-open menu-schema cache, `EnsureOpened` and `Dispose`, and
-the eight public command-factory overloads, over two primitives a transport supplies (`NewCommand`, `NewParameter`). It
-knows nothing about how a command travels, and its constructor is `private protected`, so it is derived only
-here: `ApiConnection` (its own tagged sentence protocol and `ApiCommand`) and `TikCommandConnectionBase`.
+the seven public command-factory overloads, each a forward to the one primitive a transport supplies
+(`CreateCommandInternal`; the parameter is the same `TikCommandParameter` everywhere, and `TikCommandParameter.FromPairs`
+is the one name/value pairing of `CreateCommandAndParameters` and `AddParameterAndValues`). It knows nothing about how a
+command travels, and its constructor is `private protected`, so it is derived only here and in tik4net's friends:
+`ApiConnection` (its own tagged sentence protocol and `ApiCommand`), `TikCommandConnectionBase`, and
+`tik4net.testing`'s `TikFakeConnection`, which overrides only what is fake: the script, `Capabilities` (set by
+`WithCapabilities`), `Open` and `Close`.
 
 Every non-API transport derives from `TikCommandConnectionBase`. It supplies the factory primitives with
 `TikGenericCommand` and factors real work down to three `protected abstract` hooks:
@@ -361,8 +365,10 @@ transport written outside), and its name in messages and its RoMON agent type ar
 `TikGenericCommand` cannot call a `protected` member from another class, so the base carries one internal
 `InvokeRun*` shim per hook — a forwarding call and nothing else. Adding a hook means adding its shim.
 
-`ApiCommand` and `TikGenericCommand` derive from the internal `TikCommandBase`, which holds what a command is
-(connection, command text, parameters, default format), the one-run-at-a-time guard and the parameter builders. They
+`ApiCommand`, `TikGenericCommand` and `tik4net.testing`'s `TikFakeCommand` derive from `TikCommandBase`, public so that
+the fake can, with a `private protected` constructor so that nothing outside tik4net and its friends can. It holds what
+a command is (connection, command text, parameters, default format), the one-run-at-a-time guard, the parameter
+builders and the argument checks of the public members. They
 decide an answer by the same rules (`TikCommandResult`: the read verbs, an empty scalar, the single row) and resolve
 an unformatted parameter by the same function (`TikParameterFormat.Resolve`); what each sends is its own.
 

@@ -267,7 +267,7 @@ namespace tik4net.unittests.Api
                 seqs.Add(row.GetResponseField("seq"));
             CollectionAssert.AreEqual(new[] { "0" }, seqs);
 
-            fake.Capabilities &= ~TikConnectionCapability.AsyncCommands;
+            fake.WithCapabilities(fake.Capabilities & ~TikConnectionCapability.AsyncCommands);
             var ex = await Assert.ThrowsExceptionAsync<TikConnectionCapabilityNotSupportedException>(async () =>
             {
                 await foreach (var unused in fake.CreateCommand("/ping").ExecuteListUntilDoneAsync())

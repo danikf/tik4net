@@ -122,7 +122,7 @@ namespace tik4net.unittests.Objects
         public async Task AnAsyncVerbIsRefusedWhereTheTransportHasNoAsyncCommands()
         {
             var fake = Answering("/ping", Row("host", "192.0.2.1"));
-            fake.Capabilities &= ~TikConnectionCapability.AsyncCommands;
+            fake.WithCapabilities(fake.Capabilities & ~TikConnectionCapability.AsyncCommands);
 
             await Assert.ThrowsExceptionAsync<TikConnectionCapabilityNotSupportedException>(() => fake.PingAsync("192.0.2.1", 1));
             await Assert.ThrowsExceptionAsync<TikConnectionCapabilityNotSupportedException>(
@@ -156,7 +156,7 @@ namespace tik4net.unittests.Objects
                 new IpAddress { Address = "192.0.2.1/24", Interface = "ether1" }.WithId("*1"),
                 new IpAddress { Address = "192.0.2.2/24", Interface = "ether2" }.WithId("*2"));
             if (streaming)
-                fake.Capabilities |= TikConnectionCapability.Streaming;
+                fake.WithCapabilities(fake.Capabilities, TikConnectionCapability.Streaming);
             return fake;
         }
 
@@ -226,7 +226,7 @@ namespace tik4net.unittests.Objects
             var fake = TwoAddresses(streaming: false);
             Assert.AreEqual(2, (await ToListAsync(fake.LoadUntilDoneAsync<IpAddress>())).Count);
 
-            fake.Capabilities &= ~TikConnectionCapability.AsyncCommands;
+            fake.WithCapabilities(fake.Capabilities & ~TikConnectionCapability.AsyncCommands);
             Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(() => fake.LoadUntilDoneAsync<IpAddress>());
         }
 

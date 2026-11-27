@@ -12,7 +12,7 @@ namespace tik4net.Connection
     /// owning <see cref="TikCommandConnectionBase"/> CRUD hooks (RunPrint/RunAdd/RunNonQuery);
     /// it does not itself build any transport-specific (CLI text / native M2) payload.
     /// </summary>
-    internal class TikGenericCommand : TikCommandBase, ITikRawCommand, ITikTransportHintsCommand, ITikCommandAsync
+    internal class TikGenericCommand : TikCommandBase, ITikRawCommand, ITikTransportHintsCommand
     {
         // ── Raw pass-through (ITikRawCommand) ──────────────────────────────────
         // Set by the CreateRawCommand factory. When IsRaw, CommandText is sent verbatim through the
@@ -220,36 +220,10 @@ namespace tik4net.Connection
         // paths must NOT do is interpret a response differently, so everything after the Run*/Run*Async call is
         // the shared Scalar* helpers and TikCommandResult.
         //
-        // Explicit implementation: consumers reach these through the Execute*Async extension methods on
-        // ITikCommand, which apply the fail-closed AsyncCommands check first.
+        // The public members are TikCommandBase's; consumers reach them through the Execute*Async extension methods
+        // on ITikCommand, which apply the fail-closed AsyncCommands check first.
 
-        Task ITikCommandAsync.ExecuteNonQueryAsync(CancellationToken cancellationToken)
-            => ExecuteNonQueryInternalAsync(cancellationToken);
-
-        async Task<string> ITikCommandAsync.ExecuteScalarAsync(CancellationToken cancellationToken)
-            // never null: the helper throws when nothing matched (throwIfMissing: true)
-            => (await ExecuteScalarInternalAsync(null, throwIfMissing: true, defaultValue: null, cancellationToken: cancellationToken).ConfigureAwait(false))!;
-
-        async Task<string> ITikCommandAsync.ExecuteScalarAsync(string target, CancellationToken cancellationToken)
-            => (await ExecuteScalarInternalAsync(target, throwIfMissing: true, defaultValue: null, cancellationToken: cancellationToken).ConfigureAwait(false))!;
-
-        Task<string?> ITikCommandAsync.ExecuteScalarOrDefaultAsync(string? defaultValue, string? target, CancellationToken cancellationToken)
-            => ExecuteScalarInternalAsync(target, throwIfMissing: false, defaultValue: defaultValue, cancellationToken: cancellationToken);
-
-        async Task<ITikReSentence> ITikCommandAsync.ExecuteSingleRowAsync(CancellationToken cancellationToken)
-            // never null: the helper throws when no row came back (throwIfMissing: true)
-            => (await ExecuteSingleRowInternalAsync(throwIfMissing: true, cancellationToken: cancellationToken).ConfigureAwait(false))!;
-
-        Task<ITikReSentence?> ITikCommandAsync.ExecuteSingleRowOrDefaultAsync(CancellationToken cancellationToken)
-            => ExecuteSingleRowInternalAsync(throwIfMissing: false, cancellationToken: cancellationToken);
-
-        Task<IList<ITikReSentence>> ITikCommandAsync.ExecuteListAsync(CancellationToken cancellationToken)
-            => ExecuteListInternalAsync(cancellationToken);
-
-        Task<IList<ITikReSentence>> ITikCommandAsync.ExecuteListAsync(string[] proplistFields, CancellationToken cancellationToken)
-            => ExecuteListInternalAsync(cancellationToken, proplistFields);
-
-        private async Task ExecuteNonQueryInternalAsync(CancellationToken cancellationToken)
+        private protected override async Task ExecuteNonQueryInternalAsync(CancellationToken cancellationToken)
         {
             EnsureConnectionSet();
             EnsureCommandTextSet();
@@ -274,8 +248,8 @@ namespace tik4net.Connection
             }
         }
 
-        private async Task<string?> ExecuteScalarInternalAsync(string? target, bool throwIfMissing, string? defaultValue,
-            CancellationToken cancellationToken)
+        private protected override async Task<string?> ExecuteScalarInternalAsync(string? target, bool throwIfMissing,
+            string? defaultValue, CancellationToken cancellationToken)
         {
             EnsureConnectionSet();
             EnsureCommandTextSet();
@@ -317,7 +291,8 @@ namespace tik4net.Connection
             }
         }
 
-        private async Task<ITikReSentence?> ExecuteSingleRowInternalAsync(bool throwIfMissing, CancellationToken cancellationToken)
+        private protected override async Task<ITikReSentence?> ExecuteSingleRowInternalAsync(bool throwIfMissing,
+            CancellationToken cancellationToken)
         {
             EnsureConnectionSet();
             EnsureCommandTextSet();
@@ -334,8 +309,8 @@ namespace tik4net.Connection
             }
         }
 
-        private async Task<IList<ITikReSentence>> ExecuteListInternalAsync(CancellationToken cancellationToken,
-            string[]? proplist = null)
+        private protected override async Task<IList<ITikReSentence>> ExecuteListInternalAsync(string[] proplistFields,
+            CancellationToken cancellationToken)
         {
             EnsureConnectionSet();
             EnsureCommandTextSet();
@@ -343,7 +318,7 @@ namespace tik4net.Connection
             BeginRun();
             try
             {
-                var rows = await Transport.InvokeRunPrintAsync(BuildReadDescriptor(proplist), cancellationToken).ConfigureAwait(false);
+                var rows = await Transport.InvokeRunPrintAsync(BuildReadDescriptor(proplistFields), cancellationToken).ConfigureAwait(false);
                 return rows.Cast<ITikReSentence>().ToList();
             }
             finally

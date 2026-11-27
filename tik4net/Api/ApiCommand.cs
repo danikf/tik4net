@@ -10,7 +10,7 @@ using tik4net.Helpers;
 
 namespace tik4net.Api
 {
-    internal class ApiCommand : TikCommandBase, ITikCommandAsync
+    internal class ApiCommand : TikCommandBase
 #if NET8_0_OR_GREATER
         , ITikStreamingCommand
 #endif
@@ -332,33 +332,20 @@ namespace tik4net.Api
         // the CLI and REST transports follow. Everything after the call is the shared Interpret* helpers
         // above, so the two surfaces cannot disagree about what an answer means.
         //
-        // These are reached through the Execute*Async extension methods on ITikCommand, which apply the
-        // fail-closed AsyncCommands check first, so consumers never cast.
+        // The public members are TikCommandBase's; they are reached through the Execute*Async extension methods on
+        // ITikCommand, which apply the fail-closed AsyncCommands check first, so consumers never cast.
 
-        Task ITikCommandAsync.ExecuteNonQueryAsync(CancellationToken cancellationToken)
+        private protected override Task ExecuteNonQueryInternalAsync(CancellationToken cancellationToken)
             => RunAsync(TikCommandParameterFormat.NameValue, null,
                 r => { InterpretNonQuery(r.ToArray()); return (object?)null; }, cancellationToken);
 
-        async Task<string> ITikCommandAsync.ExecuteScalarAsync(CancellationToken cancellationToken)
-            // never null: the helper throws when nothing matched (allowReturnDefault: false)
-            => (await ExecuteScalarInternalAsync(null, allowReturnDefault: false, defaultValue: null, cancellationToken).ConfigureAwait(false))!;
-
-        async Task<string> ITikCommandAsync.ExecuteScalarAsync(string target, CancellationToken cancellationToken)
-            => (await ExecuteScalarInternalAsync(target, allowReturnDefault: false, defaultValue: null, cancellationToken).ConfigureAwait(false))!;
-
-        Task<string?> ITikCommandAsync.ExecuteScalarOrDefaultAsync(string? defaultValue, string? target, CancellationToken cancellationToken)
-            => ExecuteScalarInternalAsync(target, allowReturnDefault: true, defaultValue, cancellationToken);
-
-        async Task<ITikReSentence> ITikCommandAsync.ExecuteSingleRowAsync(CancellationToken cancellationToken)
-            // never null: throwIfMissing: true throws when no row came back
-            => (await ExecuteSingleRowInternalAsync(throwIfMissing: true, cancellationToken).ConfigureAwait(false))!;
-
-        Task<ITikReSentence?> ITikCommandAsync.ExecuteSingleRowOrDefaultAsync(CancellationToken cancellationToken)
-            => ExecuteSingleRowInternalAsync(throwIfMissing: false, cancellationToken);
+        private protected override Task<string?> ExecuteScalarInternalAsync(string? target, bool throwIfMissing,
+            string? defaultValue, CancellationToken cancellationToken)
+            => ScalarAsync(target, allowReturnDefault: !throwIfMissing, defaultValue, cancellationToken);
 
         // A single row is the row the list answers, by the 0 / 1 / many rule: a get's parameters go as values and its
         // =ret= is the row, as on every other transport.
-        private async Task<ITikReSentence?> ExecuteSingleRowInternalAsync(bool throwIfMissing,
+        private protected override async Task<ITikReSentence?> ExecuteSingleRowInternalAsync(bool throwIfMissing,
             CancellationToken cancellationToken)
         {
             var rows = await RunAsync(ListParameterFormat(), null, InterpretList, cancellationToken)
@@ -366,17 +353,13 @@ namespace tik4net.Api
             return TikCommandResult.SingleRow(this, rows, throwIfMissing);
         }
 
-        Task<IList<ITikReSentence>> ITikCommandAsync.ExecuteListAsync(CancellationToken cancellationToken)
-            => RunAsync(ListParameterFormat(), null, InterpretList, cancellationToken);
+        // An empty proplistFields sends no .proplist (ProplistParameters).
+        private protected override Task<IList<ITikReSentence>> ExecuteListInternalAsync(string[] proplistFields,
+            CancellationToken cancellationToken)
+            => RunAsync(ListParameterFormat(), null, InterpretList, cancellationToken, proplistFields: proplistFields);
 
-        Task<IList<ITikReSentence>> ITikCommandAsync.ExecuteListAsync(string[] proplistFields, CancellationToken cancellationToken)
-        {
-            Guard.ArgumentNotNull(proplistFields, nameof(proplistFields));
-            return RunAsync(ListParameterFormat(), null, InterpretList, cancellationToken,
-                proplistFields: proplistFields);
-        }
-
-        private Task<string?> ExecuteScalarInternalAsync(string? target, bool allowReturnDefault, string? defaultValue,
+        // The scalar of the async surface and of the login; forceTag: see the login exchange below.
+        private Task<string?> ScalarAsync(string? target, bool allowReturnDefault, string? defaultValue,
             CancellationToken cancellationToken, bool forceTag = true)
         {
             var targetParameter = target != null
@@ -397,7 +380,7 @@ namespace tik4net.Api
         // no test in this repo can reach.
 
         internal Task<string?> LoginScalarOrDefaultAsync()
-            => ExecuteScalarInternalAsync(null, allowReturnDefault: true, defaultValue: null,
+            => ScalarAsync(null, allowReturnDefault: true, defaultValue: null,
                 CancellationToken.None, forceTag: false);
 
         internal Task LoginNonQueryAsync()

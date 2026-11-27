@@ -97,7 +97,7 @@ namespace tik4net.unittests.Winbox
         public void TheLabels_AreNeverSentAsAWord()
         {
             // A caller's own test double sees the same commands whether or not the entity carries labels.
-            var connection = new TikFakeConnection { Capabilities = new TikFakeConnection().Capabilities | TikConnectionCapability.FieldLabels }
+            var connection = new TikFakeConnection().WithCapabilities(new TikFakeConnection().Capabilities, TikConnectionCapability.FieldLabels)
                 .WithResponse(cmd => cmd.First() == "/box/print", _ => new ITikSentence[] { new TikFakeDoneSentence() })
                 .WithScalarResponse(cmd => cmd.First() == "/box/add", "*1");
             connection.LoadAll<LabelledBox>().ToList();

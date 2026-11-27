@@ -101,7 +101,7 @@ namespace tik4net.unittests.Objects
         public void OverStructuredWrites_TheSetIsCompletedAsWell()
         {
             var connection = Router();
-            connection.Capabilities |= TikConnectionCapability.StructuredWrites;
+            connection.WithCapabilities(connection.Capabilities, TikConnectionCapability.StructuredWrites);
             var group = connection.LoadAll<UserGroup>().Single();
 
             group.Policy = Policies(UserPolicy.Read);

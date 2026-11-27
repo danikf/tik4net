@@ -1299,7 +1299,7 @@ namespace tik4net.Api
             return result;
         }
 
-        private protected override ITikCommand NewCommand(string? commandText, TikCommandParameterFormat format,
+        private protected override ITikCommand CreateCommandInternal(string? commandText, TikCommandParameterFormat format,
             ITikCommandParameter[] parameters)
             => new ApiCommand(this, commandText, format, parameters);
     }

@@ -363,13 +363,6 @@ namespace tik4net
         ITikCommand CreateCommand();
 
         /// <summary>
-        /// Factory method - creates empty command specific for connection type with assigned <see cref="ITikCommand.Connection"/>.
-        /// </summary>
-        /// <param name="defaultParameterFormat">How will be parameter formatted in mikrotik command - default value for command (could be overridden per parameter).</param>
-        /// <returns>Command with assigned <see cref="ITikCommand.Connection"/>.</returns>
-        ITikCommand CreateCommand(TikCommandParameterFormat defaultParameterFormat);
-
-        /// <summary>
         /// Factory method - creates command specific for connection type with assigned <see cref="ITikCommand.Connection"/>.
         /// Setups <see cref="ITikCommand.CommandText"/> and <see cref="ITikCommand.Parameters"/>.
         /// </summary>

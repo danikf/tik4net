@@ -220,7 +220,7 @@ namespace tik4net.unittests.Objects
         public async Task ATransportWithoutAsyncCommandsIsRefusedRatherThanBlocked()
         {
             var conn = ConnectionWith(Entry("*1", "10.0.0.1"));
-            conn.Capabilities = TikConnectionCapability.Crud;   // no AsyncCommands
+            conn.WithCapabilities(TikConnectionCapability.Crud);   // no AsyncCommands
 
             await Assert.ThrowsExceptionAsync<TikConnectionCapabilityNotSupportedException>(
                 () => conn.LoadAllAsync<FirewallAddressList>());

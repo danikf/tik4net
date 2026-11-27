@@ -10,7 +10,8 @@ using tik4net.Helpers;
 namespace tik4net.Testing
 {
     /// <summary>
-    /// Fake <see cref="ITikCommand"/> returned by <see cref="TikFakeConnection.CreateCommand()"/>. It sends what the binary
+    /// Fake <see cref="ITikCommand"/> returned by the factories of <see cref="TikFakeConnection"/>
+    /// (<see cref="ITikConnection.CreateCommand()"/> and its overloads). It sends what the binary
     /// API's own command sends and reads the scripted answer by the same rules, so a test against it sees the rows, the
     /// values and the exceptions a router-facing command produces.
     /// </summary>
@@ -29,17 +30,15 @@ namespace tik4net.Testing
     /// while it runs is refused with <see cref="InvalidOperationException"/>.</para>
     /// <para>The fake has no wire and nothing to wait for: a bounded read whose script never ends in <c>!done</c> returns
     /// its rows at once, as if its duration had passed.</para>
+    /// <para>It derives from <see cref="TikCommandBase"/>, the base of every tik4net command, so its public members, the
+    /// running guard, the parameter builders and the argument checks are the transports' own; what is the fake's is how
+    /// it sends the rows and reads the scripted answer.</para>
     /// </remarks>
-    public sealed class TikFakeCommand : ITikCommand, ITikCommandAsync, ITikTransportHintsCommand
+    public sealed class TikFakeCommand : TikCommandBase, ITikTransportHintsCommand
 #if NET8_0_OR_GREATER
         , ITikStreamingCommand
 #endif
     {
-        private readonly TikFakeConnection _fakeConnection;
-        private readonly List<ITikCommandParameter> _parameters = new List<ITikCommandParameter>();
-        private string _commandText = "";     // empty until set; EnsureCommandTextSet guards the execute paths
-        private int _running;                  // 1 while a run holds the command
-
         // The O/R mapper's hints, held so a unit test can read what the mapper set; never recorded as rows, as no
         // transport sends them to the router.
         TikTransportHints ITikTransportHintsCommand.Hints
@@ -49,51 +48,21 @@ namespace tik4net.Testing
         }
         private TikTransportHints _hints = TikTransportHints.None;
 
-        internal TikFakeCommand(TikFakeConnection connection)
+        internal TikFakeCommand(TikFakeConnection connection, string? commandText,
+            TikCommandParameterFormat defaultParameterFormat, IEnumerable<ITikCommandParameter>? parameters)
+            : base(connection, commandText, defaultParameterFormat, parameters)
         {
-            _fakeConnection = connection;
         }
 
-        /// <inheritdoc/>
-        public ITikConnection Connection => _fakeConnection;
-
-        /// <inheritdoc/>
-        public string CommandText
+        // The base asks which connection this class runs on: the fake's own.
+        private protected override ITikConnection AcceptConnection(ITikConnection value)
         {
-            get => _commandText;
-            set
-            {
-                EnsureNotRunning();
-                _commandText = value;
-            }
+            Guard.ArgumentNotNull(value, nameof(value));
+            Guard.ArgumentOfType<TikFakeConnection>(value, "value");
+            return value;
         }
 
-        /// <inheritdoc/>
-        public bool IsRunning => Volatile.Read(ref _running) != 0;
-
-        /// <inheritdoc/>
-        public IList<ITikCommandParameter> Parameters => _parameters;
-
-        /// <inheritdoc/>
-        public TikCommandParameterFormat DefaultParameterFormat { get; set; } = TikCommandParameterFormat.Default;
-
-        // ── Guards ────────────────────────────────────────────────────────────
-
-        private void EnsureNotRunning()
-        {
-            if (IsRunning)
-                throw new InvalidOperationException("Command is already running.");
-        }
-
-        private void BeginRun()
-        {
-            if (string.IsNullOrWhiteSpace(_commandText))
-                throw new InvalidOperationException("CommandText is not set.");
-            if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
-                throw new InvalidOperationException("Command is already running.");
-        }
-
-        private void EndRun() => Volatile.Write(ref _running, 0);
+        private TikFakeConnection FakeConnection => (TikFakeConnection)Connection;
 
         // ── The rows ──────────────────────────────────────────────────────────
 
@@ -102,7 +71,7 @@ namespace tik4net.Testing
         {
             foreach (var p in additional)
             {
-                if (_parameters.Any(q => q.Name == p.Name))
+                if (Parameters.Any(q => q.Name == p.Name))
                     throw new ArgumentException($"Parameter {p.Name} already defined (could not be additionalParameter / proplist / etc.).");
             }
 
@@ -113,7 +82,7 @@ namespace tik4net.Testing
                 ? text.Split('\n').Select(row => row.Trim()).ToList()
                 : new List<string> { text };
 
-            foreach (var p in _parameters.Concat(additional))
+            foreach (var p in Parameters.Concat(additional))
             {
                 if (p.Name.StartsWith("=", StringComparison.Ordinal) || p.Name.StartsWith("?", StringComparison.Ordinal))
                 {
@@ -133,25 +102,16 @@ namespace tik4net.Testing
             return rows.ToArray();
         }
 
-        private ITikCommandParameter? FieldList(string[]? fields)
-        {
-            if (fields == null || fields.Length == 0)
-                return null;
-            if (_parameters.Any(p => p.Name == TikSpecialProperties.Proplist))
-                throw new ArgumentException("The command already has a .proplist parameter; name the fields either "
-                    + "there or in ExecuteList(…), not both.", nameof(fields));
-            return new TikCommandParameter(TikSpecialProperties.Proplist, string.Join(",", fields), TikCommandParameterFormat.NameValue);
-        }
-
         private static ITikCommandParameter[] Only(ITikCommandParameter? p)
             => p == null ? new ITikCommandParameter[0] : new[] { p };
 
         private T Run<T>(TikCommandParameterFormat useCaseDefault, ITikCommandParameter[] additional, Func<IList<ITikSentence>, T> interpret)
         {
+            EnsureCommandTextSet();
             BeginRun();
             try
             {
-                return interpret(_fakeConnection.Dispatch(Rows(useCaseDefault, additional)));
+                return interpret(FakeConnection.Dispatch(Rows(useCaseDefault, additional)));
             }
             finally
             {
@@ -234,7 +194,7 @@ namespace tik4net.Testing
             var targetParameter = target != null
                 ? new TikCommandParameter(TikSpecialProperties.Proplist, target, TikCommandParameterFormat.NameValue)
                 : null;
-            return Run(ApiCommand.ScalarParameterFormat(CommandText ?? string.Empty, _parameters), Only(targetParameter),
+            return Run(ApiCommand.ScalarParameterFormat(CommandText, Parameters), Only(targetParameter),
                 answer => Scalar(answer, target, allowDefault, defaultValue));
         }
 
@@ -252,58 +212,26 @@ namespace tik4net.Testing
             var rows = answer.Take(answer.Count - 1).Cast<ITikReSentence>().ToList();
             // get answers in the !done's =ret= word, as ApiCommand reads it.
             if (rows.Count == 0 && Verb == "get")
-                return TikGetResult.FromRet(_parameters, ((ITikDoneSentence)answer[answer.Count - 1]).GetResponseWordOrDefault(null))
+                return TikGetResult.FromRet(Parameters, ((ITikDoneSentence)answer[answer.Count - 1]).GetResponseWordOrDefault(null))
                     .Cast<ITikReSentence>().ToList();
             return rows;
         }
 
-        // ── ITikCommand ───────────────────────────────────────────────────────
-        // Every public member forwards to one *Internal method; none calls another public member.
+        // ── The extension points of TikCommandBase ────────────────────────────
+        // The public members are the base's; each reaches one of these.
 
-        /// <inheritdoc/>
-        public void ExecuteNonQuery() => ExecuteNonQueryInternal();
-
-        /// <inheritdoc/>
-        public string ExecuteScalar() => ExecuteScalarInternal(null, false, null)!;
-
-        /// <inheritdoc/>
-        public string ExecuteScalar(string target) => ExecuteScalarInternal(target, false, null)!;
-
-        /// <inheritdoc/>
-        public string? ExecuteScalarOrDefault() => ExecuteScalarInternal(null, true, null);
-
-        /// <inheritdoc/>
-        public string? ExecuteScalarOrDefault(string? defaultValue) => ExecuteScalarInternal(null, true, defaultValue);
-
-        /// <inheritdoc/>
-        public string? ExecuteScalarOrDefault(string? defaultValue, string? target)
-            => ExecuteScalarInternal(target, true, defaultValue);
-
-        /// <inheritdoc/>
-        public ITikReSentence ExecuteSingleRow() => ExecuteSingleRowInternal(throwIfMissing: true)!;
-
-        /// <inheritdoc/>
-        public ITikReSentence? ExecuteSingleRowOrDefault() => ExecuteSingleRowInternal(throwIfMissing: false);
-
-        /// <inheritdoc/>
-        public IList<ITikReSentence> ExecuteList(params string[] proplistFields)
-        {
-            Guard.ArgumentNotNull(proplistFields, nameof(proplistFields));
-            return ExecuteListInternal(proplistFields);
-        }
-
-        private object? ExecuteNonQueryInternal()
+        private protected override void ExecuteNonQueryInternal()
             => Run(TikCommandParameterFormat.NameValue, new ITikCommandParameter[0], NonQuery);
 
-        private string? ExecuteScalarInternal(string? target, bool allowDefault, string? defaultValue)
-            => RunScalar(target, allowDefault, defaultValue);
+        private protected override string? ExecuteScalarInternal(string? target, bool throwIfMissing, string? defaultValue)
+            => RunScalar(target, allowDefault: !throwIfMissing, defaultValue);
 
         // The row the list answers, by the 0 / 1 / many rule, as the binary API's command reads it.
-        private ITikReSentence? ExecuteSingleRowInternal(bool throwIfMissing)
+        private protected override ITikReSentence? ExecuteSingleRowInternal(bool throwIfMissing)
             => TikCommandResult.SingleRow(this, ExecuteListInternal(new string[0]), throwIfMissing);
 
-        private IList<ITikReSentence> ExecuteListInternal(string[] proplistFields)
-            => Run(TikGetResult.ListParameterFormat(CommandText), Only(FieldList(proplistFields)), List);
+        private protected override IList<ITikReSentence> ExecuteListInternal(string[] proplistFields)
+            => Run(TikGetResult.ListParameterFormat(CommandText), Only(FieldListParameter(proplistFields)), List);
 
         // ── Bounded reads ─────────────────────────────────────────────────────
         //
@@ -362,22 +290,9 @@ namespace tik4net.Testing
         private static string FatalReason(TikFakeFatalSentence fatal)
             => string.IsNullOrEmpty(fatal.Message) ? "Connection has been closed" : fatal.Message;
 
-        /// <inheritdoc/>
-        public IList<ITikReSentence> ExecuteListWithDuration(TimeSpan duration) => ExecuteListWithDurationInternal();
-
-        /// <inheritdoc/>
-        /// <exception cref="InvalidOperationException">The script never ends in <c>!done</c>: on a router the read would
-        /// never return.</exception>
-        public IList<ITikReSentence> ExecuteListUntilDone() => ExecuteListUntilDoneInternal(null);
-
-        /// <inheritdoc/>
-        public IList<ITikReSentence> ExecuteListUntilDone(TimeSpan timeout)
-        {
-            CheckTimeout(timeout, nameof(timeout));
-            return ExecuteListUntilDoneInternal(timeout == Timeout.InfiniteTimeSpan ? (TimeSpan?)null : timeout);
-        }
-
-        private IList<ITikReSentence> ExecuteListWithDurationInternal()
+        // The script never ending in !done is, for an until-done read without a bound, InvalidOperationException: on a
+        // router the read would never return.
+        private protected override IList<ITikReSentence> ExecuteListWithDurationInternal(TimeSpan duration)
         {
             var read = RunBounded();
             switch (read.Ending)
@@ -391,8 +306,8 @@ namespace tik4net.Testing
             }
         }
 
-        // timeout: null for none (the infinite timeout included).
-        private IList<ITikReSentence> ExecuteListUntilDoneInternal(TimeSpan? timeout)
+        // The timeout is checked already; Timeout.InfiniteTimeSpan is none.
+        private protected override IList<ITikReSentence> ExecuteListUntilDoneInternal(TimeSpan timeout)
         {
             var read = RunBounded();
             switch (read.Ending)
@@ -402,18 +317,10 @@ namespace tik4net.Testing
                 case Ending.ConnectionLost:
                     throw FatalException(read.Fatal!);
                 case Ending.StillRunning:
-                    throw NeverEnds(timeout, read.Rows);
+                    throw NeverEnds(timeout == Timeout.InfiniteTimeSpan ? (TimeSpan?)null : timeout, read.Rows);
                 default:
                     return read.Rows;
             }
-        }
-
-        // The same contract as the real commands: a positive budget, or Timeout.InfiniteTimeSpan.
-        private static void CheckTimeout(TimeSpan timeout, string paramName)
-        {
-            if (timeout <= TimeSpan.Zero && timeout != Timeout.InfiniteTimeSpan)
-                throw new ArgumentOutOfRangeException(paramName, timeout,
-                    "A wait budget is positive, or Timeout.InfiniteTimeSpan to wait without a bound.");
         }
 
         private Exception NeverEnds(TimeSpan? timeout, IList<ITikReSentence> rows)
@@ -429,41 +336,20 @@ namespace tik4net.Testing
         // assert on the result immediately after. The token is honoured before dispatch, the one point that has a meaning
         // here; with nothing in flight to cancel, TikFakeConnection declares AsyncCommands but not CancelInFlight.
 
-        /// <inheritdoc/>
-        public Task ExecuteNonQueryAsync(CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(ExecuteNonQueryInternal, cancellationToken);
+        private protected override Task ExecuteNonQueryInternalAsync(CancellationToken cancellationToken)
+            => Completed(() => { ExecuteNonQueryInternal(); return (object?)null; }, cancellationToken);
 
-        /// <inheritdoc/>
-        public Task<string> ExecuteScalarAsync(CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(() => ExecuteScalarInternal(null, false, null)!, cancellationToken);
+        private protected override Task<string?> ExecuteScalarInternalAsync(string? target, bool throwIfMissing,
+            string? defaultValue, CancellationToken cancellationToken)
+            => Completed(() => ExecuteScalarInternal(target, throwIfMissing, defaultValue), cancellationToken);
 
-        /// <inheritdoc/>
-        public Task<string> ExecuteScalarAsync(string target, CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(() => ExecuteScalarInternal(target, false, null)!, cancellationToken);
+        private protected override Task<ITikReSentence?> ExecuteSingleRowInternalAsync(bool throwIfMissing,
+            CancellationToken cancellationToken)
+            => Completed(() => ExecuteSingleRowInternal(throwIfMissing), cancellationToken);
 
-        /// <inheritdoc/>
-        public Task<string?> ExecuteScalarOrDefaultAsync(string? defaultValue = null, string? target = null,
-            CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(() => ExecuteScalarInternal(target, true, defaultValue), cancellationToken);
-
-        /// <inheritdoc/>
-        public Task<ITikReSentence> ExecuteSingleRowAsync(CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(() => ExecuteSingleRowInternal(throwIfMissing: true)!, cancellationToken);
-
-        /// <inheritdoc/>
-        public Task<ITikReSentence?> ExecuteSingleRowOrDefaultAsync(CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(() => ExecuteSingleRowInternal(throwIfMissing: false), cancellationToken);
-
-        /// <inheritdoc/>
-        public Task<IList<ITikReSentence>> ExecuteListAsync(CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(() => ExecuteListInternal(new string[0]), cancellationToken);
-
-        /// <inheritdoc/>
-        public Task<IList<ITikReSentence>> ExecuteListAsync(string[] proplistFields, CancellationToken cancellationToken = default(CancellationToken))
-        {
-            Guard.ArgumentNotNull(proplistFields, nameof(proplistFields));
-            return Completed(() => ExecuteListInternal(proplistFields), cancellationToken);
-        }
+        private protected override Task<IList<ITikReSentence>> ExecuteListInternalAsync(string[] proplistFields,
+            CancellationToken cancellationToken)
+            => Completed(() => ExecuteListInternal(proplistFields), cancellationToken);
 
         /// <summary>
         /// Runs the synchronous body and reports its outcome through an already-completed <see cref="Task{T}"/> —
@@ -507,7 +393,7 @@ namespace tik4net.Testing
         public IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsync(TimeSpan timeout,
             CancellationToken cancellationToken = default)
         {
-            CheckTimeout(timeout, nameof(timeout));
+            TikTimeSpans.ToWaitMilliseconds(timeout, nameof(timeout));   // before the iterator: thrown by the call
             return Stream(timeout, cancellationToken);
         }
 
@@ -537,23 +423,11 @@ namespace tik4net.Testing
 
         // ── Callbacks ─────────────────────────────────────────────────────────
 
-        /// <inheritdoc/>
-        public Task ExecuteWithCallbackAsync(Action<ITikReSentence> onRow, CancellationToken cancellationToken = default)
-            => ExecuteWithCallbackInternalAsync(onRow, cancellationToken);
-
-        // The same run as every real command's: TikCallbackRun turns the fake thread's ending into the task.
-        private Task ExecuteWithCallbackInternalAsync(Action<ITikReSentence> onRow, CancellationToken cancellationToken)
+        // The callback run is the base's (TikCallbackRun turns the fake thread's ending into the task); this starts it.
+        private protected override Action StartCallbackRun(Action<ITikReSentence> onRow, Action<ITikTrapSentence> onError,
+            Action onEnded)
         {
-            Guard.ArgumentNotNull(onRow, nameof(onRow));
-            if (cancellationToken.IsCancellationRequested)
-                return Task.FromCanceled(cancellationToken);
-            var run = new TikCallbackRun(this, cancellationToken);
-            run.Started(StartCallbackRun(run.Rows(onRow), run.Error, run.Ended));
-            return run.Task;
-        }
-
-        private Action StartCallbackRun(Action<ITikReSentence> onRow, Action<ITikTrapSentence> onError, Action onEnded)
-        {
+            EnsureCommandTextSet();
             BeginRun();
             // This run's tag and end: the stop handed back names this run only.
             string tag = Guid.NewGuid().ToString();
@@ -567,7 +441,7 @@ namespace tik4net.Testing
             }
             try
             {
-                _fakeConnection.CallCommandAsync(Rows(TikCommandParameterFormat.NameValue), tag, sentence =>
+                FakeConnection.CallCommandAsync(Rows(TikCommandParameterFormat.NameValue), tag, sentence =>
                 {
                     switch (sentence)
                     {
@@ -597,56 +471,9 @@ namespace tik4net.Testing
             return () =>
             {
                 if (Volatile.Read(ref ended) == 0)
-                    _fakeConnection.CancelTag(tag);
+                    FakeConnection.CancelTag(tag);
             };
         }
-
-        /// <inheritdoc/>
-        public ITikCommandParameter AddParameter(string name, string? value)
-            => AddParameterInternal(name, value, TikCommandParameterFormat.Default);
-
-        /// <inheritdoc/>
-        public ITikCommandParameter AddParameter(string name, string? value, TikCommandParameterFormat parameterFormat)
-            => AddParameterInternal(name, value, parameterFormat);
-
-        /// <inheritdoc/>
-        public ITikCommand WithParameter(string name, string? value)
-        {
-            AddParameterInternal(name, value, TikCommandParameterFormat.Default);
-            return this;
-        }
-
-        /// <inheritdoc/>
-        public ITikCommand WithParameter(string name, string? value, TikCommandParameterFormat parameterFormat)
-        {
-            AddParameterInternal(name, value, parameterFormat);
-            return this;
-        }
-
-        /// <inheritdoc/>
-        public IEnumerable<ITikCommandParameter> AddParameterAndValues(params string[] parameterNamesAndValues)
-            => AddParameterAndValuesInternal(parameterNamesAndValues);
-
-        private ITikCommandParameter AddParameterInternal(string name, string? value, TikCommandParameterFormat format)
-        {
-            var p = _fakeConnection.CreateParameter(name, value, format);
-            _parameters.Add(p);
-            return p;
-        }
-
-        private IEnumerable<ITikCommandParameter> AddParameterAndValuesInternal(string[] parameterNamesAndValues)
-        {
-            Guard.NamesAndValuesArePaired(parameterNamesAndValues, nameof(parameterNamesAndValues));
-            var added = new List<ITikCommandParameter>(parameterNamesAndValues.Length / 2);
-            for (int i = 0; i + 1 < parameterNamesAndValues.Length; i += 2)
-                added.Add(_fakeConnection.CreateParameter(parameterNamesAndValues[i], parameterNamesAndValues[i + 1],
-                    TikCommandParameterFormat.Default));
-            _parameters.AddRange(added);
-            return added;
-        }
-
-        /// <inheritdoc/>
-        public override string ToString()
-            => CommandText + " [" + string.Join(", ", _parameters.Select(p => $"{p.Name}={p.Value}")) + "]";
     }
 }
+

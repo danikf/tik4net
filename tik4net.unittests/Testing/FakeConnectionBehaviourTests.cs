@@ -258,14 +258,14 @@ namespace tik4net.unittests.Testing
         {
             var conn = new TikFakeConnection();
 
-            Assert.ThrowsException<ArgumentException>(() => conn.Capabilities |= TikConnectionCapability.MenuSchema);
+            Assert.ThrowsException<ArgumentException>(() => conn.WithCapabilities(conn.Capabilities, TikConnectionCapability.MenuSchema));
         }
 
 #if NET8_0_OR_GREATER
         [TestMethod]
         public void WithTheStreamingFlag_AStreamingReadRuns()
         {
-            var conn = new TikFakeConnection { Capabilities = new TikFakeConnection().Capabilities | TikConnectionCapability.Streaming }
+            var conn = new TikFakeConnection().WithCapabilities(new TikFakeConnection().Capabilities, TikConnectionCapability.Streaming)
                 .WithResponse(_ => true, new ITikSentence[] { new TikFakeReSentence(new Dictionary<string, string> { ["a"] = "1" }), Done });
 
             var rows = Collect(conn.CreateCommand("/interface/monitor-traffic").ExecuteListWithDurationAsync(TimeSpan.FromSeconds(1)));
@@ -276,7 +276,7 @@ namespace tik4net.unittests.Testing
         [TestMethod]
         public void AStreamingRead_EndsInAnAbort_AfterTheRowsBeforeATrap()
         {
-            var conn = new TikFakeConnection { Capabilities = new TikFakeConnection().Capabilities | TikConnectionCapability.Streaming }
+            var conn = new TikFakeConnection().WithCapabilities(new TikFakeConnection().Capabilities, TikConnectionCapability.Streaming)
                 .WithResponse(_ => true, new ITikSentence[]
                 {
                     new TikFakeReSentence(new Dictionary<string, string> { ["a"] = "1" }),
