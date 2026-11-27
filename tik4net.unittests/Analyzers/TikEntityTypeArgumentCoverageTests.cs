@@ -40,7 +40,7 @@ namespace tik4net.unittests.Analyzers
 
             // Not vacuous: the IL walk finds the mapper's well-known entry points, each by a different route.
             foreach (var expected in new[] { "LoadAll", "LoadAllAsync", "EntityToString", "EnsureStrict", "Has",
-                                             "WithEntities", "GetMetadata", "CreateMerge", "DescribeMenu", "LoadListenAsync" })
+                                             "WithEntities", "GetMetadata", "CreateMerge", "DescribeMenu", "LoadListenWithCallbackAsync" })
                 Assert.IsTrue(reaching.Any(m => m.Name == expected), "the IL walk no longer finds " + expected);
 
             var uncovered = reaching

@@ -139,9 +139,8 @@ namespace tik4net.integrationtests
         [TestLock(TestLockScope.Router)]
         public void AsyncExecuteClosed_AfterReboot_AndNextCommandThrowsException()
         {
-            var torchAsyncCmd = Connection.LoadWithCallback<Objects.Tool.ToolTorch>(t => {; },
-                null,
-                Connection.CreateParameter("interface", TestConstants.Interface));
+            var torchAsyncCmd = CallbackRun.Start(ct => Connection.LoadWithCallbackAsync<Objects.Tool.ToolTorch>(t => {; },
+                ct, Connection.CreateParameter("interface", TestConstants.Interface)));
 
             Thread.Sleep(3000);
             Connection.ExecuteNonQuery("/system/reboot"); // must not throw
@@ -199,13 +198,12 @@ namespace tik4net.integrationtests
                 Connection.ExecuteNonQuery("/system/reboot");
             }).Start();
 
-            bool wasAborted;
-            string abortReason;
-            var result = torchCommand.ExecuteListWithDuration(TimeSpan.FromSeconds(20), out wasAborted, out abortReason);
+            var abort = Assert.ThrowsException<TikCommandAbortException>(
+                () => torchCommand.ExecuteListWithDuration(TimeSpan.FromSeconds(20)));
+            string abortReason = abort.Message;
             Thread.Sleep(3000);
 
             Assert.IsFalse(torchCommand.IsRunning);
-            Assert.IsTrue(wasAborted);
             // The contract (ITikCommand.ExecuteListWithDuration): the router's !trap message or the reason the
             // connection was lost. "Cancelled" is neither — it is what a command that ended with no !done, !trap
             // or !fatal reports, and a reboot must not look like the caller's own cancel.
@@ -235,20 +233,17 @@ namespace tik4net.integrationtests
         [TestMethod]
         public void ExecuteAsync_OnDoneCallback_Called()
         {
-            EnsureCapability(TikConnectionCapability.Listen, "ExecuteWithCallback");
-            bool onDoneCallbackCalled = false;
+            EnsureCapability(TikConnectionCapability.Listen, "ExecuteWithCallbackAsync");
 
             int rows = 0;
-            ITikTrapSentence error = null;
             var torchCommand = Connection.CreateCommandAndParameters("/tool/torch", "interface", TestConstants.Interface);
-            torchCommand.ExecuteWithCallback(response => Interlocked.Increment(ref rows), e => error = e, () => { onDoneCallbackCalled = true; });
-            // Running before it is cancelled: a row, or done already (a transport that bounds the monitor), or an error.
-            WaitUntil(() => Volatile.Read(ref rows) > 0 || onDoneCallbackCalled || error != null, TimeSpan.FromSeconds(3));
-            torchCommand.CancelAndJoin();
+            var torch = CallbackRun.Start(ct => torchCommand.ExecuteWithCallbackAsync(response => Interlocked.Increment(ref rows), ct));
+            // Running before it is cancelled: a row, or ended already (a transport that bounds the monitor), or an error.
+            WaitUntil(() => Volatile.Read(ref rows) > 0 || !torch.IsRunning, TimeSpan.FromSeconds(3));
+            Assert.IsTrue(torch.Stop(), "the cancelled run did not end");
 
-            // onDone is not called after an error (D21), so name the error rather than fail on the missing onDone.
-            Assert.IsNull(error, "torch reported an error: " + error?.Message);
-            Assert.IsTrue(onDoneCallbackCalled, "a cancelled command ends in onDone");
+            Assert.IsNull(torch.Error, "torch reported an error: " + torch.Error?.Message);
+            Assert.IsFalse(torchCommand.IsRunning, "the command still runs after its task ended");
         }
 
         [TestMethod]
@@ -276,12 +271,10 @@ namespace tik4net.integrationtests
                     .Select(r => r.GetId()).ToList();
                 Assert.AreNotEqual(0, sessionIds.Count, "the second connection's /user/active row was not found");
 
-                int done = 0;
-                ITikTrapSentence error = null;
                 var listen = victim.CreateCommand("/ip/address/listen");
-                listen.ExecuteWithCallback(_ => { }, e => error = e, () => Interlocked.Increment(ref done));
+                var listening = CallbackRun.Start(ct => listen.ExecuteWithCallbackAsync(_ => { }, ct));
                 Thread.Sleep(1500);   // the listen is running (a polled one has taken its baseline and a poll)
-                Assert.IsNull(error, "the listen failed before the session was dropped: " + error?.Message);
+                Assert.IsTrue(listening.IsRunning, "the listen ended before the session was dropped: " + listening.Error?.Message);
 
                 // The user stays enabled, so a re-login would succeed: a MAC-layer terminal that rebuilt the dropped
                 // session under the running listen (it does for the router's idle logout) would carry on, and fail here.
@@ -297,11 +290,11 @@ namespace tik4net.integrationtests
                 }
 
                 // A dropped session is noticed when a read fails, which over a silent channel is its receive timeout.
-                if (!WaitUntil(() => error != null || Volatile.Read(ref done) > 0, victim.ReceiveTimeout + TimeSpan.FromSeconds(30)))
+                if (!listening.Ended(victim.ReceiveTimeout + TimeSpan.FromSeconds(30)))
                 {
                     // Nothing ended: either the router still serves the session, or our monitor missed the loss. The
                     // session itself says which.
-                    listen.CancelAndJoin();
+                    listening.Stop();
                     try { victim.ExecuteScalar("/system/identity/print"); }
                     catch (Exception ex)
                     {
@@ -309,10 +302,8 @@ namespace tik4net.integrationtests
                     }
                     Assert.Inconclusive("the router removed the session's /user/active row and kept serving it");
                 }
-                Assert.IsNotNull(error, "a dropped session ended in onDone, not errorCallback");
-                Thread.Sleep(500);   // an onDone after the error would arrive right behind it
-                Assert.AreEqual(0, Volatile.Read(ref done), "onDone after a lost connection; the error was: " + error.Message);
-                Console.WriteLine("errorCallback: " + error.Message);
+                Assert.IsNotNull(listening.Error, "a dropped session ended the run as " + listening.Task.Status + ", not as a fault");
+                Console.WriteLine("the run faulted with: " + listening.Error);
             }
             }
             finally
@@ -329,20 +320,17 @@ namespace tik4net.integrationtests
 
             using (var victim = OpenSecondaryConnection())
             {
-                int done = 0;
-                ITikTrapSentence error = null;
                 var listen = victim.CreateCommand("/ip/address/listen");
-                listen.ExecuteWithCallback(_ => { }, e => error = e, () => Interlocked.Increment(ref done));
+                var listening = CallbackRun.Start(ct => listen.ExecuteWithCallbackAsync(_ => { }, ct));
                 Thread.Sleep(1500);   // the listen is running (a polled one has taken its baseline and a poll)
-                Assert.IsNull(error, "the listen failed before the close: " + error?.Message);
+                Assert.IsTrue(listening.IsRunning, "the listen ended before the close: " + listening.Error?.Message);
 
                 victim.Close();
 
-                Assert.IsTrue(WaitUntil(() => Volatile.Read(ref done) > 0 || error != null, TimeSpan.FromSeconds(15)),
-                    "no callback said the command ended after the caller closed its connection");
-                Thread.Sleep(500);   // a second callback would arrive right behind the first
-                Assert.IsNull(error, "the caller's own close is not an error: " + error?.Message);
-                Assert.AreEqual(1, Volatile.Read(ref done), "onDone calls");
+                Assert.IsTrue(listening.Ended(TimeSpan.FromSeconds(15)),
+                    "the run did not end after the caller closed its connection");
+                Assert.IsNull(listening.Error, "the caller's own close is not an error: " + listening.Error?.Message);
+                Assert.AreEqual(System.Threading.Tasks.TaskStatus.RanToCompletion, listening.Task.Status);
             }
         }
 
@@ -354,11 +342,10 @@ namespace tik4net.integrationtests
             // /tool/profile (the CPU profiler) reliably streams per-process rows on any router with no traffic
             // dependency. On WinBox native this exercises the full start→poll→cancel cycle and field decode;
             // on the binary API it is the regular async/listen path. CLI transports lack Listen and skip.
-            EnsureCapability(TikConnectionCapability.Listen, "ExecuteWithCallback streaming");
+            EnsureCapability(TikConnectionCapability.Listen, "ExecuteWithCallbackAsync streaming");
 
             int rowCount = 0;
-            bool doneCalled = false;
-            ITikTrapSentence error = null;
+            CallbackRun profile = null;
 
             // The lock keeps the suite's own profilers apart, but not one the router is still finishing: a cancelled
             // profile can outlive its client by its duration (REST polls with duration=1, and a loaded router takes
@@ -368,17 +355,13 @@ namespace tik4net.integrationtests
             for (int attempt = 1; ; attempt++)
             {
                 rowCount = 0;
-                doneCalled = false;
-                error = null;
-                var profile = Connection.CreateCommand("/tool/profile");
-                profile.ExecuteWithCallback(
-                    row => Interlocked.Increment(ref rowCount),
-                    trap => error = trap,
-                    () => doneCalled = true);
+                profile = CallbackRun.Start(ct => Connection.CreateCommand("/tool/profile").ExecuteWithCallbackAsync(
+                    row => Interlocked.Increment(ref rowCount), ct));
                 // Ends at the first row. Over WinBox CLI on MAC a loaded leg was seen past 3 s for it.
-                WaitUntil(() => Volatile.Read(ref rowCount) > 0 || doneCalled || error != null, TimeSpan.FromSeconds(10));
-                profile.CancelAndJoin();
+                WaitUntil(() => Volatile.Read(ref rowCount) > 0 || !profile.IsRunning, TimeSpan.FromSeconds(10));
+                profile.Stop();
 
+                var error = profile.Error;
                 if (error == null || rowCount > 0 || DateTime.UtcNow > deadline
                     || (error.Message ?? "").IndexOf("already running", StringComparison.OrdinalIgnoreCase) < 0)
                     break;
@@ -386,8 +369,8 @@ namespace tik4net.integrationtests
                 Thread.Sleep(2000);
             }
 
-            Assert.IsNull(error, $"monitor reported an error: {error?.Message}");
-            Assert.IsTrue(doneCalled, "onDone callback was not invoked after cancel");
+            Assert.IsNull(profile.Error, $"monitor reported an error: {profile.Error?.Message}");
+            Assert.AreEqual(System.Threading.Tasks.TaskStatus.Canceled, profile.Task.Status, "the cancelled run ended as cancelled");
             Assert.IsTrue(rowCount > 0, "expected at least one streamed CPU-profile row");
         }
 

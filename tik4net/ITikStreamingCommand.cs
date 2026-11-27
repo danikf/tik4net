@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using tik4net.Helpers;
 
 namespace tik4net
@@ -55,16 +56,26 @@ namespace tik4net
             CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Streams rows until the command ends by itself (<c>!done</c>), however long that takes. The async form of
+        /// <see cref="ITikCommand.ExecuteListUntilDone()"/>; it does <b>not</b> send <c>/cancel</c>.
+        /// </summary>
+        /// <param name="cancellationToken">Ends the read early.</param>
+        /// <exception cref="TikCommandAbortException">The router ended the command with an error, or the connection was
+        /// lost; the cause is the <see cref="Exception.InnerException"/>.</exception>
+        IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Streams rows until the command ends by itself (<c>!done</c>), or until
         /// <paramref name="timeout"/> elapses. The async form of
-        /// <see cref="ITikCommand.ExecuteListUntilDone(TimeSpan?)"/>; it does <b>not</b> send <c>/cancel</c>.
+        /// <see cref="ITikCommand.ExecuteListUntilDone(TimeSpan)"/>; it does <b>not</b> send <c>/cancel</c>.
         /// </summary>
-        /// <param name="timeout">Optional upper bound. <c>null</c> waits for the command.</param>
+        /// <param name="timeout">Upper bound: positive, or <see cref="Timeout.InfiniteTimeSpan"/> to wait for the command.</param>
         /// <param name="cancellationToken">Ends the read early.</param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeout"/> is zero, or negative and not infinite.</exception>
         /// <exception cref="TikCommandAbortException">The router ended the command with an error, or the connection was
         /// lost (the cause is the <see cref="Exception.InnerException"/>), or <paramref name="timeout"/> elapsed first
         /// (no inner exception).</exception>
-        IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsync(TimeSpan? timeout = null,
+        IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsync(TimeSpan timeout,
             CancellationToken cancellationToken = default);
     }
 
@@ -84,31 +95,105 @@ namespace tik4net
             TimeSpan duration, CancellationToken cancellationToken = default)
             => AsStreaming(command).ExecuteListWithDurationAsync(duration, cancellationToken);
 
-        /// <inheritdoc cref="ITikStreamingCommand.ExecuteListUntilDoneAsync"/>
+        /// <inheritdoc cref="ITikStreamingCommand.ExecuteListUntilDoneAsync(CancellationToken)"/>
         /// <param name="command">Command to execute.</param>
-        /// <param name="timeout">Optional upper bound. <c>null</c> waits for the command.</param>
+        /// <param name="cancellationToken">Ends the read early.</param>
+        /// <remarks>
+        /// <see cref="ExecuteListUntilDoneAsync(ITikCommand, TimeSpan, CancellationToken)"/> with
+        /// <see cref="Timeout.InfiniteTimeSpan"/>.
+        /// </remarks>
+        public static IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsync(this ITikCommand command,
+            CancellationToken cancellationToken = default)
+            => UntilDoneAsync(command, Timeout.InfiniteTimeSpan, cancellationToken);
+
+        /// <inheritdoc cref="ITikStreamingCommand.ExecuteListUntilDoneAsync(TimeSpan, CancellationToken)"/>
+        /// <param name="command">Command to execute.</param>
+        /// <param name="timeout">Upper bound: positive, or <see cref="Timeout.InfiniteTimeSpan"/> to wait for the command.</param>
         /// <param name="cancellationToken">Ends the read early.</param>
         /// <remarks>
         /// Needs <see cref="TikConnectionCapability.AsyncCommands"/>, not <see cref="TikConnectionCapability.Streaming"/>.
         /// On a transport that streams (the binary API) the rows arrive as the router sends them. On every other
         /// transport that declares <see cref="TikConnectionCapability.AsyncCommands"/> the read is the awaited
         /// <c>ExecuteListAsync</c>, and its rows are yielded once it has ended: not streamed, but the same rows
-        /// <see cref="ITikCommand.ExecuteListUntilDone(TimeSpan?)"/> returns. There <paramref name="timeout"/> ends a read
+        /// <see cref="ITikCommand.ExecuteListUntilDone(TimeSpan)"/> returns. There <paramref name="timeout"/> ends a read
         /// still running with <see cref="TikCommandAbortException"/> (on a CLI connection under
         /// <see cref="TikCancellationMode.Cooperative"/> the router's command is let run out first), and
         /// <paramref name="cancellationToken"/> with <see cref="OperationCanceledException"/>.
         /// </remarks>
         public static IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsync(this ITikCommand command,
-            TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+            TimeSpan timeout, CancellationToken cancellationToken = default)
+            => UntilDoneAsync(command, timeout, cancellationToken);
+
+        /// <summary>
+        /// Runs the command as a monitor and hands each row to an <c>await foreach</c> as the router sends it: the
+        /// <see cref="IAsyncEnumerable{T}"/> form of <see cref="ITikCommand.ExecuteWithCallbackAsync"/>.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Nothing is sent until the enumeration starts. The loop body runs on the caller's context, not the transport's
+        /// thread. <c>break</c> (or any other way out of the loop) stops the run and waits until it has stopped, as
+        /// cancelling <paramref name="cancellationToken"/> does; the token ends the loop with
+        /// <see cref="OperationCanceledException"/>.
+        /// </para>
+        /// <para>
+        /// The enumeration ends as the run does: after the command's own end; with the router's error, classified as
+        /// every read throws it, or <see cref="TikCommandFatalException"/> for a lost connection, after the rows already
+        /// delivered. Needs <see cref="TikConnectionCapability.Listen"/>, as the callback form does.
+        /// </para>
+        /// </remarks>
+        /// <param name="command">Command to run.</param>
+        /// <param name="cancellationToken">Stops the run.</param>
+        /// <example>
+        /// <code>
+        /// await foreach (var row in connection.CreateCommand("/interface/listen").ExecuteMonitorAsync(cancellationToken))
+        ///     Console.WriteLine(row.GetResponseFieldOrDefault("name", ""));
+        /// </code>
+        /// </example>
+        public static async IAsyncEnumerable<ITikReSentence> ExecuteMonitorAsync(this ITikCommand command,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             Guard.ArgumentNotNull(command, nameof(command));
+            var rows = System.Threading.Channels.Channel.CreateUnbounded<ITikReSentence>(
+                new System.Threading.Channels.UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var run = command.ExecuteWithCallbackAsync(row => rows.Writer.TryWrite(row), stop.Token);
+            _ = run.ContinueWith(_ => rows.Writer.TryComplete(), CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            try
+            {
+                await foreach (var row in rows.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
+                    yield return row;
+            }
+            finally
+            {
+                if (!run.IsCompleted)
+                {
+                    // The caller left the loop: stop the run, and wait until it has stopped.
+                    stop.Cancel();
+                    try { await run.ConfigureAwait(false); }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
+                }
+            }
+            await run.ConfigureAwait(false);   // the run's own ending: done, the caller's token, or its error
+        }
+
+        // Checked here, before the iterator: an argument error is thrown by the call, not by the first MoveNextAsync.
+        private static IAsyncEnumerable<ITikReSentence> UntilDoneAsync(ITikCommand command, TimeSpan timeout,
+            CancellationToken cancellationToken)
+        {
+            Guard.ArgumentNotNull(command, nameof(command));
+            tik4net.Connection.TikTimeSpans.ToWaitMilliseconds(timeout, nameof(timeout));
             if (command.Connection == null)
                 throw new System.InvalidOperationException("Connection is not assigned.");
             if (command.Connection.Supports(TikConnectionCapability.Streaming))
-                return AsStreaming(command).ExecuteListUntilDoneAsync(timeout, cancellationToken);
+                return timeout == Timeout.InfiniteTimeSpan
+                    ? AsStreaming(command).ExecuteListUntilDoneAsync(cancellationToken)
+                    : AsStreaming(command).ExecuteListUntilDoneAsync(timeout, cancellationToken);
 
+            // The awaited list of a command that has only ITikCommandAsync (every transport but the binary API, and the
+            // fake): one read, its rows yielded once it has ended.
             command.Connection.Require(TikConnectionCapability.AsyncCommands, "ExecuteListUntilDoneAsync");
-            return AwaitedListAsync(command, timeout.HasValue ? tik4net.Connection.TikTimeSpans.ToDuration(timeout.Value) : (TimeSpan?)null,
+            return AwaitedListAsync(command, timeout == Timeout.InfiniteTimeSpan ? (TimeSpan?)null : timeout,
                 cancellationToken);
         }
 

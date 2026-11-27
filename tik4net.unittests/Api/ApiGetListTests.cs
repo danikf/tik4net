@@ -113,6 +113,30 @@ namespace tik4net.unittests.Api
             Assert.AreEqual("[name=lo]", rows);
         }
 
+        private static IEnumerable<ITikReSentence> SingleRowSync(ITikCommand c) => new[] { c.ExecuteSingleRow() };
+
+        private static IEnumerable<ITikReSentence> SingleRowAsync(ITikCommand c)
+            => new[] { c.ExecuteSingleRowAsync().GetAwaiter().GetResult() };
+
+        private static IEnumerable<ITikReSentence> SingleRowOrDefaultSync(ITikCommand c)
+            => new[] { c.ExecuteSingleRowOrDefault()! };
+
+        // ExecuteSingleRow reads the row the list answers, as ExecuteSingleRowOrDefault does: get's parameters go as
+        // values, and its =ret= is the row. Sent as filters, the API reads them as a query, and the !done's word is lost.
+        [DataTestMethod]
+        [DataRow("sync")]
+        [DataRow("async")]
+        [DataRow("orDefault")]
+        public void Get_SingleRow_IsTheRowTheListAnswers(string form)
+        {
+            Func<ITikCommand, IEnumerable<ITikReSentence>> call = form == "sync" ? SingleRowSync
+                : form == "async" ? SingleRowAsync : SingleRowOrDefaultSync;
+            var (rows, sent) = Exchange("/interface/get",
+                c => { c.AddParameter(".id", "*1"); c.AddParameter("value-name", "name"); }, call, "=ret=lo");
+            Assert.AreEqual("/interface/get | =.id=*1 | =value-name=name", string.Join(" | ", sent));
+            Assert.AreEqual("[name=lo]", rows);
+        }
+
         [TestMethod]
         public void Print_DoneWords_AreNotARow()
         {

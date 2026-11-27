@@ -1037,7 +1037,7 @@ namespace tik4net.Api
         /// <see cref="CallCommandSync(string[])"/> with an explicit reply deadline instead of the connection's
         /// <see cref="TikConnectionBase.ReceiveTimeout"/>.
         /// <para>
-        /// Exists for <c>/cancel</c>. <see cref="ITikCommand.CancelAndJoin(TimeSpan)"/> documents a bounded wait and
+        /// Exists for <c>/cancel</c>. A bounded cancel documents a bounded wait and
         /// answers "did it stop in time", but the cancel it sends first is an ordinary command: on the
         /// connection's timeout it could block for 30 s and throw where the caller had asked for 2 s and a
         /// <c>bool</c>. Measured against a live router a healthy cancel round trip is 0-130 ms, so the caller's
@@ -1221,7 +1221,7 @@ namespace tik4net.Api
         }
 
         // Internal since 4.0: it hands back a Thread nobody can await, cancel or observe a failure on, so it
-        // is not offered to callers (ITikCommand.ExecuteWithCallback and the Task-based Execute*Async
+        // is not offered to callers (ITikCommand.ExecuteWithCallbackAsync and the Task-based Execute*Async
         // extensions are). ApiCommand still drives the callback form through it — the Thread it returns is
         // what ApiCommand.Cancel joins.
         //
@@ -1273,12 +1273,12 @@ namespace tik4net.Api
                     //NOTE: Should be ended via !done or !trap+!done (called via Cancel() command for specific tag)
                     // The loop does not test IsOpened: a closed connection reaches the callback as the
                     // reader's synthetic !fatal, which ends it. Testing the flag instead would end the pump
-                    // silently, leaving ExecuteWithCallback's caller with a monitor that simply stopped.
+                    // silently, leaving ExecuteWithCallbackAsync's caller with a monitor that simply stopped.
                 }
                 catch (Exception ex)
                 {
                     // Nothing should land here: the wait has no deadline, and connection loss arrives as the reader's
-                    // !fatal, above. Whatever does must still reach the caller (ExecuteWithCallback), or it never
+                    // !fatal, above. Whatever does must still reach the caller (ExecuteWithCallbackAsync), or it never
                     // clears its running state — carry the reason.
                     _dispatcher.Abandon(tag);
                     try

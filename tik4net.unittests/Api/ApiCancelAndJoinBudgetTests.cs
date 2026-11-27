@@ -9,16 +9,16 @@ using tik4net.Api;
 namespace tik4net.unittests.Api
 {
     /// <summary>
-    /// <see cref="ITikCommand.CancelAndJoin(TimeSpan)"/> must come back within the budget it was given.
+    /// Cancelling the token of <see cref="ITikCommand.ExecuteWithCallbackAsync"/> must not make the caller wait for the
+    /// router: a bounded wait on the task comes back within the caller's budget even when the router never answers
+    /// the cancel.
     /// </summary>
     /// <remarks>
-    /// Cancelling is two steps: <c>/cancel</c> to the router, then a join on the reading thread. Only the
-    /// second one used to be bounded, so the first could spend the connection's <c>ReceiveTimeout</c> first —
-    /// a <c>CancelAndJoin(2000)</c> that throws after 30 s instead of answering after 2 s. Seen once on a
-    /// live router under load (62 s, receive timeout raised from inside <c>CancelInternal</c>), which is also
-    /// why the pin lives here rather than in the integration suite: reproducing it there needs a router that
-    /// happens to be busy, while a scripted router that simply never answers the cancel reproduces it every
-    /// time and in half a second.
+    /// Cancelling is two steps: <c>/cancel</c> to the router, then the run's end. The first is an ordinary command on
+    /// the connection's <c>ReceiveTimeout</c>; seen once on a live router under load, a bounded cancel threw after 62 s
+    /// instead of answering after 2 s. The pin lives here rather than in the integration suite: reproducing it there
+    /// needs a router that happens to be busy, while a scripted router that simply never answers the cancel reproduces
+    /// it every time and in half a second.
     /// </remarks>
     [TestClass]
     [DoNotParallelize]
@@ -53,7 +53,7 @@ namespace tik4net.unittests.Api
             });
 
         [TestMethod]
-        public void CancelAndJoin_WhenTheRouterNeverAnswersTheCancel_GivesUpOnTheCallersBudgetNotTheConnectionsTimeout()
+        public void ACancel_WhenTheRouterNeverAnswersIt_LeavesTheCallersBoundedWaitOnItsBudget()
         {
             using var server = new FakeRouterServer();
             using var cancelSeen = new ManualResetEventSlim(false);
@@ -66,28 +66,23 @@ namespace tik4net.unittests.Api
 
                 var rows = new List<ITikReSentence>();
                 var command = connection.CreateCommandAndParameters("/interface/monitor-traffic", "interface", "ether1");
-                command.ExecuteWithCallback(re => { lock (rows) rows.Add(re); });
+                using var cts = new CancellationTokenSource();
+                var run = command.ExecuteWithCallbackAsync(re => { lock (rows) rows.Add(re); }, cts.Token);
 
                 Assert.IsTrue(SpinWait.SpinUntil(() => { lock (rows) return rows.Count > 0; }, 5000),
                     "precondition: the scripted monitor produced a row");
 
                 var elapsed = Stopwatch.StartNew();
-                try
-                {
-                    command.CancelAndJoin(TimeSpan.FromMilliseconds(CancelBudgetMs));
-                }
-                catch (TikConnectionReceiveTimeoutException)
-                {
-                    // Expected, and deliberately not swallowed into `false`: a router that never answers the
-                    // cancel is a connection in trouble, not a command that merely did not stop in time.
-                }
+                cts.Cancel();
+                bool ended = run.Ended(TimeSpan.FromMilliseconds(CancelBudgetMs));
                 elapsed.Stop();
 
                 Assert.IsTrue(cancelSeen.Wait(5000), "precondition: the /cancel actually reached the router");
+                Assert.IsFalse(ended, "the router never answered the cancel, so the run cannot have ended");
                 Assert.IsTrue(elapsed.ElapsedMilliseconds < CancelBudgetMs + ToleranceMs,
-                    $"CancelAndJoin({CancelBudgetMs}) took {elapsed.ElapsedMilliseconds} ms — it spent the "
-                    + $"connection's ReceiveTimeout ({ReceiveTimeoutMs} ms) on the /cancel round trip instead "
-                    + "of the budget it was given.");
+                    $"Cancel() and a {CancelBudgetMs} ms wait took {elapsed.ElapsedMilliseconds} ms — the cancel spent "
+                    + $"the connection's ReceiveTimeout ({ReceiveTimeoutMs} ms) on the /cancel round trip before "
+                    + "returning to the caller.");
             }
         }
     }

@@ -1,8 +1,6 @@
-// CommandConnectionSetterTests.cs — ITikCommand.Connection refuses a connection the command cannot run on with
-// ArgumentException, and a null with ArgumentNullException, on both command classes. The running check comes first
-// (GenericCommandRunningGuardTests / ApiCommandRunningGuardTests pin that half).
+// CommandConnectionSetterTests.cs — ITikCommand.Connection is get-only (5.0): a command runs on the connection that
+// created it, and there is nothing to assign or to refuse at run time.
 
-using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Api;
@@ -30,54 +28,37 @@ namespace tik4net.unittests.Connection
         }
 
         [TestMethod]
-        public void AnApiCommandRefusesAConnectionThatIsNotTheBinaryApi()
+        public void TheContractHasNoConnectionSetter()
         {
-            using var api = new ApiConnection(false);
-            var cmd = api.CreateCommand("/system/identity/print");
-
-            var ex = Assert.ThrowsException<ArgumentException>(() => cmd.Connection = new TikFakeConnection());
-            StringAssert.Contains(ex.Message, nameof(ApiConnection));
-            Assert.AreSame(api, cmd.Connection, "a refused connection is not kept");
+            var property = typeof(ITikCommand).GetProperty(nameof(ITikCommand.Connection))!;
+            Assert.IsNull(property.SetMethod, "ITikCommand.Connection is get-only");
         }
 
         [TestMethod]
-        public void AGenericCommandRefusesAConnectionThatIsNotACommandTransport()
-        {
-            var transport = new MinimalTransport();
-            var cmd = transport.CreateCommand("/system/identity/print");
-
-            var ex = Assert.ThrowsException<ArgumentException>(() => cmd.Connection = new TikFakeConnection());
-            StringAssert.Contains(ex.Message, nameof(TikCommandConnectionBase));
-            Assert.AreSame(transport, cmd.Connection, "a refused connection is not kept");
-        }
-
-        [TestMethod]
-        public void BothCommandsRefuseANullConnection()
+        public void EveryCommandRunsOnTheConnectionThatCreatedIt()
         {
             using var api = new ApiConnection(false);
-            var apiCmd = api.CreateCommand("/system/identity/print");
-            Assert.ThrowsException<ArgumentNullException>(() => apiCmd.Connection = null!);
-            Assert.AreSame(api, apiCmd.Connection);
+            Assert.AreSame(api, api.CreateCommand("/system/identity/print").Connection);
 
             var transport = new MinimalTransport();
-            var genericCmd = transport.CreateCommand("/system/identity/print");
-            Assert.ThrowsException<ArgumentNullException>(() => genericCmd.Connection = null!);
-            Assert.AreSame(transport, genericCmd.Connection);
+            Assert.AreSame(transport, transport.CreateCommand("/system/identity/print").Connection);
+
+            var fake = new TikFakeConnection();
+            Assert.AreSame(fake, fake.CreateCommand("/system/identity/print").Connection);
         }
 
         [TestMethod]
-        public void TheSameKindOfConnectionIsAccepted()
+        public void NoCommandClassOffersAPublicSetter()
         {
-            using var api = new ApiConnection(false);
-            using var other = new ApiConnection(false);
-            var apiCmd = api.CreateCommand("/system/identity/print");
-            apiCmd.Connection = other;
-            Assert.AreSame(other, apiCmd.Connection);
-
-            var genericCmd = new MinimalTransport().CreateCommand("/system/identity/print");
-            var second = new MinimalTransport();
-            genericCmd.Connection = second;
-            Assert.AreSame(second, genericCmd.Connection);
+            foreach (var command in new ITikCommand[]
+            {
+                new ApiConnection(false).CreateCommand("/x"), new MinimalTransport().CreateCommand("/x"),
+                new TikFakeConnection().CreateCommand("/x"),
+            })
+            {
+                var property = command.GetType().GetProperty(nameof(ITikCommand.Connection))!;
+                Assert.IsFalse(property.SetMethod?.IsPublic ?? false, command.GetType().Name);
+            }
         }
     }
 }

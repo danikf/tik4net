@@ -130,7 +130,7 @@ namespace tik4net.unittests.Connection
                 case "ExecuteSingleRowOrDefault": cmd.ExecuteSingleRowOrDefault(); break;
                 case "ExecuteList": cmd.ExecuteList().ToList(); break;
                 case "ExecuteListUntilDone": cmd.ExecuteListUntilDone(TimeSpan.FromSeconds(1)).ToList(); break;
-                case "ExecuteWithCallback": cmd.ExecuteWithCallback(_ => { }); break;
+                case "ExecuteWithCallbackAsync": cmd.ExecuteWithCallbackAsync(_ => { }); break;
                 case "ExecuteNonQueryAsync": cmd.ExecuteNonQueryAsync().GetAwaiter().GetResult(); break;
                 case "ExecuteScalarAsync": cmd.ExecuteScalarAsync().GetAwaiter().GetResult(); break;
                 case "ExecuteSingleRowAsync": cmd.ExecuteSingleRowAsync().GetAwaiter().GetResult(); break;
@@ -151,7 +151,7 @@ namespace tik4net.unittests.Connection
         [DataRow("ExecuteSingleRowOrDefault", "/ip/address/print", "RunPrint", Filters)]
         [DataRow("ExecuteList", "/ip/address/print", "RunPrint", Filters)]
         [DataRow("ExecuteListUntilDone", "/tool/ping", "RunPrintAsync", Filters)]      // D17: with a timeout, the async path under a deadline
-        [DataRow("ExecuteWithCallback", "/interface/listen", "RunMonitor", Unformatted)]
+        [DataRow("ExecuteWithCallbackAsync", "/interface/listen", "RunMonitor", Unformatted)]
         [DataRow("ExecuteNonQueryAsync", "/ip/address/set", "RunNonQueryAsync", Unformatted)]
         [DataRow("ExecuteScalarAsync", "/ip/address/print", "RunPrintAsync", Filters)]
         [DataRow("ExecuteScalarAsync", "/ip/address/add", "RunAddAsync", Unformatted)]

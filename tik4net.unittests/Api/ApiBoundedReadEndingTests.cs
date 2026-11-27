@@ -201,15 +201,15 @@ namespace tik4net.unittests.Api
         }
 
         [TestMethod]
-        public void WithDuration_OutOverload_StillReportsWithoutThrowing()
+        public void WithDuration_Abort_CarriesTheRowsReadBeforeIt()
         {
+            // The out-parameter overload is gone (5.0): the abort carries the partial result instead.
             Exchange(c =>
             {
-                var rows = c.CreateCommand("/interface/ethernet/monitor")
-                    .ExecuteListWithDuration(TimeSpan.FromSeconds(30), out bool aborted, out string reason).ToList();
-                Assert.IsTrue(aborted);
-                Assert.AreEqual(NoSuchItem, reason);
-                Assert.AreEqual(1, rows.Count);
+                var ex = Assert.ThrowsException<TikCommandAbortException>(() => c.CreateCommand("/interface/ethernet/monitor")
+                    .ExecuteListWithDuration(TimeSpan.FromSeconds(30)));
+                Assert.AreEqual(NoSuchItem, ex.Message);
+                Assert.AreEqual(1, ex.ReceivedRows.Count);
             }, NoSuchItemTrap, connectionSurvives: true);
         }
 

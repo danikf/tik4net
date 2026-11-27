@@ -84,10 +84,10 @@ retrying without it when a singleton answers `bad parameter detail` — and trim
 **The `ITikCommand` surface over a terminal.** A CLI connection reports `Crud`, `Listen`, `SafeMode`,
 `RawCommand` and `AsyncCommands` — not `Streaming`, and not `CancelInFlight`:
 
-- `ExecuteWithCallback`, `LoadWithCallback` and `LoadListenWithCallback` are emulated by polling on a
+- `ExecuteWithCallbackAsync`, `LoadWithCallbackAsync` and `LoadListenWithCallbackAsync` are emulated by polling on a
   background worker (`ITikMonitorTransport.RunMonitorAsync`): a `listen` re-reads the table every second and
   diffs it by `.id` (a vanished row is reported as `.dead=true`), a monitor verb re-issues its snapshot every
-  500 ms. `Cancel()` stops that worker.
+  500 ms. Cancelling the run's token stops that worker.
 - `ExecuteListWithDuration` throws `TikConnectionCapabilityNotSupportedException`; `ExecuteListUntilDone` is an
   ordinary `ExecuteList`.
 - `CallCommandSync`/`CallCommandAsync` and `CreateRawCommand` send RouterOS CLI text verbatim — no path

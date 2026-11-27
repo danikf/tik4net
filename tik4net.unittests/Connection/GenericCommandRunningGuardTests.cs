@@ -131,7 +131,7 @@ namespace tik4net.unittests.Connection
 
             bool IPollingMonitorHost.ClosedByCaller => ClosedByCaller;
             IList<TikRecordSentence> IPollingMonitorHost.PollSnapshot(TikCommandDescriptor printDescriptor) => OneRow();
-            TikTrapSentenceResult IPollingMonitorHost.ToTrap(Exception ex) => new TikTrapSentenceResult(ex.Message);
+            TikTrapSentenceResult IPollingMonitorHost.ToTrap(Exception ex) => TikTrapSentenceResult.FromException(ex);   // as every polled transport
 
             public override void Open(string host, string user, string password) { }
             public override void Open(string host, int port, string user, string password) { }
@@ -154,7 +154,6 @@ namespace tik4net.unittests.Connection
             AssertRefused(() => cmd.ExecuteScalar(), "ExecuteScalar");
             AssertRefused(() => cmd.ExecuteNonQuery(), "ExecuteNonQuery");
             AssertRefused(() => cmd.CommandText = "/x", "CommandText setter");
-            AssertRefused(() => cmd.Connection = conn, "Connection setter");
             Assert.AreEqual("/ip/address/print", cmd.CommandText);
             Assert.AreEqual(calls, conn.CallCount, "a refused execute reaches no hook");
         }
@@ -216,11 +215,8 @@ namespace tik4net.unittests.Connection
             var conn = new BlockingConnection { MonitorEnding = ending };
             conn.Disarm();
             var cmd = conn.CreateCommand("/ip/address/print");
-            var ended = new ManualResetEventSlim(false);
-            var traps = new List<string>();
-
-            // Ended: onDone, or the error for the monitor that failed (D21: no onDone after an error).
-            cmd.ExecuteWithCallback(row => { }, trap => { lock (traps) traps.Add(trap.Message); ended.Set(); }, () => ended.Set());
+            using var cts = new CancellationTokenSource();
+            var run = cmd.ExecuteWithCallbackAsync(row => { }, cts.Token);
 
             try
             {
@@ -229,58 +225,53 @@ namespace tik4net.unittests.Connection
             finally
             {
                 if (ending == "cancel")
-                    cmd.Cancel();
+                    cts.Cancel();
                 else
                     conn.EndMonitor.Set();
             }
 
-            Assert.IsTrue(ended.Wait(Wait), "the monitor ended");
-            Assert.IsTrue(cmd.CancelAndJoin(Wait), "the worker finished");
-            lock (traps)
-                CollectionAssert.AreEqual(ending == "trap" ? new[] { "monitor failed" } : ending == "lost" ? new[] { "connection lost" } : new string[0],
-                    traps.ToArray(), "an error is reported only when the monitor failed or lost its connection");
+            Assert.IsTrue(run.Ended(Wait), "the monitor ended");
+            string expected = ending == "trap" ? "monitor failed" : ending == "lost" ? "connection lost" : null;
+            if (expected == null)
+                Assert.IsNull(run.Error(), "an error is reported only when the monitor failed or lost its connection");
+            else
+                StringAssert.Contains(run.Error()?.Message ?? "", expected);
             Assert.IsFalse(cmd.IsRunning, "a monitor that ended (" + ending + ") clears the flag");
             cmd.ExecuteList();   // the fake still answers after "lost" and "closed": what is under test is the flag
         }
 
         /// <summary>
-        /// D21: onDone fires once when the monitor ends without an error (it ended by itself, or the caller cancelled
-        /// it or closed the connection), and not after an error, which goes to errorCallback alone. The running flag
-        /// clears either way.
+        /// The run's task ends as the monitor did: completed when it ended by itself or the caller closed the connection,
+        /// cancelled when the caller's token stopped it, faulted after an error. The running flag clears either way.
         /// </summary>
         /// <remarks>
         /// "lost" is the transport closing a connection that broke, "closed" the caller's Close(): both leave the
         /// connection closed when the poll fails, and only the caller's is a quiet ending. A lost connection is an
-        /// error, as the binary API reports it (ApiCallbackEndingTests.LostConnection_CallsTheErrorCallbackOnly).
+        /// error, as the binary API reports it (ApiCallbackEndingTests.LostConnection_FaultsWithTheFatal).
         /// </remarks>
         [DataTestMethod]
-        [DataRow("done", true)]
-        [DataRow("cancel", true)]
-        [DataRow("closed", true)]
-        [DataRow("lost", false)]
-        [DataRow("trap", false)]
-        public void OnDoneFiresOnlyWhenTheMonitorEndsWithoutAnError(string ending, bool expectDone)
+        [DataRow("done", TaskStatus.RanToCompletion)]
+        [DataRow("cancel", TaskStatus.Canceled)]
+        [DataRow("closed", TaskStatus.RanToCompletion)]
+        [DataRow("lost", TaskStatus.Faulted)]
+        [DataRow("trap", TaskStatus.Faulted)]
+        public void TheTaskEndsAsTheMonitorDid(string ending, TaskStatus expected)
         {
             var conn = new BlockingConnection { MonitorEnding = ending };
             conn.Disarm();
             var cmd = conn.CreateCommand("/ip/address/print");
-            var ended = new ManualResetEventSlim(false);
-            var traps = new List<string>();
-            int done = 0;
+            using var cts = new CancellationTokenSource();
 
-            cmd.ExecuteWithCallback(row => { },
-                trap => { lock (traps) traps.Add(trap.Message); ended.Set(); },
-                () => { Interlocked.Increment(ref done); ended.Set(); });
+            var run = cmd.ExecuteWithCallbackAsync(row => { }, cts.Token);
             if (ending == "cancel")
-                cmd.Cancel();
+                cts.Cancel();
             else
                 conn.EndMonitor.Set();
 
-            Assert.IsTrue(ended.Wait(Wait), "a callback said the monitor ended");
-            Assert.IsTrue(cmd.CancelAndJoin(Wait), "the worker finished");
-            lock (traps)
-                Assert.AreEqual(ending == "trap" || ending == "lost" ? 1 : 0, traps.Count, "errors reported");
-            Assert.AreEqual(expectDone ? 1 : 0, Volatile.Read(ref done), "onDone calls after '" + ending + "'");
+            Assert.IsTrue(run.Ended(Wait), "the monitor ended");
+            Assert.AreEqual(expected, run.Status, "after '" + ending + "': " + run.Error()?.Message);
+            if (ending == "lost")
+                Assert.IsInstanceOfType(run.Error(), typeof(TikCommandFatalException), "a lost connection is the fatal");
             Assert.IsFalse(cmd.IsRunning, "the flag clears on every ending");
         }
     }

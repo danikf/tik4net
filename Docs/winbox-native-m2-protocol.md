@@ -209,28 +209,29 @@ while (!cancelled):
     sleep(autorefresh)
 Post(cancelcmd, id)
 ```
-This maps 1:1 onto tik4net's `ExecuteWithCallback(onReply, onError, onDone)` + `CancelAndJoin()` and the
+This maps 1:1 onto tik4net's `ExecuteWithCallbackAsync(onRow, cancellationToken)` — the cancel command is what
+cancelling the token sends, and the task ends once it has been answered — and the
 `TikConnectionCapability.Listen` capability.
 
 ### Runtime architecture
 `RunMonitorAsync` dispatches by verb:
 - `listen` → **poll+diff** (`ListenLoop`): getall every 1s, diff by `.id` using a signature over
   **config fields only** (`RowSignature` skips ro:1 counters — `ReadOnlyFieldNames` from `.jg`), a
-  deleted `.id` becomes a synthetic `.dead=true` record (O/R `LoadListenAsync` → onDeleted). webfig
+  deleted `.id` becomes a synthetic `.dead=true` record (O/R `LoadListenWithCallbackAsync` → onDeleted). webfig
   does the same thing (it polls config tables).
 - `print`/`getall` → **async list** (`AsyncListOnce`): runs `RunPrint` off-thread, emits rows, done.
 - otherwise → **streaming monitor** (`MonitorLoop`): the spec comes from `WinboxJgCatalog.GetMonitorByHandler`,
   start/poll/cancel via `WinboxNativeM2Operations.{Start,Poll,Cancel}Monitor` (poll is
   `PollMonitorRound`, one request/reply round per call — see §21 for why a pass is not bounded by a
   fixed round count). Request fields are encoded **in the worker** (not synchronously) → a resolve
-  failure (e.g. a nonexistent interface) goes async through `onError` like the API does, rather than
-  throwing synchronously.
+  failure (e.g. a nonexistent interface) faults the run's task like the API does, rather than throwing
+  synchronously.
 - **Close/Cancel during a monitor is graceful**: `MonitorStopping` (`CancelRequested || !IsOpened`) swallows the error.
 
 Monitor id is **uint** everywhere — a session handle can exceed `int.MaxValue` (Profile echoes
 `0xFFFFFFFD`) — carried via `M2Message.SessionIdField(uint)`. Monitor support is opt-in
 (`ITikMonitorTransport`, `tik4net/Connection/TikMonitorHandle.cs`) rather than living in the
-neutral `TikCommandConnectionBase`; `TikGenericCommand.ExecuteWithCallback` routes through
+neutral `TikCommandConnectionBase`; `TikGenericCommand`'s callback execute routes through
 `is ITikMonitorTransport` and reports `NotSupported` otherwise. `WinboxNativeConnection` implements
 it (`Capabilities = Crud | Listen`); the CLI transports do not.
 

@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Objects;
 using tik4net.Objects.Ip;
@@ -132,15 +133,17 @@ namespace tik4net.unittests.Testing
         {
             var cmd = new TikFakeConnection().WithResponse(_ => true, new[] { new TikFakeReSentence(new Dictionary<string, string> { ["a"] = "1" }) })
                 .CreateCommand("/interface/listen");
-            cmd.ExecuteWithCallback(_ => { });
+            using var cts = new CancellationTokenSource();
+            var run = cmd.ExecuteWithCallbackAsync(_ => { }, cts.Token);
             try
             {
-                Assert.ThrowsException<InvalidOperationException>(() => cmd.ExecuteWithCallback(_ => { }));
+                Assert.ThrowsException<InvalidOperationException>(() => cmd.ExecuteWithCallbackAsync(_ => { }));
                 Assert.ThrowsException<InvalidOperationException>(() => cmd.CommandText = "/other");
             }
             finally
             {
-                Assert.IsTrue(cmd.CancelAndJoin(TimeSpan.FromSeconds(5)));
+                cts.Cancel();
+                Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)));
             }
             Assert.IsFalse(cmd.IsRunning);
         }
@@ -166,31 +169,27 @@ namespace tik4net.unittests.Testing
         }
 
         [TestMethod]
-        public void TheInterruptedTrapOfACancel_EndsInOnDone()
+        public void TheInterruptedTrapOfACancel_IsNotAnError()
         {
-            var ended = new ManualResetEventSlim(false);
-            bool error = false, done = false;
             var cmd = new TikFakeConnection().WithTrap(_ => true, "interrupted", "2").CreateCommand("/interface/listen");
 
-            cmd.ExecuteWithCallback(_ => { }, _ => { error = true; ended.Set(); }, () => { done = true; ended.Set(); });
+            var run = cmd.ExecuteWithCallbackAsync(_ => { });
 
-            Assert.IsTrue(ended.Wait(TimeSpan.FromSeconds(5)));
-            Assert.IsFalse(error);
-            Assert.IsTrue(done);
+            Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)));
+            Assert.AreEqual(TaskStatus.RanToCompletion, run.Status, run.Error()?.Message);
         }
 
         [TestMethod]
-        public void AConnectionLoss_ReachesTheErrorCallback()
+        public void AConnectionLoss_FaultsTheRunWithTheFatal()
         {
-            var ended = new ManualResetEventSlim(false);
-            string? error = null;
             var cmd = new TikFakeConnection().WithFatal(_ => true, "connection lost").CreateCommand("/interface/listen");
 
-            cmd.ExecuteWithCallback(_ => { }, t => { error = t.Message; ended.Set(); }, () => ended.Set());
+            var run = cmd.ExecuteWithCallbackAsync(_ => { });
 
-            Assert.IsTrue(ended.Wait(TimeSpan.FromSeconds(5)));
-            Assert.AreEqual("connection lost", error);
-            Assert.IsTrue(SpinWait.SpinUntil(() => !cmd.IsRunning, TimeSpan.FromSeconds(5)));
+            Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)));
+            Assert.IsInstanceOfType(run.Error(), typeof(TikCommandFatalException));
+            StringAssert.Contains(run.Error()!.Message, "connection lost");
+            Assert.IsFalse(cmd.IsRunning);
         }
 
         [TestMethod]
@@ -218,16 +217,16 @@ namespace tik4net.unittests.Testing
         }
 
         [TestMethod]
-        public void Close_EndsARunningCallbackInOnDone()
+        public void Close_CompletesARunningCallback()
         {
-            var ended = new ManualResetEventSlim(false);
             var conn = new TikFakeConnection().WithResponse(_ => true, Array.Empty<ITikSentence>());
             var cmd = conn.CreateCommand("/interface/listen");
-            cmd.ExecuteWithCallback(_ => { }, _ => { }, () => ended.Set());
+            var run = cmd.ExecuteWithCallbackAsync(_ => { });
 
             conn.Close();
 
-            Assert.IsTrue(ended.Wait(TimeSpan.FromSeconds(5)));
+            Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)));
+            Assert.AreEqual(TaskStatus.RanToCompletion, run.Status, run.Error()?.Message);
         }
 
         [TestMethod]

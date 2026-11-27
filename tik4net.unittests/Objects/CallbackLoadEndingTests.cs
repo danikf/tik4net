@@ -1,11 +1,13 @@
-// CallbackLoadEndingTests.cs — the mapper's callback loads hand onExceptionCallback the classified trap
-// (TikTrapClassifier, as every Execute* does), and the connection-level LoadWithCallback has an overload with
-// onDoneCallback (command-layer X9). The overload pins which call shapes bind where.
+// CallbackLoadEndingTests.cs — the mapper's callback loads (LoadWithCallbackAsync / LoadListenWithCallbackAsync) end
+// their task the way ExecuteWithCallbackAsync does: faulted with the classified trap (TikTrapClassifier, as every
+// Execute* throws it), completed after the load's !done, and the connection-level load takes its filters after the
+// token and tracks what it loaded.
 
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Objects;
 using tik4net.Objects.Ip;
@@ -22,43 +24,35 @@ namespace tik4net.unittests.Objects
         private static TikFakeConnection TrapOn(string verb, string message)
             => new TikFakeConnection().WithTrap(rows => rows.First().EndsWith(verb, StringComparison.Ordinal), message, "4");
 
-        private static Exception WaitForError(Func<Action<Exception>, ITikCommand> start)
+        private static Exception ErrorOf(Task run)
         {
-            Exception error = null;
-            var got = new ManualResetEventSlim(false);
-            var cmd = start(ex => { error = ex; got.Set(); });
-            Assert.IsTrue(got.Wait(Wait), "no error reached the callback");
-            cmd.CancelAndJoin();
-            return error;
+            Assert.IsTrue(run.Ended(Wait), "the load never ended");
+            Assert.IsTrue(run.IsFaulted, "the load ended without an error: " + run.Status);
+            return run.Error();
         }
 
         [TestMethod]
-        public void ConnectionLoadWithCallback_GetsTheClassifiedTrap()
+        public void ConnectionLoadWithCallbackAsync_FaultsWithTheClassifiedTrap()
         {
             var conn = TrapOn("/print", "no such item (4)");
-            var ex = WaitForError(onEx => conn.LoadWithCallback<IpAddress>(_ => { }, onEx));
+            var ex = ErrorOf(conn.LoadWithCallbackAsync<IpAddress>(_ => { }));
             Assert.IsInstanceOfType(ex, typeof(TikNoSuchItemException));
             Assert.AreEqual("no such item (4)", ex.Message);
         }
 
         [TestMethod]
-        public void CommandLoadWithCallback_GetsTheClassifiedTrap()
+        public void CommandLoadWithCallbackAsync_FaultsWithTheClassifiedTrap()
         {
             var conn = TrapOn("/print", "no such command");
-            var ex = WaitForError(onEx =>
-            {
-                var cmd = conn.CreateCommand("/ip/address/print");
-                cmd.LoadWithCallback<IpAddress>(_ => { }, onEx);
-                return cmd;
-            });
+            var ex = ErrorOf(conn.CreateCommand("/ip/address/print").LoadWithCallbackAsync<IpAddress>(_ => { }));
             Assert.IsInstanceOfType(ex, typeof(TikNoSuchCommandException));
         }
 
         [TestMethod]
-        public void LoadListenWithCallback_GetsTheClassifiedTrap()
+        public void LoadListenWithCallbackAsync_FaultsWithTheClassifiedTrap()
         {
             var conn = TrapOn("/listen", "no such item");
-            var ex = WaitForError(onEx => conn.LoadListenWithCallback<IpAddress>(_ => { }, null, onEx));
+            var ex = ErrorOf(conn.LoadListenWithCallbackAsync<IpAddress>(_ => { }));
             Assert.IsInstanceOfType(ex, typeof(TikNoSuchItemException));
         }
 
@@ -66,11 +60,20 @@ namespace tik4net.unittests.Objects
         public void AnUnclassifiedTrapIsTheBaseTrap()
         {
             var conn = TrapOn("/print", "input does not match any value of interface");
-            var ex = WaitForError(onEx => conn.LoadWithCallback<IpAddress>(_ => { }, onEx));
+            var ex = ErrorOf(conn.LoadWithCallbackAsync<IpAddress>(_ => { }));
             Assert.AreEqual(typeof(TikCommandTrapException), ex.GetType());
         }
 
-        // ── The onDone overload (X9) ──────────────────────────────────────────
+        [TestMethod]
+        public void ACallbackThatThrows_FaultsWithThatException()
+        {
+            var conn = TwoAddresses();
+            var thrown = new InvalidOperationException("caller's bug");
+            var ex = ErrorOf(conn.LoadWithCallbackAsync<IpAddress>(_ => throw thrown));
+            Assert.AreSame(thrown, ex, "the caller gets their own exception, not a trap restating it");
+        }
+
+        // ── Completion, filters, tracking ─────────────────────────────────────
 
         private static TikFakeConnection TwoAddresses()
             => new TikFakeConnection().WithEntities(
@@ -79,63 +82,56 @@ namespace tik4net.unittests.Objects
             .WithNonQuery(rows => rows.First().EndsWith("/set", StringComparison.Ordinal));
 
         [TestMethod]
-        public void ALambdaInTheThirdPositionIsOnDone()
+        public void TheTaskCompletesAfterEveryRow()
         {
             var conn = TwoAddresses();
             var loaded = new List<IpAddress>();
-            var done = new ManualResetEventSlim(false);
 
-            var cmd = conn.LoadWithCallback<IpAddress>(e => { lock (loaded) loaded.Add(e); }, ex => Assert.Fail(ex.ToString()),
-                () => done.Set());
+            var run = conn.LoadWithCallbackAsync<IpAddress>(e => { lock (loaded) loaded.Add(e); });
 
-            Assert.IsTrue(done.Wait(Wait), "onDone was not called after the load's !done");
-            cmd.CancelAndJoin();
+            Assert.IsTrue(run.Ended(Wait), "the load did not end after its !done");
+            Assert.AreEqual(TaskStatus.RanToCompletion, run.Status);
             lock (loaded)
-                Assert.AreEqual(2, loaded.Count, "every row arrived before onDone");
+                Assert.AreEqual(2, loaded.Count, "every row arrived before the task completed");
         }
 
         [TestMethod]
-        public void TheOnDoneOverloadTakesFiltersAfterOnDone()
+        public void FiltersFollowTheToken()
         {
             var conn = TwoAddresses();
-            var done = new ManualResetEventSlim(false);
 
-            var cmd = conn.LoadWithCallback<IpAddress>(_ => { }, null, done.Set,
+            var run = conn.LoadWithCallbackAsync<IpAddress>(_ => { }, CancellationToken.None,
                 conn.CreateParameter("address", "192.168.4.1/24"));
 
-            Assert.IsTrue(done.Wait(Wait));
-            cmd.CancelAndJoin();
+            Assert.IsTrue(run.Ended(Wait));
             Assert.IsTrue(conn.SentCommands.Last().Contains("?address=192.168.4.1/24"),
                 string.Join(" ", conn.SentCommands.Last()));
         }
 
         [TestMethod]
-        public void TheExistingCallShapesBindAsBefore()
+        public void TheTokenStopsTheLoad()
         {
-            // (callback) and (callback, onException, filter...) are the old overload's shapes; they compile unchanged
-            // and send the same command as before: both rows, then the one the filter selects.
-            var conn = TwoAddresses();
-            var loaded = 0;
-            var cmd1 = conn.LoadWithCallback<IpAddress>(_ => Interlocked.Increment(ref loaded));
-            var cmd2 = conn.LoadWithCallback<IpAddress>(_ => Interlocked.Increment(ref loaded), ex => Assert.Fail(ex.ToString()),
-                conn.CreateParameter("address", "192.168.4.2/24"));
+            var conn = new TikFakeConnection().WithResponse(_ => true,
+                new ITikSentence[] { new TikFakeReSentence(new Dictionary<string, string> { [".id"] = "*1", ["address"] = "192.168.4.1/24" }) });
+            using var cts = new CancellationTokenSource();
+            int loaded = 0;
 
-            Assert.IsTrue(SpinWait.SpinUntil(() => Volatile.Read(ref loaded) == 3, Wait), "loaded " + loaded);
-            cmd1.CancelAndJoin();
-            cmd2.CancelAndJoin();
-            Assert.IsTrue(conn.SentCommands.Last().Contains("?address=192.168.4.2/24"));
+            var run = conn.LoadWithCallbackAsync<IpAddress>(_ => Interlocked.Increment(ref loaded), cts.Token);
+            Assert.IsTrue(SpinWait.SpinUntil(() => Volatile.Read(ref loaded) == 1, Wait), "the row arrived");
+            Assert.IsFalse(run.IsCompleted, "a load without !done runs until it is stopped");
+
+            cts.Cancel();
+            Assert.IsTrue(run.Ended(Wait));
+            Assert.AreEqual(TaskStatus.Canceled, run.Status);
         }
 
         [TestMethod]
-        public void BothOverloadsSnapshotTheLoadedEntities()
+        public void TheLoadedEntitiesAreTracked()
         {
-            // The old overload calls the new one with onDoneCallback: null; the change-tracker snapshot is shared.
             var conn = TwoAddresses();
-            var done = new ManualResetEventSlim(false);
             IpAddress first = null;
-            var cmd = conn.LoadWithCallback<IpAddress>(e => first ??= e, null, done.Set);
-            Assert.IsTrue(done.Wait(Wait));
-            cmd.CancelAndJoin();
+            var run = conn.LoadWithCallbackAsync<IpAddress>(e => first ??= e);
+            Assert.IsTrue(run.Ended(Wait));
 
             first.Comment = "changed";
             conn.Save(first);

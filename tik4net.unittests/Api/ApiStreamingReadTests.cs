@@ -67,15 +67,12 @@ namespace tik4net.unittests.Api
                 connection.Open("127.0.0.1", server.Port, TestUser, TestPassword);
 
                 var sw = Stopwatch.StartNew();
-                bool wasAborted;
-                string abortReason;
+                // !done before the duration is a natural end, not an abort: no TikCommandAbortException.
                 var rows = connection.CreateCommand("/tool/traceroute")
-                    .ExecuteListWithDuration(TimeSpan.FromSeconds(30), out wasAborted, out abortReason).ToList();
+                    .ExecuteListWithDuration(TimeSpan.FromSeconds(30));
                 sw.Stop();
 
                 Assert.AreEqual(2, rows.Count);
-                Assert.IsFalse(wasAborted, "!done before the duration is a natural end, not an abort.");
-                Assert.IsNull(abortReason);
                 Assert.IsTrue(sw.ElapsedMilliseconds < 2000,
                     $"Returned after {sw.ElapsedMilliseconds} ms for a command the router had already finished.");
 
@@ -114,12 +111,10 @@ namespace tik4net.unittests.Api
             {
                 connection.Open("127.0.0.1", server.Port, TestUser, TestPassword);
 
-                bool wasAborted;
-                string abortReason;
-                connection.CreateCommand("/tool/torch").ExecuteListWithDuration(TimeSpan.FromSeconds(30), out wasAborted, out abortReason);
+                var ex = Assert.ThrowsException<TikCommandAbortException>(
+                    () => connection.CreateCommand("/tool/torch").ExecuteListWithDuration(TimeSpan.FromSeconds(30)));
 
-                Assert.IsTrue(wasAborted);
-                Assert.AreEqual(RouterMessage, abortReason);
+                Assert.AreEqual(RouterMessage, ex.Message);
 
                 connection.Close();
             }
@@ -151,14 +146,12 @@ namespace tik4net.unittests.Api
                 connection.Open("127.0.0.1", server.Port, TestUser, TestPassword);
 
                 var sw = Stopwatch.StartNew();
-                bool wasAborted;
-                string abortReason;
-                var rows = connection.CreateCommand("/tool/torch")
-                    .ExecuteListWithDuration(TimeSpan.FromSeconds(30), out wasAborted, out abortReason).ToList();
+                var ex = Assert.ThrowsException<TikCommandAbortException>(
+                    () => connection.CreateCommand("/tool/torch").ExecuteListWithDuration(TimeSpan.FromSeconds(30)));
                 sw.Stop();
+                string abortReason = ex.Message;
+                var rows = ex.ReceivedRows;
 
-                Assert.IsTrue(wasAborted);
-                Assert.IsNotNull(abortReason);
                 Assert.AreNotEqual("Cancelled", abortReason, "A lost connection is not a cancellation.");
                 Assert.AreNotEqual("Connection has been closed", abortReason,
                     "The old poll loop read IsOpened and could only say this much; the !fatal knows more.");
@@ -200,14 +193,11 @@ namespace tik4net.unittests.Api
                 connection.Open("127.0.0.1", server.Port, TestUser, TestPassword);
 
                 var sw = Stopwatch.StartNew();
-                bool wasAborted;
-                string abortReason;
+                // The duration's normal end is not an abort: no TikCommandAbortException.
                 var rows = connection.CreateCommand("/tool/torch")
-                    .ExecuteListWithDuration(TimeSpan.FromSeconds(1), out wasAborted, out abortReason).ToList();
+                    .ExecuteListWithDuration(TimeSpan.FromSeconds(1));
                 sw.Stop();
 
-                Assert.IsFalse(wasAborted);
-                Assert.IsNull(abortReason);
                 Assert.AreEqual(1, rows.Count);
                 Assert.IsTrue(sw.ElapsedMilliseconds >= 900,
                     $"The duration is a budget to spend, not a ceiling to return early from ({sw.ElapsedMilliseconds} ms).");

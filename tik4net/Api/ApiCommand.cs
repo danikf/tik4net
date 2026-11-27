@@ -16,7 +16,7 @@ namespace tik4net.Api
 #endif
     {
         /// <summary>
-        /// One run of an <c>ExecuteWithCallback</c>-family command: its tag and the pump thread that delivers its sentences.
+        /// One run of an <c>ExecuteWithCallbackAsync</c>-family command: its tag and the pump thread that delivers its sentences.
         /// </summary>
         /// <remarks>
         /// The state belongs to the run, not to the command. A bounded read that ends on a <c>!trap</c> hands the command
@@ -183,14 +183,14 @@ namespace tik4net.Api
         }
 
 
-        public override void ExecuteNonQuery() => ExecuteNonQuery(Session?.ReceiveTimeoutMs ?? 0);
+        private protected override void ExecuteNonQueryInternal() => ExecuteNonQueryInternal(Session.ReceiveTimeoutMs);
 
         /// <summary>
-        /// <see cref="ExecuteNonQuery()"/> with an explicit reply deadline. Used by
-        /// <see cref="CancelInternal"/> so a bounded <see cref="CancelAndJoin(TimeSpan)"/> cannot spend the
-        /// connection's <c>ReceiveTimeout</c> before its own budget is even consulted.
+        /// The non-query with an explicit reply deadline. Used by <see cref="CancelInternal"/> so a bounded
+        /// cancel cannot spend the connection's <c>ReceiveTimeout</c> before
+        /// its own budget is even consulted.
         /// </summary>
-        private void ExecuteNonQuery(int receiveTimeoutMs)
+        private void ExecuteNonQueryInternal(int receiveTimeoutMs)
         {
             EnsureConnectionSet();
             BeginRun();
@@ -205,36 +205,7 @@ namespace tik4net.Api
             }
         }
 
-        public override string ExecuteScalar()
-        {
-            // allowReturnDefault:false - ExecuteScalarInternal either returns a real value or throws, never null.
-            return ExecuteScalarInternal(null, false)!;
-        }
-
-        public override string ExecuteScalar(string target)
-        {
-            // allowReturnDefault:false - ExecuteScalarInternal either returns a real value or throws, never null.
-            return ExecuteScalarInternal(target, false)!;
-        }
-
-        public override string? ExecuteScalarOrDefault()
-        {
-            // Returns null (or the caller's defaultValue, which may be null) when nothing matched —
-            // the interface says so and now types it that way.
-            return ExecuteScalarInternal(null, true, null);
-        }
-
-        public override string? ExecuteScalarOrDefault(string? defaultValue)
-        {
-            return ExecuteScalarInternal(null, true, defaultValue);
-        }
-
-        public override string? ExecuteScalarOrDefault(string? defaultValue, string target)
-        {
-            return ExecuteScalarInternal(target, true, defaultValue);
-        }
-
-        private string? ExecuteScalarInternal(string? target, bool allowReturnDefault, string? defaultValue = null)
+        private protected override string? ExecuteScalarInternal(string? target, bool throwIfMissing, string? defaultValue)
         {
             EnsureConnectionSet();
             BeginRun();
@@ -243,7 +214,7 @@ namespace tik4net.Api
                 var targetParameterInArray = target != null ? new ITikCommandParameter[] { new TikCommandParameter(TikSpecialProperties.Proplist, target, TikCommandParameterFormat.NameValue) } : new ITikCommandParameter[] { };
                 string[] commandRows = ConstructCommandText(ScalarParameterFormat(), targetParameterInArray);
                 IEnumerable<ApiSentence> response = EnsureApiSentences(Session.CallCommandSync(commandRows));
-                return InterpretScalar(response, target, allowReturnDefault, defaultValue);
+                return InterpretScalar(response, target, !throwIfMissing, defaultValue);
             }
             finally
             {
@@ -338,16 +309,6 @@ namespace tik4net.Api
             }
         }
 
-        private ITikReSentence InterpretSingleRow(IEnumerable<ApiSentence> response)
-        {
-            ThrowPossibleResponseError(response.ToArray());
-
-            var rows = response.OfType<ApiReSentence>().ToList();
-            if (rows.Count <= 1)
-                EnsureOneReAndDone(response);   // the shape around the one row; a bare !done is no such item
-            return TikCommandResult.SingleRow(this, rows, throwIfMissing: true)!;
-        }
-
         private IList<ITikReSentence> InterpretList(IEnumerable<ApiSentence> response)
         {
             ThrowPossibleResponseError(response.ToArray());
@@ -388,14 +349,21 @@ namespace tik4net.Api
         Task<string?> ITikCommandAsync.ExecuteScalarOrDefaultAsync(string? defaultValue, string? target, CancellationToken cancellationToken)
             => ExecuteScalarInternalAsync(target, allowReturnDefault: true, defaultValue, cancellationToken);
 
-        Task<ITikReSentence> ITikCommandAsync.ExecuteSingleRowAsync(CancellationToken cancellationToken)
-            => RunAsync(TikCommandParameterFormat.Filter, null, InterpretSingleRow, cancellationToken);
+        async Task<ITikReSentence> ITikCommandAsync.ExecuteSingleRowAsync(CancellationToken cancellationToken)
+            // never null: throwIfMissing: true throws when no row came back
+            => (await ExecuteSingleRowInternalAsync(throwIfMissing: true, cancellationToken).ConfigureAwait(false))!;
 
-        async Task<ITikReSentence?> ITikCommandAsync.ExecuteSingleRowOrDefaultAsync(CancellationToken cancellationToken)
+        Task<ITikReSentence?> ITikCommandAsync.ExecuteSingleRowOrDefaultAsync(CancellationToken cancellationToken)
+            => ExecuteSingleRowInternalAsync(throwIfMissing: false, cancellationToken);
+
+        // A single row is the row the list answers, by the 0 / 1 / many rule: a get's parameters go as values and its
+        // =ret= is the row, as on every other transport.
+        private async Task<ITikReSentence?> ExecuteSingleRowInternalAsync(bool throwIfMissing,
+            CancellationToken cancellationToken)
         {
             var rows = await RunAsync(ListParameterFormat(), null, InterpretList, cancellationToken)
                 .ConfigureAwait(false);
-            return TikCommandResult.SingleRow(this, rows, throwIfMissing: false);
+            return TikCommandResult.SingleRow(this, rows, throwIfMissing);
         }
 
         Task<IList<ITikReSentence>> ITikCommandAsync.ExecuteListAsync(CancellationToken cancellationToken)
@@ -466,39 +434,11 @@ namespace tik4net.Api
             }
         }
 
-        public override ITikReSentence ExecuteSingleRow()
-        {
-            EnsureConnectionSet();
-            BeginRun();
-            try
-            {
-                string[] commandRows = ConstructCommandText(TikCommandParameterFormat.Filter);
-                return InterpretSingleRow(EnsureApiSentences(Session.CallCommandSync(commandRows)));
-            }
-            finally
-            {
-                EndRun();
-            }
-        }
+        // A single row is the row the list answers (see ExecuteSingleRowInternalAsync).
+        private protected override ITikReSentence? ExecuteSingleRowInternal(bool throwIfMissing)
+            => TikCommandResult.SingleRow(this, ExecuteListInternal(new string[0]), throwIfMissing);
 
-        public override ITikReSentence? ExecuteSingleRowOrDefault()
-        {
-            return TikCommandResult.SingleRow(this, ExecuteList().ToList(), throwIfMissing: false);
-        }
-
-        public override IEnumerable<ITikReSentence> ExecuteList()
-        {
-            return ExecuteListInternal(null);
-        }
-
-        public override IEnumerable<ITikReSentence> ExecuteList(params string[] proplist)
-        {
-            Guard.ArgumentNotNull(proplist, nameof(proplist));
-
-            return ExecuteListInternal(proplist);
-        }
-
-        private IEnumerable<ITikReSentence> ExecuteListInternal(params string[]? proplist)
+        private protected override IList<ITikReSentence> ExecuteListInternal(string[] proplist)
         {
             EnsureConnectionSet();
             BeginRun();
@@ -513,24 +453,27 @@ namespace tik4net.Api
             }
         }
 
-        public override void ExecuteWithCallback(Action<ITikReSentence> oneResponseCallback,
-            Action<ITikTrapSentence>? errorCallback = null,
-            Action? onDoneCallback = null)
+        private protected override Action StartCallbackRun(Action<ITikReSentence> onRow,
+            Action<ITikTrapSentence> onError, Action onEnded)
         {
-            // the caller's onDone only when no error was reported in this run. A trap is followed by !done, so
-            // ExecuteAsyncCore's own onDone (which the bounded reads rely on) still fires after one. The caller's
-            // own cancel ends in the swallowed 'interrupted' trap and !done, so it still ends in onDone.
-            // A row callback that throws stops the command with /cancel, as Cancel() does (TikCallbackEnding); the
-            // router's 'interrupted' trap and !done that answer it end the run.
-            var ending = new TikCallbackEnding();
-            ExecuteAsyncCore(ending.Rows(oneResponseCallback, errorCallback, Cancel),
-                trap => ending.Error(trap, errorCallback),
-                () => ending.Done(onDoneCallback),
-                null);
+            // A trap is followed by its own !done, and the caller's cancel ends in the swallowed 'interrupted' trap and
+            // !done: both end at the terminal sentence. A !fatal ends the run as well: the caller's own Close() quietly,
+            // as on the polled transports (PollingMonitorEngine.Stopping), any other as a lost connection.
+            ExecuteAsyncCore(onRow, onError, onDoneCallback: null, onTerminalCallback: terminal =>
+            {
+                if (terminal is ApiFatalSentence fatal && !fatal.ClientInitiated)
+                    onError(new Connection.TikTrapSentenceResult(fatal.Message,
+                        cause: new TikCommandFatalException(this, string.IsNullOrEmpty(fatal.Message)
+                            ? "Connection has been closed." : "Connection has been closed: " + fatal.Message, fatal.Cause)));
+                onEnded();
+            });
+            // The stop names this run only: a later run of the command is not the current run this one names.
+            CallbackRun run = _lastStartedRun!;   // the run ExecuteAsyncCore has just started, on this thread
+            return () => CancelInternal(run, false, 0);
         }
 
         /// <summary>
-        /// <see cref="ExecuteWithCallback(Action{ITikReSentence}, Action{ITikTrapSentence}, Action)"/> plus one extra
+        /// The callback run, plus one extra
         /// hook: <paramref name="onTerminalCallback"/> is invoked for whichever sentence ENDED the command —
         /// <c>!done</c> or <c>!fatal</c> — after the running state has been cleared.
         /// </summary>
@@ -596,26 +539,9 @@ namespace tik4net.Api
                                                     if (response is ApiDoneSentence && onDoneCallback != null)
                                                         onDoneCallback();
 
-                                                    // A !fatal has to reach the caller by exactly ONE route.
-                                                    // The bounded readers below pass an onTerminalCallback and
-                                                    // take it from there; ExecuteWithCallback has no such hook,
-                                                    // and without this none of its three callbacks fires at all —
-                                                    // an idle /listen simply stops at ReceiveTimeout and the
-                                                    // caller goes on believing it is listening. Reported as a
-                                                    // trap, which is how the other ten transports report the
-                                                    // same failure (Connection/PollingMonitorEngine).
-                                                    if (response is ApiFatalSentence fatal && !fatal.ClientInitiated
-                                                        && onTerminalCallback == null && errorCallback != null)
-                                                        errorCallback(
-                                                            new Connection.TikTrapSentenceResult(fatal.Message));
-
-                                                    // The caller's own Close() stopped it, as a Cancel() does: it ends
-                                                    // in onDone, as on the polled transports (PollingMonitorEngine.Stopping).
-                                                    // Not for the bounded readers, which take the !fatal as their abort.
-                                                    if (response is ApiFatalSentence closed && closed.ClientInitiated
-                                                        && onTerminalCallback == null && onDoneCallback != null)
-                                                        onDoneCallback();
-
+                                                    // A !fatal reaches the caller through onTerminalCallback, which
+                                                    // every caller of this method passes: without it an idle /listen
+                                                    // would simply stop and the caller go on believing it listens.
                                                     // Last, so a waiter woken by this signal already sees
                                                     // everything set above it.
                                                     if (onTerminalCallback != null)
@@ -631,17 +557,17 @@ namespace tik4net.Api
             }
         }
 
-        public override IEnumerable<ITikReSentence> ExecuteListWithDuration(TimeSpan duration)
+        private protected override IList<ITikReSentence> ExecuteListWithDurationInternal(TimeSpan duration)
         {
             var (rows, ending, read) = RunWithDuration(duration);
             switch (ending)
             {
                 case BoundedReadEnding.Trap:
-                    throw new TikCommandAbortException(this, read.Trap!.Message, read.TrapException(this));
+                    throw new TikCommandAbortException(this, read.Trap!.Message, read.TrapException(this), rows);
                 case BoundedReadEnding.ConnectionLost:
-                    throw new TikCommandAbortException(this, read.FatalReason, read.FatalException(this));
+                    throw new TikCommandAbortException(this, read.FatalReason, read.FatalException(this), rows);
                 case BoundedReadEnding.Cancelled:
-                    throw new TikCommandAbortException(this, "Cancelled");
+                    throw new TikCommandAbortException(this, "Cancelled", null, rows);
                 default:
                     return rows;   // !done, or the duration's normal end
             }
@@ -785,33 +711,9 @@ namespace tik4net.Api
             }
         }
 
-        public override IEnumerable<ITikReSentence> ExecuteListWithDuration(TimeSpan duration, out bool wasAborted, out string? abortReason)
-        {
-            var (rows, ending, read) = RunWithDuration(duration);
-            wasAborted = true;
-            switch (ending)
-            {
-                case BoundedReadEnding.Trap:
-                    abortReason = read.Trap!.Message;   // what the router said
-                    break;
-                case BoundedReadEnding.ConnectionLost:
-                    abortReason = read.FatalReason;
-                    break;
-                case BoundedReadEnding.Cancelled:
-                    abortReason = "Cancelled";
-                    break;
-                default:
-                    wasAborted = false;
-                    abortReason = null;   // meaningful only when wasAborted is true, per the interface doc
-                    break;
-            }
-            return rows;
-        }
-
         /// <summary>
-        /// The duration read both <c>ExecuteListWithDuration</c> overloads share: the rows, how it ended, and the read
-        /// (its trap or fatal), so that each overload maps the ending its own way — the no-throw one to an abort
-        /// reason, the throwing one to an exception carrying the cause.
+        /// The duration read: the rows, how it ended, and the read (its trap or fatal), which
+        /// <see cref="ExecuteListWithDurationInternal"/> maps to the rows or to an abort carrying the cause and the rows.
         /// </summary>
         private (List<ITikReSentence> Rows, BoundedReadEnding Ending, BoundedRead Read) RunWithDuration(TimeSpan duration)
         {
@@ -825,17 +727,17 @@ namespace tik4net.Api
 
             var ending = read.Ending(elapsed);
             if (ending == BoundedReadEnding.DurationElapsed)
-                CancelInternal(true, -1);   // the normal end of a bounded read: the command was still streaming; join the loading thread
+                CancelInternal(Volatile.Read(ref _currentRun), true, -1);   // the normal end of a bounded read: the command was still streaming; join the loading thread
             return (snapshot(), ending, read);
         }
 
-        public override IEnumerable<ITikReSentence> ExecuteListUntilDone(TimeSpan? timeout = null)
+        private protected override IList<ITikReSentence> ExecuteListUntilDoneInternal(TimeSpan timeout)
         {
             var read = BoundedRead.Collecting(this, out var snapshot, out var finished);
             read.Start(this);
 
-            bool elapsed = !(timeout.HasValue
-                ? finished.Wait(TikTimeSpans.ToDuration(timeout.Value))
+            bool elapsed = !(timeout != Timeout.InfiniteTimeSpan
+                ? finished.Wait(TikTimeSpans.ToDuration(timeout))
                 : finished.Wait(Timeout.Infinite));
             if (!elapsed)
                 read.End(this);
@@ -843,9 +745,9 @@ namespace tik4net.Api
             switch (read.Ending(elapsed))
             {
                 case BoundedReadEnding.DurationElapsed:
-                    CancelInternal(true, -1);
+                    CancelInternal(Volatile.Read(ref _currentRun), true, -1);
                     throw new TikCommandAbortException(this, string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Command did not finish within {0} second(s).", timeout!.Value.TotalSeconds));
+                        "Command did not finish within {0} second(s).", timeout.TotalSeconds), null, snapshot());
                 case BoundedReadEnding.Trap:
                     throw read.TrapException(this);
                 case BoundedReadEnding.ConnectionLost:
@@ -855,13 +757,16 @@ namespace tik4net.Api
             }
         }
 
-        private bool CancelInternal(bool joinLoadingThread, int millisecondsTimeout)
+        /// <summary>
+        /// Cancels <paramref name="run"/> while it is still the command's current run; a run that has ended, or one a later
+        /// run has replaced, is left alone. <paramref name="millisecondsTimeout"/> &lt;= 0 is no budget of the caller's own.
+        /// </summary>
+        private bool CancelInternal(CallbackRun? run, bool joinLoadingThread, int millisecondsTimeout)
         {
-            // Read once: the pump clears the run on the command's own !done, so a Cancel() racing the natural end
-            // could otherwise pass the check and then build `/cancel =tag=` from a null. A cancel of a tag that has
+            // The caller read the run once: the pump clears it on the command's own !done, so a cancel racing the natural
+            // end could otherwise pass the check and then build `/cancel =tag=` from a null. A cancel of a tag that has
             // just finished is harmless — the router answers it with a bare !done (7.21.5).
-            CallbackRun? run = Volatile.Read(ref _currentRun);
-            if (IsRunning && run != null)
+            if (IsRunning && run != null && ReferenceEquals(Volatile.Read(ref _currentRun), run))
             {
                 string runningTag = run.Tag;
                 // The thread is the run's own, so it stays readable after the pump has ended the run.
@@ -881,7 +786,7 @@ namespace tik4net.Api
                 // never answered the cancel" and "the command did not stop in time" are different facts, and
                 // only the first one says the connection is in trouble. What changes is when you hear it.
                 int budgetStart = Environment.TickCount;
-                cancelCommand.ExecuteNonQuery(
+                cancelCommand.ExecuteNonQueryInternal(
                     millisecondsTimeout > 0 ? millisecondsTimeout : Session.ReceiveTimeoutMs);
 
                 // From the command's own callback, which runs on the loading thread: a thread cannot join itself. The
@@ -909,21 +814,6 @@ namespace tik4net.Api
             return true;
         }
 
-        public override void Cancel()
-        {
-            CancelInternal(false, 0);
-        }
-
-        public override void CancelAndJoin()
-        {
-            CancelInternal(true, -1);
-        }
-
-        public override bool CancelAndJoin(TimeSpan timeout)
-        {
-            return CancelInternal(true, TikTimeSpans.ToWaitMilliseconds(timeout, nameof(timeout)));
-        }
-
 #if NET8_0_OR_GREATER
         // ── Streaming reads as IAsyncEnumerable ─────────────────────────────
         //
@@ -945,9 +835,20 @@ namespace tik4net.Api
             => StreamAsync(TikTimeSpans.ToDuration(duration), cancelOnEnd: true, cancellationToken);
 
         /// <inheritdoc/>
-        public IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsync(TimeSpan? timeout = null,
+        public IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsync(CancellationToken cancellationToken = default)
+            => ExecuteListUntilDoneAsyncInternal(Timeout.InfiniteTimeSpan, cancellationToken);
+
+        /// <inheritdoc/>
+        public IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsync(TimeSpan timeout,
             CancellationToken cancellationToken = default)
-            => StreamAsync(timeout.HasValue ? TikTimeSpans.ToDuration(timeout.Value) : (TimeSpan?)null,
+        {
+            TikTimeSpans.ToWaitMilliseconds(timeout, nameof(timeout));   // before the iterator: thrown by the call
+            return ExecuteListUntilDoneAsyncInternal(timeout, cancellationToken);
+        }
+
+        private IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsyncInternal(TimeSpan timeout,
+            CancellationToken cancellationToken)
+            => StreamAsync(timeout == Timeout.InfiniteTimeSpan ? (TimeSpan?)null : TikTimeSpans.ToDuration(timeout),
                 cancelOnEnd: false, cancellationToken);
 
         private async IAsyncEnumerable<ITikReSentence> StreamAsync(TimeSpan? limit, bool cancelOnEnd,
@@ -989,7 +890,7 @@ namespace tik4net.Api
             finally
             {
                 if (IsRunning && (cancelOnEnd || linked.IsCancellationRequested))
-                    CancelInternal(true, -1);
+                    CancelInternal(Volatile.Read(ref _currentRun), true, -1);
                 read.End(this);
             }
 

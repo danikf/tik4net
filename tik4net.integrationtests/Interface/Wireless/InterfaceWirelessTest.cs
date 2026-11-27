@@ -28,16 +28,13 @@ namespace tik4net.integrationtests
             try
             {
                 var result = new List<WirelessAccessList>();
-                bool failed = false;
-                var cmd = Connection.LoadWithCallback<WirelessAccessList>(
-                    (item) => { lock (result) result.Add(item); },
-                    (ex) => { failed = true; }
-                );
+                var cmd = CallbackRun.Start(ct => Connection.LoadWithCallbackAsync<WirelessAccessList>(
+                    (item) => { lock (result) result.Add(item); }, ct));
                 // Returns as soon as a row arrives; RouterOS 6 over a WinBox terminal takes longer than a second.
-                WaitUntil(() => { lock (result) { if (result.Count > 0) return true; } return failed; }, TimeSpan.FromSeconds(10));
-                cmd.CancelAndJoin();
+                WaitUntil(() => { lock (result) { if (result.Count > 0) return true; } return cmd.Error != null; }, TimeSpan.FromSeconds(10));
+                cmd.Stop();
 
-                Assert.IsFalse(failed);
+                Assert.IsNull(cmd.Error, cmd.Error?.ToString());
                 Assert.IsTrue(result.Count > 0);
             }
             finally

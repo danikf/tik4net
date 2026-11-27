@@ -58,8 +58,8 @@ namespace tik4net.unittests.Api
             var cmd = connection.CreateCommand("/interface/listen");
 
             Assert.ThrowsException<TikCommandTrapException>(() => cmd.ExecuteListUntilDone(TimeSpan.FromSeconds(5)));
-            var done = new ManualResetEventSlim(false);
-            cmd.ExecuteWithCallback(_ => { }, _ => { }, () => done.Set());
+            using var cts = new CancellationTokenSource();
+            var run = cmd.ExecuteWithCallbackAsync(_ => { }, cts.Token);
             Assert.IsTrue(secondRunArrived.Wait(5000));
             Thread.Sleep(300);   // let the first run's !done reach its pump
 
@@ -67,10 +67,11 @@ namespace tik4net.unittests.Api
                 "the second run is still running on the router, but the first run's pump cleared the command's "
                 + "running state when the first run's !done arrived");
 
-            cmd.Cancel();
-            Assert.IsTrue(cancelArrived.Wait(5000), "Cancel() sent nothing: the second run's tag had been cleared");
+            cts.Cancel();
+            Assert.IsTrue(cancelArrived.Wait(5000), "the cancel sent nothing: the second run's tag had been cleared");
             Assert.AreEqual("=tag=" + tagB.Substring(".tag=".Length), cancelledTag, "the cancel named the wrong run");
-            Assert.IsTrue(done.Wait(5000), "the second run never ended after its cancel");
+            Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)), "the second run never ended after its cancel");
+            Assert.AreEqual(TaskStatus.Canceled, run.Status);
             Assert.IsFalse(cmd.IsRunning);
         }
     }

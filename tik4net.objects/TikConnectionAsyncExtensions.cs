@@ -39,9 +39,9 @@ namespace tik4net.Objects
     /// <c>LoadWithDurationAsync</c> needs <see cref="TikConnectionCapability.Streaming"/>.
     /// </para>
     /// <para>
-    /// <b>Not here, and deliberately.</b> <c>LoadWithCallback</c>/<c>LoadListenWithCallback</c> are the
-    /// callback monitors — a different shape, handing back a running <see cref="ITikCommand"/>
-    /// rather than a <see cref="Task"/> (see <see cref="TikConnectionExtensions.LoadWithCallback{TEntity}(ITikConnection, Action{TEntity}, Action{Exception}, ITikCommandParameter[])"/>).
+    /// <b>The callback monitors</b> — <see cref="TikConnectionExtensions.LoadWithCallbackAsync{TEntity}"/> and
+    /// <see cref="TikConnectionExtensions.LoadListenWithCallbackAsync{TEntity}"/> — live beside the synchronous loads:
+    /// their task ends with the monitor, and their <see cref="System.Threading.CancellationToken"/> stops it.
     /// </para>
     /// <para>
     /// <b>The list writers</b> — <see cref="SaveListDifferencesAsync"/>, <see cref="DeleteAllAsync"/> and

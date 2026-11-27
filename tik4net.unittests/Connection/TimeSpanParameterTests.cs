@@ -46,13 +46,14 @@ namespace tik4net.unittests.Connection
         }
 
         [TestMethod]
-        public void TheFakeCommandHoldsTheSameBudgetContract()
+        public void TheFakeCommandHoldsTheSameTimeoutContract()
         {
-            var command = new TikFakeConnection().CreateCommand("/interface/monitor-traffic");
+            var command = new TikFakeConnection().WithResponse(_ => true, new ITikSentence[] { new TikFakeDoneSentence() })
+                .CreateCommand("/interface/monitor-traffic");
 
-            Assert.ThrowsException<ArgumentOutOfRangeException>(() => command.CancelAndJoin(TimeSpan.Zero));
-            Assert.IsTrue(command.CancelAndJoin(Timeout.InfiniteTimeSpan), "nothing running: joins at once");
-            Assert.IsTrue(command.CancelAndJoin(TimeSpan.FromSeconds(1)));
+            Assert.ThrowsException<ArgumentOutOfRangeException>(() => command.ExecuteListUntilDone(TimeSpan.Zero),
+                "an until-done timeout follows the same rule");
+            Assert.ThrowsException<ArgumentOutOfRangeException>(() => command.ExecuteListUntilDone(TimeSpan.FromSeconds(-1)));
         }
 
         [TestMethod]

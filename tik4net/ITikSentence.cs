@@ -15,7 +15,7 @@ namespace tik4net
         /// <summary>
         /// The binary API's <c>.tag</c>; empty on every other transport.
         /// </summary>
-        /// <seealso cref="ITikCommand.ExecuteWithCallback"/>
+        /// <seealso cref="ITikCommand.ExecuteWithCallbackAsync"/>
         string Tag { get; }
     }
 }

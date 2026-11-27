@@ -115,7 +115,7 @@ namespace tik4net.Objects
         /// <summary>
         /// Streams entities until the command ends by itself (<c>!done</c>), or until <paramref name="timeout"/>
         /// elapses. The typed form of
-        /// <see cref="TikCommandStreamingExtensions.ExecuteListUntilDoneAsync(ITikCommand, TimeSpan?, CancellationToken)"/>.
+        /// <see cref="TikCommandStreamingExtensions.ExecuteListUntilDoneAsync(ITikCommand, TimeSpan, CancellationToken)"/>.
         /// </summary>
         /// <remarks>
         /// net8.0 only. Needs <see cref="TikConnectionCapability.AsyncCommands"/>: streamed on the binary API, the
@@ -136,7 +136,9 @@ namespace tik4net.Objects
             Guard.ArgumentNotNull(command, nameof(command));
             TikCommandExtensions.SetReadHints<TEntity>(command);
 
-            var sentences = command.ExecuteListUntilDoneAsync(timeout, cancellationToken);
+            var sentences = (timeout.HasValue
+                ? command.ExecuteListUntilDoneAsync(timeout.Value, cancellationToken)
+                : command.ExecuteListUntilDoneAsync(cancellationToken));
             return MaterializeStream<TEntity>(command, sentences, null, cancellationToken);
         }
 

@@ -66,22 +66,18 @@ namespace tik4net.unittests.Cli
         }
 
         [TestMethod]
-        public void ADropUnderARunningListen_EndsInTheErrorCallback_AndIsNotRebuilt()
+        public void ADropUnderARunningListen_FaultsTheRun_AndIsNotRebuilt()
         {
             using var router = new Router();
-            int done = 0;
-            ITikTrapSentence? error = null;
             var listen = router.CreateCommand("/ip/address/listen");
-            listen.ExecuteWithCallback(_ => { }, e => error = e, () => Interlocked.Increment(ref done));
+            var run = listen.ExecuteWithCallbackAsync(_ => { });
             Thread.Sleep(1500);   // a poll after the baseline has been answered
-            Assert.IsNull(error, "the listen failed before the drop: " + error?.Message);
+            Assert.IsFalse(run.IsCompleted, "the listen ended before the drop: " + run.Error()?.Message);
 
             router.Dropped = true;
 
-            Assert.IsTrue(WaitUntil(() => error != null || Volatile.Read(ref done) > 0, 5000), "the listen did not end");
-            listen.CancelAndJoin();
-            Assert.IsNotNull(error, "a dropped session under a running listen ended in onDone, not errorCallback");
-            Assert.AreEqual(0, Volatile.Read(ref done), "onDone after a lost connection");
+            Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)), "the listen did not end");
+            Assert.IsTrue(run.IsFaulted, "a dropped session under a running listen completed instead of faulting");
             Assert.AreEqual(0, router.Rebuilds, "a session dropped under a running callback was rebuilt");
         }
 
@@ -90,8 +86,12 @@ namespace tik4net.unittests.Cli
         {
             using var router = new Router();
             var listen = router.CreateCommand("/ip/address/listen");
-            listen.ExecuteWithCallback(_ => { }, _ => { }, () => { });
-            listen.CancelAndJoin();
+            using (var cts = new CancellationTokenSource())
+            {
+                var run = listen.ExecuteWithCallbackAsync(_ => { }, cts.Token);
+                cts.Cancel();
+                Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)));
+            }
 
             router.Dropped = true;
             router.CreateCommand("/ip/address/print").ExecuteList();

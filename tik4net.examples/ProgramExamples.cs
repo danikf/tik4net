@@ -130,13 +130,18 @@ namespace tik4net.examples
                 connection.CreateParameter("src-address", "0.0.0.0/0"),
                 connection.CreateParameter("dst-address", "0.0.0.0/0")
                 );
-            torchCmd.ExecuteWithCallback(response =>
+            using (var stop = new System.Threading.CancellationTokenSource())
             {
-                Console.WriteLine("Row: " + response.GetResponseField("tx"));
-            });
-            Console.WriteLine("Press ENTER");
-            Console.ReadLine();
-            torchCmd.CancelAndJoin();
+                var torch = torchCmd.ExecuteWithCallbackAsync(response =>
+                {
+                    Console.WriteLine("Row: " + response.GetResponseField("tx"));
+                }, stop.Token);
+                Console.WriteLine("Press ENTER");
+                Console.ReadLine();
+                stop.Cancel();
+                try { torch.Wait(); }   // until torch has stopped
+                catch (AggregateException ex) when (ex.InnerException is OperationCanceledException) { }
+            }
         }
 
         private static void Log(ITikConnection connection)

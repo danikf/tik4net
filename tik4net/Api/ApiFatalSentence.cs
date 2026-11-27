@@ -14,7 +14,7 @@ namespace tik4net.Api
         /// </summary>
         /// <remarks>
         /// The two have to be told apart before a monitor reports one. A connection that died under a
-        /// running <c>ExecuteWithCallback</c> is news — without it the monitor just stops and the caller goes
+        /// running <c>ExecuteWithCallbackAsync</c> is news — without it the monitor just stops and the caller goes
         /// on believing it is listening. A connection the caller closed themselves is not: they know, and
         /// delivering it to their error callback turns an ordinary shutdown into a reported failure.
         /// Carried as a flag rather than matched out of the message text, because that text is a diagnostic

@@ -23,9 +23,11 @@ namespace tik4net.unittests.Objects
     /// the name was doing the damage.
     /// </para>
     /// <para>
-    /// The callback pair is now <c>LoadWithCallback</c> / <c>LoadListenWithCallback</c>. The old names
-    /// survive as <see cref="ObsoleteAttribute"/> forwarders, so this test allows those two specifically
-    /// and no others — a new non-awaitable <c>…Async</c> fails.
+    /// 4.x renamed the pair <c>LoadWithCallback</c> / <c>LoadListenWithCallback</c>; since 5.0 they return the
+    /// <see cref="Task"/> that ends with the load and are <c>LoadWithCallbackAsync</c> /
+    /// <c>LoadListenWithCallbackAsync</c>, which the suffix now describes truthfully. Both earlier spellings survive as
+    /// error-level <see cref="ObsoleteAttribute"/> redirects, which this test allows and no others — a new
+    /// non-awaitable <c>…Async</c> fails.
     /// </para>
     /// </remarks>
     [TestClass]
@@ -84,7 +86,7 @@ namespace tik4net.unittests.Objects
         [TestMethod]
         public void TheCallbackLoadsAreReachableUnderTheirNewNames()
         {
-            foreach (string name in new[] { "LoadWithCallback", "LoadListenWithCallback" })
+            foreach (string name in new[] { "LoadWithCallbackAsync", "LoadListenWithCallbackAsync" })
             {
                 var found = PublicMapperMethods().Where(m => m.Name == name).ToList();
                 CollectionAssert.AreEquivalent(new[] { typeof(ITikConnection), typeof(ITikCommand) },
@@ -92,6 +94,21 @@ namespace tik4net.unittests.Objects
                     $"{name} should exist on both ITikConnection and ITikCommand");
                 Assert.IsTrue(found.All(m => m.GetCustomAttribute<ObsoleteAttribute>() == null),
                     $"{name} is the replacement and must not itself be obsolete");
+                Assert.IsTrue(found.All(m => typeof(Task).IsAssignableFrom(m.ReturnType)), $"{name} returns a Task");
+            }
+        }
+
+        [TestMethod]
+        public void The4xCallbackNamesAreErrorsThatNameTheirReplacement()
+        {
+            var old = PublicMapperMethods().Where(m => m.Name == "LoadWithCallback" || m.Name == "LoadListenWithCallback").ToList();
+            Assert.AreEqual(5, old.Count, "the 4.x shapes: two LoadWithCallback and one LoadListenWithCallback on "
+                + "ITikConnection, one of each on ITikCommand");
+            foreach (var m in old)
+            {
+                var obsolete = m.GetCustomAttribute<ObsoleteAttribute>();
+                Assert.IsTrue(obsolete != null && obsolete.IsError, m.Name + " must be an error-level redirect");
+                StringAssert.Contains(obsolete!.Message!, m.Name + "Async");
             }
         }
     }

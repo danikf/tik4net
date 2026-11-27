@@ -40,7 +40,7 @@ namespace tik4net.WinboxNative
     /// connect time from the <c>.jg</c> catalog the router itself advertises (cached under
     /// <see cref="CatalogCachePath"/>); the apiName↔label mapping is a stable normalizer plus
     /// session overrides.</para>
-    /// <para>Streaming monitors are supported via <c>ExecuteWithCallback</c>/<c>LoadWithCallback</c> (capability
+    /// <para>Streaming monitors are supported via <c>ExecuteWithCallbackAsync</c>/<c>LoadWithCallbackAsync</c> (capability
     /// <see cref="TikConnectionCapability.Listen"/>): <c>.jg</c> <c>type:'query'</c> windows such as
     /// <c>/tool/torch</c>/<c>/tool/profile</c> are polled start→poll→cancel on a background worker.</para>
     /// <para><see cref="ITikConnection.ConnectTimeout"/> bounds the connect handshake and then the
@@ -586,7 +586,7 @@ namespace tik4net.WinboxNative
         /// failed, so a session that has moved on since means the work is done and this returns.
         /// </summary>
         /// <remarks>
-        /// Never while an <c>ExecuteWithCallback</c> runs (<c>SessionRebuildAllowed</c>): the monitor's own poll
+        /// Never while an <c>ExecuteWithCallbackAsync</c> runs (<c>SessionRebuildAllowed</c>): the monitor's own poll
         /// traffic keeps the session from going idle, so a drop under it is a lost connection, reported to the
         /// monitor's <c>errorCallback</c>.
         /// </remarks>
@@ -1082,7 +1082,7 @@ namespace tik4net.WinboxNative
         /// <inheritdoc/>
         public bool IsSafeModeHeld => SafeModeHeld;
 
-        // ── Streaming monitor (ExecuteWithCallback / LoadWithCallback): WinboxNativeMonitor ─────────
+        // ── Streaming monitor (ExecuteWithCallbackAsync / LoadWithCallbackAsync): WinboxNativeMonitor ─────────
 
         TikMonitorHandle ITikMonitorTransport.RunMonitorAsync(TikCommandDescriptor descriptor,
             Action<TikRecordSentence> onRow, Action<TikTrapSentenceResult> onError, Action onDone)

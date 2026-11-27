@@ -91,14 +91,11 @@ namespace tik4net.unittests.Cli
         public void ARefusedTorchOnTheCallbackPathReportsOnce_AndEnds()
         {
             using var router = new Router(line => "input does not match any value of interface");
-            var errors = new List<string>();
-            using var ended = new ManualResetEventSlim();
+            var run = Torch(router).ExecuteWithCallbackAsync(row => { });
 
-            Torch(router).ExecuteWithCallback(row => { }, trap => { errors.Add(trap.Message); ended.Set(); });
-
-            Assert.IsTrue(ended.Wait(TimeSpan.FromSeconds(5)), "the refusal was never reported");
-            Thread.Sleep(100);
-            CollectionAssert.AreEqual(new[] { "input does not match any value of interface" }, errors);
+            Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)), "the refusal was never reported");
+            Assert.IsInstanceOfType(run.Error(), typeof(TikCommandTrapException));
+            Assert.AreEqual("input does not match any value of interface", run.Error()!.Message);
             Assert.AreEqual(1, router.Sent.Count, "no second command after the refusal");
         }
 

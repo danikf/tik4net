@@ -23,7 +23,7 @@ namespace tik4net.WinboxNative
             _host = host;
         }
 
-        // ── Streaming monitor (ExecuteWithCallback / LoadWithCallback) ──────────
+        // ── Streaming monitor (ExecuteWithCallbackAsync / LoadWithCallbackAsync) ──────────
 
         /// <summary>
         /// Runs a streaming-monitor command (e.g. <c>/tool/torch</c>, <c>/tool/profile</c>) on a background
@@ -159,7 +159,7 @@ namespace tik4net.WinboxNative
         // The monitor worker: the pass loop (RunPassesAsync) on this background thread, blocking on it as every other
         // synchronous path in this transport blocks on its awaited form. Request-field encoding runs here (not on the
         // caller) so a runtime resolution failure (e.g. interface not found) surfaces async via onError, matching the
-        // API transport, instead of throwing synchronously out of ExecuteWithCallback. An M2 error reaches onError
+        // API transport, instead of throwing synchronously out of ExecuteWithCallbackAsync. An M2 error reaches onError
         // through IPollingMonitorHost.ToTrap. The window is cancelled before onDone, which fires exactly once.
         private void MonitorLoop(WinboxMonitorSpec spec, TikCommandDescriptor descriptor, WinboxFieldResolver resolver,
             TikMonitorHandle handle, Action<TikRecordSentence> onRow, Action<TikTrapSentenceResult> onError, Action onDone)

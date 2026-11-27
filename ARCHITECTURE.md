@@ -125,8 +125,8 @@ would be a second name for the transport family, not a capability.
 `ITikRawSentenceConnection`: the low level is where the long commands live (`/export`, a script), so it is
 awaitable like the levels above it. On the CLI
 family the async form is the implementation and the synchronous one blocks on it, so there is one code path
-rather than two that can drift. `ITikCommand.ExecuteWithCallback` is a different thing entirely: callbacks, no
-`Task` — see its own docs.
+rather than two that can drift. `ITikCommand.ExecuteWithCallbackAsync` is the monitor: a row callback, a
+`CancellationToken` that stops the run, and a `Task` that ends with it — see its own docs.
 
 **There are no convenience shims on `ITikConnection`.** An extension that kept `connection.CallCommandSync(...)`
 or `connection.SafeModeTake()` compiling on any connection, by casting and throwing when the transport lacks the
@@ -169,15 +169,17 @@ call answers it, with an exception. `TypedConnectionTests` pins that the facets 
 property of the transport alone.
 
 `ITikCommand` is ADO.NET-shaped: `ExecuteNonQuery`, `ExecuteScalar`, `ExecuteSingleRow`,
-`ExecuteList`, `ExecuteListWithDuration`, `ExecuteWithCallback`. Parameters are `ITikCommandParameter`
+`ExecuteList`, `ExecuteListWithDuration`, `ExecuteListUntilDone`, `ExecuteWithCallbackAsync`. Every public member of
+`TikCommandBase` is a non-virtual forward to one `private protected` `*Internal` method the command classes implement;
+no public member calls another. Parameters are `ITikCommandParameter`
 with a `TikCommandParameterFormat` of `Filter` (`?name=value`) or `NameValue` (`=name=value`).
 
-`ExecuteWithCallback` calls the caller's three callbacks through one class, `TikCallbackEnding`, on every transport
-(`ApiCommand`, `TikGenericCommand`, `TikFakeCommand`): `onDone` only after an ending without an error, and **caller code
-never throws into a transport**. A row callback runs inside a transport's read (the API's tag pump, a polled monitor's
-worker, a terminal read still taking a ping's lines), so its exception is caught there, the command is stopped as
-`Cancel()` stops it, and the exception reaches `errorCallback`; the mapper's `LoadWithCallback` hands over the
-exception itself. An exception from `errorCallback` or `onDone` is caught and traced.
+`ExecuteWithCallbackAsync` ends every run through one class, `TikCallbackRun`, on every transport (`ApiCommand`,
+`TikGenericCommand`, `TikFakeCommand`): each command starts the run on its engine and hands back how to stop it; the
+task completes (own end, caller's `Close()`), is cancelled (the token), or faults (classified trap, `TikCommandFatalException`
+for a lost connection, the row callback's own exception), and only once the command no longer runs. **Caller code never
+throws into a transport**: a row callback's exception is caught on the transport's thread and the run is stopped there;
+a token's stop is sent on the thread pool, so `Cancel()` is safe from any thread, the callback included.
 
 On `net8.0`, `ITikStreamingCommand` (`tik4net/ITikStreamingCommand.cs`) adds
 `ExecuteListWithDurationAsync`/`ExecuteListUntilDoneAsync` returning `IAsyncEnumerable<ITikReSentence>` —
@@ -607,10 +609,10 @@ twin is split the same way (`.Save`, `.ListAndMove`, `.Streaming`):
 
 - Load: `LoadAll<T>`, `LoadList<T>`, `LoadSingle<T>`, `LoadSingleOrDefault<T>`, `LoadById<T>`,
   `LoadByName<T>`, `LoadWithDuration<T>`
-- Monitor: `LoadWithCallback<T>`, `LoadListenWithCallback<T>` (`Listen`-gated). They hand back a running
-  `ITikCommand` and call back on a background thread — not a `Task`. Their 3.x names `LoadAsync` /
-  `LoadListenAsync` are `[Obsolete(error: true)]` (`TikCallbackLoadObsoleteExtensions`), because the old
-  name now denotes a different kind of method.
+- Monitor: `LoadWithCallbackAsync<T>`, `LoadListenWithCallbackAsync<T>` (`Listen`-gated): a callback on a background
+  thread, a token that stops the load, a `Task` that ends with it. Their 3.x names (`LoadAsync` / `LoadListenAsync`)
+  and 4.x names (`LoadWithCallback` / `LoadListenWithCallback`) are `[Obsolete(error: true)]` redirects
+  (`TikCallbackLoadObsoleteExtensions`).
 - Write: `Save<T>`, `Delete<T>`, `DeleteAll<T>`, `Move<T>`, `MoveToEnd<T>`
 - Bulk: `SaveListDifferences<T>` and `CreateMerge<T>` (`TikListMerge`) — two shapes of "make the router
   match this list", and which one fits is decided by **whether you are holding the router's own rows**:

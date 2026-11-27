@@ -14,8 +14,6 @@ namespace tik4net.Connection
     /// </summary>
     internal class TikGenericCommand : TikCommandBase, ITikRawCommand, ITikTransportHintsCommand, ITikCommandAsync
     {
-        private TikMonitorHandle? _monitorHandle; // only set once ExecuteWithCallback has been called; see Cancel/CancelAndJoin's null-conditional use
-
         // ── Raw pass-through (ITikRawCommand) ──────────────────────────────────
         // Set by the CreateRawCommand factory. When IsRaw, CommandText is sent verbatim through the
         // transport (no CliCommandBuilder, no multiline/param normalization); see the raw branches below.
@@ -55,7 +53,7 @@ namespace tik4net.Connection
 
         // ── Execute methods ───────────────────────────────────────────────────
 
-        public override void ExecuteNonQuery()
+        private protected override void ExecuteNonQueryInternal()
         {
             EnsureConnectionSet();
             EnsureCommandTextSet();
@@ -77,36 +75,7 @@ namespace tik4net.Connection
             }
         }
 
-        public override string ExecuteScalar()
-        {
-            // throwIfMissing:true - ExecuteScalarInternal either returns a real value or throws, never null.
-            return ExecuteScalarInternal(null, throwIfMissing: true, defaultValue: null)!;
-        }
-
-        public override string ExecuteScalar(string target)
-        {
-            // throwIfMissing:true - ExecuteScalarInternal either returns a real value or throws, never null.
-            return ExecuteScalarInternal(target, throwIfMissing: true, defaultValue: null)!;
-        }
-
-        public override string? ExecuteScalarOrDefault()
-        {
-            // Returns null (or the caller's defaultValue, which may be null) when nothing matched —
-            // the interface says so and now types it that way.
-            return ExecuteScalarInternal(null, throwIfMissing: false, defaultValue: null);
-        }
-
-        public override string? ExecuteScalarOrDefault(string? defaultValue)
-        {
-            return ExecuteScalarInternal(null, throwIfMissing: false, defaultValue: defaultValue);
-        }
-
-        public override string? ExecuteScalarOrDefault(string? defaultValue, string target)
-        {
-            return ExecuteScalarInternal(target, throwIfMissing: false, defaultValue: defaultValue);
-        }
-
-        private string? ExecuteScalarInternal(string? target, bool throwIfMissing, string? defaultValue)
+        private protected override string? ExecuteScalarInternal(string? target, bool throwIfMissing, string? defaultValue)
         {
             EnsureConnectionSet();
             EnsureCommandTextSet();
@@ -182,12 +151,7 @@ namespace tik4net.Connection
                 : TikCommandResult.ScalarOfRow(this, single, verb, !throwIfMissing, defaultValue);
         }
 
-        // ExecuteSingleRow's throwIfMissing:true never lets TikCommandResult.SingleRow return null.
-        public override ITikReSentence ExecuteSingleRow() => ExecuteSingleRowInternal(throwIfMissing: true)!;
-
-        public override ITikReSentence? ExecuteSingleRowOrDefault() => ExecuteSingleRowInternal(throwIfMissing: false);
-
-        private ITikReSentence? ExecuteSingleRowInternal(bool throwIfMissing)
+        private protected override ITikReSentence? ExecuteSingleRowInternal(bool throwIfMissing)
         {
             EnsureConnectionSet();
             EnsureCommandTextSet();
@@ -202,24 +166,14 @@ namespace tik4net.Connection
             }
         }
 
-        public override IEnumerable<ITikReSentence> ExecuteList()
-        {
-            return ExecuteListInternal(null);
-        }
-
-        public override IEnumerable<ITikReSentence> ExecuteList(params string[] proplistFields)
-        {
-            return ExecuteListInternal(proplistFields);
-        }
-
-        private IEnumerable<ITikReSentence> ExecuteListInternal(string[]? proplist)
+        private protected override IList<ITikReSentence> ExecuteListInternal(string[] proplistFields)
         {
             EnsureConnectionSet();
             EnsureCommandTextSet();
             BeginRun();
             try
             {
-                return Transport.InvokeRunPrint(BuildReadDescriptor(proplist));
+                return Transport.InvokeRunPrint(BuildReadDescriptor(proplistFields)).Cast<ITikReSentence>().ToList();
             }
             finally
             {
@@ -419,28 +373,22 @@ namespace tik4net.Connection
 
         // ── Unsupported: streaming / async ────────────────────────────────────
 
-        public override IEnumerable<ITikReSentence> ExecuteListWithDuration(TimeSpan duration)
+        private protected override IList<ITikReSentence> ExecuteListWithDurationInternal(TimeSpan duration)
         {
             throw new TikConnectionCapabilityNotSupportedException(TikConnectionCapability.Streaming,
                 "This transport does not support streaming commands (ExecuteListWithDuration). Use a transport that reports the Streaming capability (binary API).");
         }
 
-        public override IEnumerable<ITikReSentence> ExecuteListWithDuration(TimeSpan duration, out bool wasAborted, out string? abortReason)
-        {
-            throw new TikConnectionCapabilityNotSupportedException(TikConnectionCapability.Streaming,
-                "This transport does not support streaming commands (ExecuteListWithDuration). Use a transport that reports the Streaming capability (binary API).");
-        }
-
-        public override IEnumerable<ITikReSentence> ExecuteListUntilDone(TimeSpan? timeout = null)
+        private protected override IList<ITikReSentence> ExecuteListUntilDoneInternal(TimeSpan timeout)
         {
             // A self-terminating read is one read on these transports: the print path (the CLI family reaches its
             // monitor verbs from there). With a timeout it runs under a deadline on the transport's async path — the
             // path every built-in transport's synchronous print awaits with no token — so the timeout is honoured where
             // the transport can be interrupted. A transport without AsyncCommands has nothing a deadline can reach.
-            if (!timeout.HasValue || !Connection.Supports(TikConnectionCapability.AsyncCommands))
-                return ExecuteList();
+            if (timeout == Timeout.InfiniteTimeSpan || !Connection.Supports(TikConnectionCapability.AsyncCommands))
+                return ExecuteListInternal(new string[0]);
 
-            var limit = TikTimeSpans.ToDuration(timeout.Value);
+            var limit = TikTimeSpans.ToDuration(timeout);
             using (var deadline = new CancellationTokenSource(limit))
             {
                 IList<ITikReSentence> rows;
@@ -450,12 +398,12 @@ namespace tik4net.Connection
                 }
                 catch (OperationCanceledException) when (deadline.IsCancellationRequested)
                 {
-                    throw UntilDoneTimeout(timeout.Value);
+                    throw UntilDoneTimeout(timeout);
                 }
                 // A transport that cancels cooperatively (the CLI's default) lets the read run out and hands the rows
                 // over late: the deadline still passed first.
                 if (deadline.IsCancellationRequested)
-                    throw UntilDoneTimeout(timeout.Value);
+                    throw UntilDoneTimeout(timeout);
                 return rows;
             }
         }
@@ -465,9 +413,8 @@ namespace tik4net.Connection
             => new TikCommandAbortException(this, string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "Command did not finish within {0} second(s).", timeout.TotalSeconds));
 
-        public override void ExecuteWithCallback(Action<ITikReSentence> oneResponseCallback,
-            Action<ITikTrapSentence>? errorCallback = null,
-            Action? onDoneCallback = null)
+        private protected override Action StartCallbackRun(Action<ITikReSentence> onRow,
+            Action<ITikTrapSentence> onError, Action onEnded)
         {
             // Streaming monitors are an opt-in transport capability (ITikMonitorTransport): native WinBox M2
             // implements it, the CLI transports do not. Only those that cannot do it throw NotSupported.
@@ -480,23 +427,16 @@ namespace tik4net.Connection
             var (cmdText, allParams) = NormalizeMultilineCommand(CommandText, Parameters);
             var descriptor = BuildCommand(cmdText, allParams);
             BeginRun();
-            // the run ends (EndRun) on every ending, the running guard depends on it; the caller's onDone only
-            // when no error was reported. The engine reports no error when the caller cancelled, so a cancel still
-            // ends in onDone.
-            var ending = new TikCallbackEnding();
             // Counted on the connection from before the first read (a polled listen takes its baseline on this thread)
             // until the run ends: a session dropped meanwhile is lost, not rebuilt (SessionRebuildAllowed).
             Transport.CallbackStarted();
             try
             {
-                // A row callback that throws stops the monitor through its handle, as Cancel() does (TikCallbackEnding).
-                _monitorHandle = monitorTransport.RunMonitorAsync(descriptor,
-                    ending.Rows(oneResponseCallback, errorCallback, () => _monitorHandle?.Cancel()),
-                    trap => ending.Error(trap, errorCallback),
-                    () => { Transport.CallbackEnded(); EndRun(); ending.Done(onDoneCallback); });
-                // The worker may have delivered its first row, and had the callback throw, before the handle was here.
-                if (ending.RowCallbackFailed)
-                    _monitorHandle?.Cancel();
+                // The engine's last callback fires once on every ending, the caller's own cancel and Close() included
+                // (they report no error); the run is over for the caller once the command no longer runs.
+                var handle = monitorTransport.RunMonitorAsync(descriptor, onRow, onError,
+                    () => { Transport.CallbackEnded(); EndRun(); onEnded(); });
+                return handle.Cancel;
             }
             catch
             {
@@ -504,14 +444,6 @@ namespace tik4net.Connection
                 EndRun();
                 throw;
             }
-        }
-
-        public override void Cancel() { _monitorHandle?.Cancel(); }
-        public override void CancelAndJoin() { _monitorHandle?.Join(-1); }
-        public override bool CancelAndJoin(TimeSpan timeout)
-        {
-            int budget = TikTimeSpans.ToWaitMilliseconds(timeout, nameof(timeout));
-            return _monitorHandle == null || _monitorHandle.Join(budget);
         }
 
         // ── Internal builder helpers ──────────────────────────────────────────

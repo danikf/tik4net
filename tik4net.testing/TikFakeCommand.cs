@@ -37,11 +37,8 @@ namespace tik4net.Testing
     {
         private readonly TikFakeConnection _fakeConnection;
         private readonly List<ITikCommandParameter> _parameters = new List<ITikCommandParameter>();
-        private ITikConnection _connection;
         private string _commandText = "";     // empty until set; EnsureCommandTextSet guards the execute paths
         private int _running;                  // 1 while a run holds the command
-        private volatile string? _asyncTag;    // set while ExecuteWithCallback runs
-        private volatile Thread? _asyncThread;
 
         // The O/R mapper's hints, held so a unit test can read what the mapper set; never recorded as rows, as no
         // transport sends them to the router.
@@ -55,23 +52,10 @@ namespace tik4net.Testing
         internal TikFakeCommand(TikFakeConnection connection)
         {
             _fakeConnection = connection;
-            _connection = connection;
         }
 
         /// <inheritdoc/>
-        /// <exception cref="ArgumentException">The connection is not this command's <see cref="TikFakeConnection"/>.</exception>
-        public ITikConnection Connection
-        {
-            get => _connection;
-            set
-            {
-                EnsureNotRunning();
-                Guard.ArgumentNotNull(value, nameof(value));
-                if (!ReferenceEquals(value, _fakeConnection))
-                    throw new ArgumentException("A fake command runs on the TikFakeConnection that created it.", nameof(value));
-                _connection = value;
-            }
-        }
+        public ITikConnection Connection => _fakeConnection;
 
         /// <inheritdoc/>
         public string CommandText
@@ -254,15 +238,6 @@ namespace tik4net.Testing
                 answer => Scalar(answer, target, allowDefault, defaultValue));
         }
 
-        private ITikReSentence SingleRow(IList<ITikSentence> answer)
-        {
-            ThrowOnError(answer);
-            var rows = answer.OfType<ITikReSentence>().ToList();
-            if (rows.Count <= 1)
-                EnsureOneRowAndDone(answer);
-            return TikCommandResult.SingleRow(this, rows, throwIfMissing: true)!;
-        }
-
         private IList<ITikReSentence> List(IList<ITikSentence> answer)
         {
             ThrowOnError(answer);
@@ -283,43 +258,52 @@ namespace tik4net.Testing
         }
 
         // ── ITikCommand ───────────────────────────────────────────────────────
+        // Every public member forwards to one *Internal method; none calls another public member.
 
         /// <inheritdoc/>
-        public void ExecuteNonQuery() => Run(TikCommandParameterFormat.NameValue, new ITikCommandParameter[0], NonQuery);
+        public void ExecuteNonQuery() => ExecuteNonQueryInternal();
 
         /// <inheritdoc/>
-        public string ExecuteScalar() => RunScalar(null, false, null)!;
+        public string ExecuteScalar() => ExecuteScalarInternal(null, false, null)!;
 
         /// <inheritdoc/>
-        public string ExecuteScalar(string target) => RunScalar(target, false, null)!;
+        public string ExecuteScalar(string target) => ExecuteScalarInternal(target, false, null)!;
 
         /// <inheritdoc/>
-        public string? ExecuteScalarOrDefault() => RunScalar(null, true, null);
+        public string? ExecuteScalarOrDefault() => ExecuteScalarInternal(null, true, null);
 
         /// <inheritdoc/>
-        public string? ExecuteScalarOrDefault(string? defaultValue) => RunScalar(null, true, defaultValue);
+        public string? ExecuteScalarOrDefault(string? defaultValue) => ExecuteScalarInternal(null, true, defaultValue);
 
         /// <inheritdoc/>
-        public string? ExecuteScalarOrDefault(string? defaultValue, string target) => RunScalar(target, true, defaultValue);
+        public string? ExecuteScalarOrDefault(string? defaultValue, string? target)
+            => ExecuteScalarInternal(target, true, defaultValue);
 
         /// <inheritdoc/>
-        public ITikReSentence ExecuteSingleRow()
-            => Run(TikCommandParameterFormat.Filter, new ITikCommandParameter[0], SingleRow);
+        public ITikReSentence ExecuteSingleRow() => ExecuteSingleRowInternal(throwIfMissing: true)!;
 
         /// <inheritdoc/>
-        public ITikReSentence? ExecuteSingleRowOrDefault()
-            => TikCommandResult.SingleRow(this, ExecuteList().ToList(), throwIfMissing: false);
+        public ITikReSentence? ExecuteSingleRowOrDefault() => ExecuteSingleRowInternal(throwIfMissing: false);
 
         /// <inheritdoc/>
-        public IEnumerable<ITikReSentence> ExecuteList()
-            => Run(TikGetResult.ListParameterFormat(CommandText), new ITikCommandParameter[0], List);
-
-        /// <inheritdoc/>
-        public IEnumerable<ITikReSentence> ExecuteList(params string[] proplistFields)
+        public IList<ITikReSentence> ExecuteList(params string[] proplistFields)
         {
             Guard.ArgumentNotNull(proplistFields, nameof(proplistFields));
-            return Run(TikGetResult.ListParameterFormat(CommandText), Only(FieldList(proplistFields)), List);
+            return ExecuteListInternal(proplistFields);
         }
+
+        private object? ExecuteNonQueryInternal()
+            => Run(TikCommandParameterFormat.NameValue, new ITikCommandParameter[0], NonQuery);
+
+        private string? ExecuteScalarInternal(string? target, bool allowDefault, string? defaultValue)
+            => RunScalar(target, allowDefault, defaultValue);
+
+        // The row the list answers, by the 0 / 1 / many rule, as the binary API's command reads it.
+        private ITikReSentence? ExecuteSingleRowInternal(bool throwIfMissing)
+            => TikCommandResult.SingleRow(this, ExecuteListInternal(new string[0]), throwIfMissing);
+
+        private IList<ITikReSentence> ExecuteListInternal(string[] proplistFields)
+            => Run(TikGetResult.ListParameterFormat(CommandText), Only(FieldList(proplistFields)), List);
 
         // ── Bounded reads ─────────────────────────────────────────────────────
         //
@@ -379,35 +363,36 @@ namespace tik4net.Testing
             => string.IsNullOrEmpty(fatal.Message) ? "Connection has been closed" : fatal.Message;
 
         /// <inheritdoc/>
-        public IEnumerable<ITikReSentence> ExecuteListWithDuration(TimeSpan duration)
+        public IList<ITikReSentence> ExecuteListWithDuration(TimeSpan duration) => ExecuteListWithDurationInternal();
+
+        /// <inheritdoc/>
+        /// <exception cref="InvalidOperationException">The script never ends in <c>!done</c>: on a router the read would
+        /// never return.</exception>
+        public IList<ITikReSentence> ExecuteListUntilDone() => ExecuteListUntilDoneInternal(null);
+
+        /// <inheritdoc/>
+        public IList<ITikReSentence> ExecuteListUntilDone(TimeSpan timeout)
+        {
+            CheckTimeout(timeout, nameof(timeout));
+            return ExecuteListUntilDoneInternal(timeout == Timeout.InfiniteTimeSpan ? (TimeSpan?)null : timeout);
+        }
+
+        private IList<ITikReSentence> ExecuteListWithDurationInternal()
         {
             var read = RunBounded();
             switch (read.Ending)
             {
                 case Ending.Trap:
-                    throw new TikCommandAbortException(this, read.Trap!.Message, TrapException(read.Trap));
+                    throw new TikCommandAbortException(this, read.Trap!.Message, TrapException(read.Trap), read.Rows);
                 case Ending.ConnectionLost:
-                    throw new TikCommandAbortException(this, FatalReason(read.Fatal!), FatalException(read.Fatal!));
+                    throw new TikCommandAbortException(this, FatalReason(read.Fatal!), FatalException(read.Fatal!), read.Rows);
                 default:
                     return read.Rows;
             }
         }
 
-        /// <inheritdoc/>
-        public IEnumerable<ITikReSentence> ExecuteListWithDuration(TimeSpan duration, out bool wasAborted, out string? abortReason)
-        {
-            var read = RunBounded();
-            wasAborted = read.Ending == Ending.Trap || read.Ending == Ending.ConnectionLost;
-            abortReason = read.Ending == Ending.Trap ? read.Trap!.Message
-                : read.Ending == Ending.ConnectionLost ? FatalReason(read.Fatal!)
-                : null;   // meaningful only when wasAborted is true, per the interface doc
-            return read.Rows;
-        }
-
-        /// <inheritdoc/>
-        /// <exception cref="InvalidOperationException">The script never ends in <c>!done</c> and no
-        /// <paramref name="timeout"/> was given: on a router the read would never return.</exception>
-        public IEnumerable<ITikReSentence> ExecuteListUntilDone(TimeSpan? timeout = null)
+        // timeout: null for none (the infinite timeout included).
+        private IList<ITikReSentence> ExecuteListUntilDoneInternal(TimeSpan? timeout)
         {
             var read = RunBounded();
             switch (read.Ending)
@@ -417,16 +402,24 @@ namespace tik4net.Testing
                 case Ending.ConnectionLost:
                     throw FatalException(read.Fatal!);
                 case Ending.StillRunning:
-                    throw NeverEnds(timeout);
+                    throw NeverEnds(timeout, read.Rows);
                 default:
                     return read.Rows;
             }
         }
 
-        private Exception NeverEnds(TimeSpan? timeout)
+        // The same contract as the real commands: a positive budget, or Timeout.InfiniteTimeSpan.
+        private static void CheckTimeout(TimeSpan timeout, string paramName)
+        {
+            if (timeout <= TimeSpan.Zero && timeout != Timeout.InfiniteTimeSpan)
+                throw new ArgumentOutOfRangeException(paramName, timeout,
+                    "A wait budget is positive, or Timeout.InfiniteTimeSpan to wait without a bound.");
+        }
+
+        private Exception NeverEnds(TimeSpan? timeout, IList<ITikReSentence> rows)
             => timeout.HasValue
                 ? new TikCommandAbortException(this, string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "Command did not finish within {0} second(s).", timeout.Value.TotalSeconds))
+                    "Command did not finish within {0} second(s).", timeout.Value.TotalSeconds), null, rows)
                 : (Exception)new InvalidOperationException("The scripted answer never ends in !done, so on a router this "
                     + "read would never return. Give it a timeout, or end the script with !done.");
 
@@ -438,36 +431,39 @@ namespace tik4net.Testing
 
         /// <inheritdoc/>
         public Task ExecuteNonQueryAsync(CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(() => { ExecuteNonQuery(); return (object?)null; }, cancellationToken);
+            => Completed(ExecuteNonQueryInternal, cancellationToken);
 
         /// <inheritdoc/>
         public Task<string> ExecuteScalarAsync(CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(ExecuteScalar, cancellationToken);
+            => Completed(() => ExecuteScalarInternal(null, false, null)!, cancellationToken);
 
         /// <inheritdoc/>
         public Task<string> ExecuteScalarAsync(string target, CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(() => ExecuteScalar(target), cancellationToken);
+            => Completed(() => ExecuteScalarInternal(target, false, null)!, cancellationToken);
 
         /// <inheritdoc/>
         public Task<string?> ExecuteScalarOrDefaultAsync(string? defaultValue = null, string? target = null,
             CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(() => target == null ? ExecuteScalarOrDefault(defaultValue) : ExecuteScalarOrDefault(defaultValue, target), cancellationToken);
+            => Completed(() => ExecuteScalarInternal(target, true, defaultValue), cancellationToken);
 
         /// <inheritdoc/>
         public Task<ITikReSentence> ExecuteSingleRowAsync(CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(ExecuteSingleRow, cancellationToken);
+            => Completed(() => ExecuteSingleRowInternal(throwIfMissing: true)!, cancellationToken);
 
         /// <inheritdoc/>
         public Task<ITikReSentence?> ExecuteSingleRowOrDefaultAsync(CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(ExecuteSingleRowOrDefault, cancellationToken);
+            => Completed(() => ExecuteSingleRowInternal(throwIfMissing: false), cancellationToken);
 
         /// <inheritdoc/>
         public Task<IList<ITikReSentence>> ExecuteListAsync(CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(() => (IList<ITikReSentence>)ExecuteList().ToList(), cancellationToken);
+            => Completed(() => ExecuteListInternal(new string[0]), cancellationToken);
 
         /// <inheritdoc/>
         public Task<IList<ITikReSentence>> ExecuteListAsync(string[] proplistFields, CancellationToken cancellationToken = default(CancellationToken))
-            => Completed(() => (IList<ITikReSentence>)ExecuteList(proplistFields).ToList(), cancellationToken);
+        {
+            Guard.ArgumentNotNull(proplistFields, nameof(proplistFields));
+            return Completed(() => ExecuteListInternal(proplistFields), cancellationToken);
+        }
 
         /// <summary>
         /// Runs the synchronous body and reports its outcome through an already-completed <see cref="Task{T}"/> —
@@ -504,9 +500,16 @@ namespace tik4net.Testing
             => Stream(null, cancellationToken);
 
         /// <inheritdoc/>
-        public IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsync(TimeSpan? timeout = null,
+        public IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsync(CancellationToken cancellationToken = default)
+            => Stream(Timeout.InfiniteTimeSpan, cancellationToken);
+
+        /// <inheritdoc/>
+        public IAsyncEnumerable<ITikReSentence> ExecuteListUntilDoneAsync(TimeSpan timeout,
             CancellationToken cancellationToken = default)
-            => Stream(timeout ?? Timeout.InfiniteTimeSpan, cancellationToken);
+        {
+            CheckTimeout(timeout, nameof(timeout));
+            return Stream(timeout, cancellationToken);
+        }
 
         // untilDone: null for a duration read (no !done is a normal end); the timeout of an until-done read otherwise.
         private async IAsyncEnumerable<ITikReSentence> Stream(TimeSpan? untilDone,
@@ -527,7 +530,7 @@ namespace tik4net.Testing
                 case Ending.ConnectionLost:
                     throw new TikCommandAbortException(this, FatalReason(read.Fatal!), FatalException(read.Fatal!));
                 case Ending.StillRunning when untilDone.HasValue:
-                    throw NeverEnds(untilDone == Timeout.InfiniteTimeSpan ? (TimeSpan?)null : untilDone);
+                    throw NeverEnds(untilDone == Timeout.InfiniteTimeSpan ? (TimeSpan?)null : untilDone, new ITikReSentence[0]);
             }
         }
 #endif
@@ -535,123 +538,111 @@ namespace tik4net.Testing
         // ── Callbacks ─────────────────────────────────────────────────────────
 
         /// <inheritdoc/>
-        public void ExecuteWithCallback(
-            Action<ITikReSentence> oneResponseCallback,
-            Action<ITikTrapSentence>? errorCallback = null,
-            Action? onDoneCallback = null)
+        public Task ExecuteWithCallbackAsync(Action<ITikReSentence> onRow, CancellationToken cancellationToken = default)
+            => ExecuteWithCallbackInternalAsync(onRow, cancellationToken);
+
+        // The same run as every real command's: TikCallbackRun turns the fake thread's ending into the task.
+        private Task ExecuteWithCallbackInternalAsync(Action<ITikReSentence> onRow, CancellationToken cancellationToken)
+        {
+            Guard.ArgumentNotNull(onRow, nameof(onRow));
+            if (cancellationToken.IsCancellationRequested)
+                return Task.FromCanceled(cancellationToken);
+            var run = new TikCallbackRun(this, cancellationToken);
+            run.Started(StartCallbackRun(run.Rows(onRow), run.Error, run.Ended));
+            return run.Task;
+        }
+
+        private Action StartCallbackRun(Action<ITikReSentence> onRow, Action<ITikTrapSentence> onError, Action onEnded)
         {
             BeginRun();
+            // This run's tag and end: the stop handed back names this run only.
+            string tag = Guid.NewGuid().ToString();
+            int ended = 0;
+            void Ended()
+            {
+                if (Interlocked.Exchange(ref ended, 1) != 0)
+                    return;
+                EndRun();
+                onEnded();
+            }
             try
             {
-                string tag = Guid.NewGuid().ToString();
-                // onDone only when no error was reported, and a row callback that throws stops the run as Cancel() does
-                // and reaches errorCallback: the same rule as on every real transport.
-                var ending = new TikCallbackEnding();
-                Action<ITikReSentence> rows = ending.Rows(oneResponseCallback, errorCallback, Cancel);
-                _asyncTag = tag;
-                _asyncThread = _fakeConnection.CallCommandAsync(Rows(TikCommandParameterFormat.NameValue), tag, sentence =>
+                _fakeConnection.CallCommandAsync(Rows(TikCommandParameterFormat.NameValue), tag, sentence =>
                 {
                     switch (sentence)
                     {
                         case ITikReSentence row:
-                            rows(row);
+                            onRow(row);
                             break;
                         case ITikTrapSentence trap:
                             if (!IsCancelTrap(trap))   // the cancel's own trap is not an error
-                                ending.Error(trap, errorCallback);
+                                onError(trap);
                             break;
                         case TikFakeFatalSentence fatal:
+                            onError(new TikTrapSentenceResult(fatal.Message, cause: FatalException(fatal)));
                             Ended();
-                            ending.Error(new TikTrapSentenceResult(fatal.Message), errorCallback);
                             break;
                         case ITikDoneSentence _:
                             Ended();
-                            ending.Done(onDoneCallback);
                             break;
                     }
                 });
             }
             catch
             {
-                Ended();
+                if (Interlocked.Exchange(ref ended, 1) == 0)
+                    EndRun();   // the start failed: the call throws, and there is no run to end
                 throw;
             }
-        }
-
-        private void Ended()
-        {
-            _asyncTag = null;
-            _asyncThread = null;
-            EndRun();
+            return () =>
+            {
+                if (Volatile.Read(ref ended) == 0)
+                    _fakeConnection.CancelTag(tag);
+            };
         }
 
         /// <inheritdoc/>
         public ITikCommandParameter AddParameter(string name, string? value)
-            => AddParameter(name, value, TikCommandParameterFormat.Default);
+            => AddParameterInternal(name, value, TikCommandParameterFormat.Default);
 
         /// <inheritdoc/>
         public ITikCommandParameter AddParameter(string name, string? value, TikCommandParameterFormat parameterFormat)
-        {
-            var p = _fakeConnection.CreateParameter(name, value, parameterFormat);
-            _parameters.Add(p);
-            return p;
-        }
+            => AddParameterInternal(name, value, parameterFormat);
 
         /// <inheritdoc/>
-        public ITikCommand WithParameter(string name, string value)
+        public ITikCommand WithParameter(string name, string? value)
         {
-            AddParameter(name, value);
+            AddParameterInternal(name, value, TikCommandParameterFormat.Default);
             return this;
         }
 
         /// <inheritdoc/>
-        public ITikCommand WithParameter(string name, string value, TikCommandParameterFormat parameterFormat)
+        public ITikCommand WithParameter(string name, string? value, TikCommandParameterFormat parameterFormat)
         {
-            AddParameter(name, value, parameterFormat);
+            AddParameterInternal(name, value, parameterFormat);
             return this;
         }
 
         /// <inheritdoc/>
         public IEnumerable<ITikCommandParameter> AddParameterAndValues(params string[] parameterNamesAndValues)
+            => AddParameterAndValuesInternal(parameterNamesAndValues);
+
+        private ITikCommandParameter AddParameterInternal(string name, string? value, TikCommandParameterFormat format)
+        {
+            var p = _fakeConnection.CreateParameter(name, value, format);
+            _parameters.Add(p);
+            return p;
+        }
+
+        private IEnumerable<ITikCommandParameter> AddParameterAndValuesInternal(string[] parameterNamesAndValues)
         {
             Guard.NamesAndValuesArePaired(parameterNamesAndValues, nameof(parameterNamesAndValues));
             var added = new List<ITikCommandParameter>(parameterNamesAndValues.Length / 2);
             for (int i = 0; i + 1 < parameterNamesAndValues.Length; i += 2)
-                added.Add(_fakeConnection.CreateParameter(parameterNamesAndValues[i], parameterNamesAndValues[i + 1]));
+                added.Add(_fakeConnection.CreateParameter(parameterNamesAndValues[i], parameterNamesAndValues[i + 1],
+                    TikCommandParameterFormat.Default));
             _parameters.AddRange(added);
             return added;
-        }
-
-        /// <inheritdoc/>
-        public void Cancel()
-        {
-            var tag = _asyncTag;
-            if (tag != null)
-                _fakeConnection.CancelTag(tag);
-        }
-
-        /// <inheritdoc/>
-        public void CancelAndJoin()
-        {
-            var thread = _asyncThread;
-            Cancel();
-            // From the command's own callback, as the real commands: the thread ends once the callback returns.
-            if (thread != Thread.CurrentThread)
-                thread?.Join();
-        }
-
-        /// <inheritdoc/>
-        public bool CancelAndJoin(TimeSpan timeout)
-        {
-            // The same contract as the real commands: a positive budget, or Timeout.InfiniteTimeSpan.
-            if (timeout <= TimeSpan.Zero && timeout != Timeout.InfiniteTimeSpan)
-                throw new ArgumentOutOfRangeException(nameof(timeout), timeout,
-                    "A wait budget is positive, or Timeout.InfiniteTimeSpan to wait without a bound.");
-            var thread = _asyncThread;
-            Cancel();
-            if (thread == Thread.CurrentThread)
-                return true;
-            return thread?.Join(timeout) ?? true;
         }
 
         /// <inheritdoc/>

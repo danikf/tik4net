@@ -68,6 +68,9 @@ namespace tik4net.MacTelnet
         private volatile Exception? _pumpFault;
         // The router sent PktEnd: it has ended the session (see TryCloseSession).
         private volatile bool     _routerEnded;
+        // This client was disposed (the connection's Close): a read still waiting on _rxSignal must end now rather
+        // than wait out ReceiveTimeout for data the stopped pump will never deliver.
+        private volatile bool     _disposed;
 
         // The target's RoMON id once EnterRomonAsync has relayed this terminal; null for a direct session.
         private string? _romonTarget;
@@ -284,14 +287,21 @@ namespace tik4net.MacTelnet
             => CliSafeModeQuitWait.RunAsync(async () =>
             {
                 _rxSignal.Reset();
-                if (_routerEnded || _pumpFault != null)
+                if (_routerEnded || _pumpFault != null || _disposed)
                     return true;
                 await _rxSignal.WaitAsync(ReadWaitMs).ConfigureAwait(false);
                 return false;
             }).GetAwaiter().GetResult();
 
         /// <inheritdoc/>
-        protected override void OnDisposing() => StopPump();
+        protected override void OnDisposing()
+        {
+            // Wake the readers first: a monitor's read (a streamed ping) holds the console on another thread, and
+            // closing the connection must end it at once, as closing the socket does on Telnet and SSH.
+            _disposed = true;
+            _rxSignal.Set();
+            StopPump();
+        }
 
         // ── Receive pump ──────────────────────────────────────────────────────
 
@@ -395,11 +405,16 @@ namespace tik4net.MacTelnet
         // would trade the one thing that identifies the fault (a SocketException, say, with its error
         // code) for a generic "transport failed", and a read that then reports "nothing was received"
         // would be blaming the router for our own dead thread.
+        // A disposed client is not a fault: the caller closed the connection. ObjectDisposedException is what a read
+        // over a closed socket throws on the other CLI transports, and CliConnectionBase turns it into the
+        // closed-while-running exception for a connection the caller closed.
         private void ThrowIfPumpFaulted()
         {
             var fault = _pumpFault;
             if (fault != null)
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(fault).Throw();
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(MacTelnetUdpClient));
         }
 
         // Current buffer, ANSI-stripped, plus its raw length (the length is what "did anything new

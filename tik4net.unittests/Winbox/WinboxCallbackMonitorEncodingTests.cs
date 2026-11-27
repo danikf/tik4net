@@ -38,15 +38,10 @@ namespace tik4net.unittests.Winbox
                     ? NativeConnectionHarness.ReplyTo(req, M2Message.U32Sys(WinboxM2Protocol.RecordKey.Id, 3))
                     : NativeConnectionHarness.ReplyTo(req, M2Message.BoolSys(WinboxM2Protocol.RecordKey.Finished, true));
 
-                ITikTrapSentence? trap = null;
-                using (var done = new ManualResetEventSlim())
-                {
-                    var cmd = h.Connection.CreateCommand("/ping", parameters);
-                    // An error ends the run without onDone (D21), so either ending releases the wait.
-                    cmd.ExecuteWithCallback(_ => { }, error => { trap = error; done.Set(); }, () => done.Set());
-                    Assert.IsTrue(done.Wait(5000), "the monitor must end on the router's Finished; sent " + string.Join(" / ", h.Requests.Select(r => string.Join(",", r.Select(kv => kv.Key.ToString("X") + "=" + kv.Value.Value)))));
-                }
-                Assert.IsNull(trap, "the callback monitor must not fail: " + trap?.Message);
+                var cmd = h.Connection.CreateCommand("/ping", parameters);
+                var run = cmd.ExecuteWithCallbackAsync(_ => { });
+                Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)), "the monitor must end on the router's Finished; sent " + string.Join(" / ", h.Requests.Select(r => string.Join(",", r.Select(kv => kv.Key.ToString("X") + "=" + kv.Value.Value)))));
+                Assert.IsNull(run.Error(), "the callback monitor must not fail: " + run.Error()?.Message);
                 return h.Requests.Single(r => r.TryGetValue(WinboxM2Protocol.SysKey.Command, out var c)
                                               && Convert.ToInt64(c.Value) == StartCmd);
             }

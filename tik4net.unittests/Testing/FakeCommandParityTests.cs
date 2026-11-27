@@ -124,11 +124,18 @@ namespace tik4net.unittests.Testing
                     NoSetup, c => Rows(c.ExecuteList()), Trap("no such command prefix"), Done),
                 new Case("duration read: a trap is an abort", "/interface/monitor-traffic",
                     NoSetup, c => Rows(c.ExecuteListWithDuration(TimeSpan.FromSeconds(5))), Row("=a=1"), Trap("boom"), Done),
-                new Case("duration read (out): a trap is reported, not thrown", "/interface/monitor-traffic",
+                new Case("duration read: the abort carries the rows read before it", "/interface/monitor-traffic",
                     NoSetup, c =>
                     {
-                        var rows = c.ExecuteListWithDuration(TimeSpan.FromSeconds(5), out bool aborted, out string? why);
-                        return Rows(rows) + " aborted=" + aborted + " why=" + why;
+                        try
+                        {
+                            c.ExecuteListWithDuration(TimeSpan.FromSeconds(5));
+                            return "not aborted";
+                        }
+                        catch (TikCommandAbortException ex)
+                        {
+                            return Rows(ex.ReceivedRows) + " why=" + ex.Message;
+                        }
                     }, Row("=a=1"), Trap("boom"), Done),
                 new Case("until-done read: a trap is the classified trap", "/tool/fetch",
                     NoSetup, c => Rows(c.ExecuteListUntilDone(TimeSpan.FromSeconds(5))), Row("=a=1"), Trap("boom"), Done),

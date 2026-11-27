@@ -72,7 +72,7 @@ namespace tik4net
     /// it worse rather than better. <b>Drive the change from a second connection</b> when a monitor has to
     /// observe it, or use the binary API, where the tag makes the two independent. A finite monitor
     /// that streams its rows there (<c>ping</c>, <c>traceroute</c>) takes one turn for its whole run, so a
-    /// command on another thread waits until it ends; <see cref="ITikCommand.Cancel"/> interrupts it with
+    /// command on another thread waits until it ends; cancelling its token interrupts it with
     /// Ctrl-C and frees the terminal within a few hundred milliseconds.
     /// </item>
     /// <item>

@@ -14,17 +14,14 @@ using tik4net.unittests.Cli;
 namespace tik4net.unittests.Connection
 {
     /// <summary>
-    /// One rule, on every transport, for an <c>ExecuteWithCallback</c> callback that throws: a row callback's exception
-    /// stops the command as <c>Cancel()</c> stops it, no further row is delivered, and <c>errorCallback</c> receives one
-    /// trap naming it (no <c>onDone</c>); an exception from <c>errorCallback</c> or <c>onDone</c> is caught.
+    /// One rule, on every transport, for an <c>ExecuteWithCallbackAsync</c> row callback that throws: the exception stops
+    /// the command as a cancel does, no further row is delivered, and the run's task faults with that exception itself.
     /// </summary>
     /// <remarks>
-    /// What it replaced differed per transport, and two of the three answers were worse than inconsistent. The binary
-    /// API swallowed the exception and kept delivering rows. A polled transport ended the monitor and reported the
-    /// exception as if the router had refused the command — but a throwing <c>errorCallback</c> or <c>onDone</c>
-    /// escaped its background thread and ended the process. A CLI monitor streamed line by line (<c>ping</c>) let the
-    /// exception out of the terminal read while the command still ran, leaving its remaining output for the next
-    /// command to read as its own.
+    /// What it replaced once differed per transport. The binary API swallowed the exception and kept delivering rows. A
+    /// polled transport ended the monitor and reported the exception as if the router had refused the command. A CLI
+    /// monitor streamed line by line (<c>ping</c>) let the exception out of the terminal read while the command still
+    /// ran, leaving its remaining output for the next command to read as its own.
     /// </remarks>
     [TestClass]
     [DoNotParallelize]   // fake peers answer within a receive timeout
@@ -32,93 +29,106 @@ namespace tik4net.unittests.Connection
     {
         private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
 
-        /// <summary>Time for a callback to arrive after the command has ended, if one were coming.</summary>
-        private const int Settle = 300;
+        private static readonly InvalidOperationException Boom = new InvalidOperationException("boom");
 
         private sealed class Outcome
         {
             public int Rows;
-            public readonly List<string> Errors = new List<string>();
-            public int Done;
-            public readonly ManualResetEventSlim Ended = new ManualResetEventSlim(false);
 
             public Action<ITikReSentence> ThrowOnFirstRow => _ =>
             {
                 Interlocked.Increment(ref Rows);
-                throw new InvalidOperationException("boom");
+                throw Boom;
             };
 
-            public Action<ITikTrapSentence> Error => trap => { lock (Errors) Errors.Add(trap.Message); Ended.Set(); };
-
-            public Action OnDone => () => { Interlocked.Increment(ref Done); Ended.Set(); };
-
-            public void AssertStoppedAndReportedOnce()
+            public void AssertStoppedAndReportedOnce(Task run)
             {
+                Assert.IsTrue(run.Ended(Wait), "the throwing callback did not end the run");
                 Assert.AreEqual(1, Volatile.Read(ref Rows), "no row is delivered after the row callback has thrown");
-                Assert.AreEqual(1, Errors.Count, "the exception is reported once: " + string.Join(" | ", Errors));
-                StringAssert.Contains(Errors[0], "row callback threw InvalidOperationException: boom");
-                Assert.AreEqual(0, Done, "onDone is not called after an error");
+                Assert.AreSame(Boom, run.Error(), "the run faults with the callback's own exception: " + run.Status);
             }
         }
 
         private static ITikReSentence Row(string id)
             => new TikRecordSentence(new Dictionary<string, string> { [".id"] = id, ["name"] = "ether1" });
 
-        // ── The rule itself ──────────────────────────────────────────────────────
+        private static TikCallbackRun NewRun() => new TikCallbackRun(new TikFakeConnection().CreateCommand("/x"), CancellationToken.None);
+
+        // ── The rule itself (TikCallbackRun) ─────────────────────────────────────
 
         [TestMethod]
-        public void ARowCallbackThatThrows_IsReportedOnce_StopsTheCommand_AndDropsLaterRows()
+        public void ARowCallbackThatThrows_StopsTheRunOnce_DropsLaterRows_AndFaultsWithIt()
         {
-            var ending = new TikCallbackEnding();
+            var run = NewRun();
             var o = new Outcome();
             int stops = 0;
-            var rows = ending.Rows(o.ThrowOnFirstRow, o.Error, () => stops++);
+            var rows = run.Rows(o.ThrowOnFirstRow);
+            run.Started(() => Interlocked.Increment(ref stops));
 
             rows(Row("*1"));
             rows(Row("*2"));
-            ending.Error(new TikTrapSentenceResult("interrupted by the stop"), o.Error);
-            ending.Done(o.OnDone);
+            Assert.IsTrue(SpinWait.SpinUntil(() => Volatile.Read(ref stops) == 1, Wait), "the run was not stopped");
+            Assert.IsFalse(run.Task.IsCompleted, "the task waits until the transport says the run has ended");
+            run.Error(new TikTrapSentenceResult("a later error"));
+            run.Ended();
 
-            Assert.AreEqual(1, stops, "the command is stopped once");
-            o.AssertStoppedAndReportedOnce();
+            o.AssertStoppedAndReportedOnce(run.Task);
+            Assert.AreEqual(1, Volatile.Read(ref stops), "the run is stopped once");
         }
 
         [TestMethod]
-        public void AStopThatFails_DoesNotEscapeTheRowCallback()
+        public void AStopAskedForBeforeTheRunStarted_IsSentWhenItHasStarted()
         {
-            var ending = new TikCallbackEnding();
-            var o = new Outcome();
-            var rows = ending.Rows(o.ThrowOnFirstRow, o.Error, () => throw new TikConnectionNotOpenException("gone"));
-
-            rows(Row("*1"));
-
-            Assert.AreEqual(1, o.Errors.Count);
+            // The first row can arrive, and its callback throw, before the command has handed over how to stop it.
+            var run = NewRun();
+            run.Rows(new Outcome().ThrowOnFirstRow)(Row("*1"));
+            int stops = 0;
+            run.Started(() => Interlocked.Increment(ref stops));
+            Assert.IsTrue(SpinWait.SpinUntil(() => Volatile.Read(ref stops) == 1, Wait));
         }
 
         [TestMethod]
-        public void TheEndingCallbacksMayThrow_WithoutReachingTheTransport()
+        public void AStopThatFails_FaultsTheRunInsteadOfEscaping()
         {
-            var failed = new TikCallbackEnding();
-            failed.Error(new TikTrapSentenceResult("no such item"), _ => throw new InvalidOperationException("in errorCallback"));
+            var run = NewRun();
+            run.Started(() => throw new TikConnectionNotOpenException("gone"));
 
-            var finished = new TikCallbackEnding();
-            finished.Done(() => throw new InvalidOperationException("in onDone"));
+            run.Rows(new Outcome().ThrowOnFirstRow)(Row("*1"));
+
+            Assert.IsTrue(run.Task.Ended(Wait), "a stop that cannot be sent ends the task");
+            Assert.IsTrue(run.Task.IsFaulted);
+        }
+
+        [TestMethod]
+        public void ATrapBuiltFromAnException_FaultsWithThatException_AndAPlainOneIsClassified()
+        {
+            var fromIo = NewRun();
+            fromIo.Error(TikTrapSentenceResult.FromException(new System.IO.IOException("connection lost")));
+            fromIo.Ended();
+            Assert.IsInstanceOfType(fromIo.Task.Error(), typeof(TikCommandFatalException), "a lost connection is the fatal");
+            Assert.IsInstanceOfType(fromIo.Task.Error()!.InnerException, typeof(System.IO.IOException));
+
+            var routers = NewRun();
+            routers.Error(new TikTrapSentenceResult("no such item"));
+            routers.Ended();
+            Assert.IsInstanceOfType(routers.Task.Error(), typeof(TikNoSuchItemException));
         }
 
         [TestMethod]
         public void ARowCallbackThatReturns_LeavesTheRunAsItWas()
         {
-            var ending = new TikCallbackEnding();
-            int delivered = 0, stops = 0, done = 0;
-            var rows = ending.Rows(_ => delivered++, _ => Assert.Fail("no error"), () => stops++);
+            var run = NewRun();
+            int delivered = 0, stops = 0;
+            var rows = run.Rows(_ => delivered++);
+            run.Started(() => stops++);
 
             rows(Row("*1"));
             rows(Row("*2"));
-            ending.Done(() => done++);
+            run.Ended();
 
             Assert.AreEqual(2, delivered);
             Assert.AreEqual(0, stops);
-            Assert.AreEqual(1, done);
+            Assert.AreEqual(TaskStatus.RanToCompletion, run.Task.Status);
         }
 
         // ── Binary API ───────────────────────────────────────────────────────────
@@ -168,13 +178,11 @@ namespace tik4net.unittests.Connection
                 connection.ReceiveTimeout = TimeSpan.FromSeconds(5);
                 connection.Open("127.0.0.1", server.Port, "admin", "");
                 var cmd = connection.CreateCommand("/interface/listen");
-                cmd.ExecuteWithCallback(o.ThrowOnFirstRow, o.Error, o.OnDone);
+                var run = cmd.ExecuteWithCallbackAsync(o.ThrowOnFirstRow);
 
-                Assert.IsTrue(o.Ended.Wait(Wait), "the throwing callback was not reported");
+                o.AssertStoppedAndReportedOnce(run);
                 Assert.IsTrue(cancelArrived.Wait(Wait), "the router was not asked to stop the command");
-                Assert.IsTrue(SpinWait.SpinUntil(() => !cmd.IsRunning, Wait), "the command still runs");
-                Thread.Sleep(Settle);
-                o.AssertStoppedAndReportedOnce();
+                Assert.IsFalse(cmd.IsRunning, "the command still runs after its task ended");
 
                 Assert.AreEqual("lab", connection.CreateCommand("/system/identity/print").ExecuteScalar("name"),
                     "the connection answers the next command");
@@ -240,16 +248,14 @@ namespace tik4net.unittests.Connection
             public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) => Task.FromResult(0);
         }
 
-        private static Outcome RunPing(PingRouter router)
+        private static void RunPing(PingRouter router)
         {
             var o = new Outcome();
             var cmd = router.CreateCommandAndParameters("/ping", TikCommandParameterFormat.NameValue,
                 "address", "127.0.0.1", "count", "3");
-            cmd.ExecuteWithCallback(o.ThrowOnFirstRow, o.Error, o.OnDone);
-            Assert.IsTrue(o.Ended.Wait(Wait), "the throwing callback was not reported");
-            Assert.IsTrue(SpinWait.SpinUntil(() => !cmd.IsRunning, Wait), "the command still runs");
-            Thread.Sleep(Settle);
-            return o;
+            var run = cmd.ExecuteWithCallbackAsync(o.ThrowOnFirstRow);
+            o.AssertStoppedAndReportedOnce(run);
+            Assert.IsFalse(cmd.IsRunning, "the command still runs after its task ended");
         }
 
         [TestMethod]
@@ -257,9 +263,8 @@ namespace tik4net.unittests.Connection
         {
             using var router = new PingRouter(streaming: true);
 
-            var o = RunPing(router);
+            RunPing(router);
 
-            o.AssertStoppedAndReportedOnce();
             Assert.IsTrue(router.ReadEndedAtThePrompt,
                 "the exception left the terminal read before the prompt: the rest of the ping is the next command's");
             Assert.IsTrue(router.LinesFed < 1 + PingRows.Length, "the ping was interrupted rather than run to its count");
@@ -270,13 +275,13 @@ namespace tik4net.unittests.Connection
         {
             using var router = new PingRouter(streaming: false);
 
-            RunPing(router).AssertStoppedAndReportedOnce();
+            RunPing(router);
         }
 
         // ── The O/R mapper ───────────────────────────────────────────────────────
 
         [TestMethod]
-        public void TheMappersErrorCallback_ReceivesTheCallersOwnException()
+        public void TheMappersLoad_FaultsWithTheCallersOwnException()
         {
             var fake = new TikFakeConnection().WithResponse(
                 rows => rows.FirstOrDefault() == "/ip/address/print",
@@ -289,23 +294,14 @@ namespace tik4net.unittests.Connection
                     new TikFakeDoneSentence(),
                 });
             fake.Open("fake", "admin", "");
-            var thrown = new InvalidOperationException("boom");
-            var errors = new List<Exception>();
-            int items = 0, done = 0;
-            using var ended = new ManualResetEventSlim(false);
+            int items = 0;
 
-            var cmd = tik4net.Objects.TikConnectionExtensions.LoadWithCallback<tik4net.Objects.Ip.IpAddress>(fake,
-                _ => { Interlocked.Increment(ref items); throw thrown; },
-                ex => { lock (errors) errors.Add(ex); ended.Set(); },
-                () => { Interlocked.Increment(ref done); ended.Set(); });
+            var run = tik4net.Objects.TikConnectionExtensions.LoadWithCallbackAsync<tik4net.Objects.Ip.IpAddress>(fake,
+                _ => { Interlocked.Increment(ref items); throw Boom; });
 
-            Assert.IsTrue(ended.Wait(Wait), "the throwing callback was not reported");
-            Assert.IsTrue(SpinWait.SpinUntil(() => !cmd.IsRunning, Wait), "the load still runs");
-            Thread.Sleep(Settle);
+            Assert.IsTrue(run.Ended(Wait), "the throwing callback did not end the load");
             Assert.AreEqual(1, items, "no entity is delivered after the callback has thrown");
-            Assert.AreEqual(1, errors.Count, string.Join(" | ", errors.Select(e => e.GetType().Name + ": " + e.Message)));
-            Assert.AreSame(thrown, errors[0], "the mapper hands over the caller's exception, not a trap restating it");
-            Assert.AreEqual(0, done);
+            Assert.AreSame(Boom, run.Error(), "the mapper hands over the caller's exception, not a trap restating it");
         }
 
         // ── tik4net.testing ──────────────────────────────────────────────────────
@@ -324,12 +320,10 @@ namespace tik4net.unittests.Connection
             var o = new Outcome();
             var cmd = fake.CreateCommand("/interface/listen");
 
-            cmd.ExecuteWithCallback(o.ThrowOnFirstRow, o.Error, o.OnDone);
+            var run = cmd.ExecuteWithCallbackAsync(o.ThrowOnFirstRow);
 
-            Assert.IsTrue(o.Ended.Wait(Wait), "the throwing callback was not reported");
-            Assert.IsTrue(SpinWait.SpinUntil(() => !cmd.IsRunning, Wait), "the command still runs");
-            Thread.Sleep(Settle);
-            o.AssertStoppedAndReportedOnce();
+            o.AssertStoppedAndReportedOnce(run);
+            Assert.IsFalse(cmd.IsRunning, "the command still runs after its task ended");
         }
     }
 }

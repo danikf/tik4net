@@ -38,17 +38,16 @@ namespace tik4net.unittests.Winbox
                     ? NativeConnectionHarness.ReplyTo(req, M2Message.U32Sys(WinboxM2Protocol.RecordKey.Id, 3))
                     : NativeConnectionHarness.ReplyTo(req);
 
-                ITikTrapSentence? trap = null;
-                using (var done = new ManualResetEventSlim())
+                using (var cts = new CancellationTokenSource())
                 {
                     var cmd = h.Connection.CreateCommand("/tool/torch",
                         new TikCommandParameter("interface", "ether1"), new TikCommandParameter("duration", "1s"));
                     var watch = Stopwatch.StartNew();
-                    cmd.ExecuteWithCallback(_ => { }, error => { trap = error; done.Set(); }, () => done.Set());
-                    bool ended = done.Wait(5000);
-                    if (!ended) cmd.CancelAndJoin();
+                    var run = cmd.ExecuteWithCallbackAsync(_ => { }, cts.Token);
+                    bool ended = run.Ended(TimeSpan.FromSeconds(5));
+                    if (!ended) { cts.Cancel(); run.Ended(TimeSpan.FromSeconds(5)); }
                     Assert.IsTrue(ended, "duration=1s must end the monitor without a cancel from the caller");
-                    Assert.IsNull(trap, "the monitor must end, not fail: " + trap?.Message);
+                    Assert.IsNull(run.Error(), "the monitor must end, not fail: " + run.Error()?.Message);
                     Assert.IsTrue(watch.Elapsed >= TimeSpan.FromMilliseconds(900),
                         "and not before its duration: ended after " + watch.ElapsedMilliseconds + " ms");
                 }

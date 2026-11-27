@@ -244,11 +244,10 @@ namespace tik4net.unittests.Api
         [TestMethod]
         public void ExecuteWithCallback_WritesNameValueWords()
         {
-            var done = new ManualResetEventSlim(false);
             var words = Exchange(c =>
             {
-                Command(c, "/interface/listen").ExecuteWithCallback(_ => { }, onDoneCallback: done.Set);
-                Assert.IsTrue(done.Wait(5000), "the callback command never ended");
+                var run = Command(c, "/interface/listen").ExecuteWithCallbackAsync(_ => { });
+                Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)), "the callback command never ended");
             }, Done);
 
             AssertWords(words, "/interface/listen", "=name=a", "=comment=b");

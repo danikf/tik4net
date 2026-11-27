@@ -61,17 +61,16 @@ namespace tik4net.unittests.Api
                 {
                     connection.Open("127.0.0.1", server.Port, TestUser, TestPassword);
 
-                    ITikTrapSentence trap = null;
                     ITikCommand command = connection.CreateCommand("/interface/listen");
-                    command.ExecuteWithCallback(row => { }, error => { trap = error; }, () => { });
+                    var run = command.ExecuteWithCallbackAsync(row => { });
 
                     Thread.Sleep(300);              // let the monitor settle into its read
                     connection.Close();
-                    Thread.Sleep(500);              // and let the fatal propagate
 
-                    Assert.IsNull(trap,
-                        "the caller closed the connection themselves — reporting that back to their error "
-                        + "callback turns an ordinary shutdown into a failure they have to filter out");
+                    Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)), "the close did not end the run");
+                    Assert.IsNull(run.Error(),
+                        "the caller closed the connection themselves — reporting that back as a failure turns an "
+                        + "ordinary shutdown into one they have to filter out");
                 }
 
                 Assert.IsTrue(serverTask.Wait(10000));
@@ -119,17 +118,16 @@ namespace tik4net.unittests.Api
                     {
                         connection.Open("127.0.0.1", server.Port, TestUser, TestPassword);
 
-                        ITikTrapSentence trap = null;
                         ITikCommand command = connection.CreateCommand("/interface/listen");
-                        command.ExecuteWithCallback(row => { }, error => { trap = error; }, () => { });
+                        var run = command.ExecuteWithCallbackAsync(row => { });
 
                         Thread.Sleep(300);              // let the monitor settle into its read
                         connection.Close();
-                        Thread.Sleep(500);              // and let the reader's EOF propagate
 
-                        Assert.IsNull(trap,
+                        Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)), $"round {round}: the close did not end the run");
+                        Assert.IsNull(run.Error(),
                             $"round {round}: the router closing the socket after answering /quit is part of "
-                            + "an ordinary shutdown, not a lost connection — reported: " + trap?.Message);
+                            + "an ordinary shutdown, not a lost connection — reported: " + run.Error()?.Message);
                     }
 
                     Assert.IsTrue(serverTask.Wait(10000), $"round {round}: the scripted server did not finish");
@@ -175,25 +173,20 @@ namespace tik4net.unittests.Api
                     connection.ReceiveTimeout = TimeSpan.FromMilliseconds(receiveTimeoutMs);
                     connection.Open("127.0.0.1", server.Port, TestUser, TestPassword);
 
-                    var reported = new ManualResetEventSlim(false);
-                    var done = new ManualResetEventSlim(false);
-                    ITikTrapSentence trap = null;
-
+                    using var cts = new CancellationTokenSource();
                     ITikCommand command = connection.CreateCommand("/interface/listen");
-                    command.ExecuteWithCallback(
-                        row => { },
-                        error => { trap = error; reported.Set(); },
-                        () => done.Set());
+                    var run = command.ExecuteWithCallbackAsync(row => { }, cts.Token);
 
-                    Assert.IsFalse(reported.Wait(receiveTimeoutMs * 5),
-                        "a monitor with nothing to report was ended after the connection's ReceiveTimeout: " + trap?.Message);
-                    Assert.IsFalse(done.IsSet, "nothing ended the monitor, so nothing may report it done");
+                    Assert.IsFalse(run.Ended(TimeSpan.FromMilliseconds(receiveTimeoutMs * 5)),
+                        "a monitor with nothing to report was ended after the connection's ReceiveTimeout: " + run.Status
+                        + " " + run.Error()?.Message);
                     Assert.IsTrue(command.IsRunning, "the quiet monitor must still be running");
 
-                    Assert.IsTrue(command.CancelAndJoin(TimeSpan.FromSeconds(5)), "the cancel did not stop it");
+                    cts.Cancel();
+                    Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)), "the cancel did not stop it");
                     Assert.IsTrue(cancelled.IsSet, "the router was never asked to stop the monitor");
-                    Assert.IsTrue(done.Wait(2000), "a cancelled monitor ends in onDone");
-                    Assert.IsNull(trap, "a cancel is not an error: " + trap?.Message);
+                    Assert.AreEqual(TaskStatus.Canceled, run.Status, "a cancel is a cancellation, not an error: "
+                        + run.Error()?.Message);
                 }
 
                 Assert.IsTrue(serverTask.Wait(10000));
@@ -225,25 +218,16 @@ namespace tik4net.unittests.Api
                     connection.ReceiveTimeout = TimeSpan.FromMilliseconds(receiveTimeoutMs);
                     connection.Open("127.0.0.1", server.Port, TestUser, TestPassword);
 
-                    var reported = new ManualResetEventSlim(false);
-                    ITikTrapSentence trap = null;
-                    bool doneFired = false;
-
                     ITikCommand command = connection.CreateCommand("/interface/listen");
-                    command.ExecuteWithCallback(
-                        row => { },
-                        error => { trap = error; reported.Set(); },
-                        () => { doneFired = true; reported.Set(); });
+                    var run = command.ExecuteWithCallbackAsync(row => { });
 
-                    Assert.IsTrue(reported.Wait(receiveTimeoutMs * 10),
+                    Assert.IsTrue(run.Ended(TimeSpan.FromMilliseconds(receiveTimeoutMs * 10)),
                         "the monitor stopped without telling anyone when its connection died. A caller has no other "
                         + "way to find out, so it goes on believing it is listening.");
 
-                    Assert.IsFalse(doneFired,
-                        "a lost monitor is not a completed one: !done means the router finished the command");
-                    Assert.IsNotNull(trap, "the failure must arrive as a trap, as it does on the other transports");
-                    StringAssert.Contains(trap.Message, "connection lost");
-                    Assert.IsNotNull(trap.CategoryCode, "ITikTrapSentence declares CategoryCode non-nullable");
+                    Assert.IsInstanceOfType(run.Error(), typeof(TikCommandFatalException),
+                        "a lost monitor is not a completed one: it faults with the lost connection, as on the other transports");
+                    StringAssert.Contains(run.Error()!.Message, "connection lost");
                     Assert.IsFalse(command.IsRunning);
                 }
 

@@ -186,8 +186,7 @@ namespace tik4net.unittests.Connection
                 .WithResponse(cmd => true, _ => new ITikSentence[] { new TikFakeDoneSentence() });
             var command = connection.CreateCommand("/hinted/listen");
 
-            command.LoadListenWithCallback<HintedRow>(_ => { });
-            command.CancelAndJoin(TimeSpan.FromSeconds(5));
+            Assert.IsTrue(command.LoadListenWithCallbackAsync<HintedRow>(_ => { }).Ended(TimeSpan.FromSeconds(5)));
 
             Assert.AreSame(Labels<HintedRow>(), command.HintsOf());
         }
@@ -284,9 +283,11 @@ namespace tik4net.unittests.Connection
                     using (var polled = new ManualResetEventSlim())
                     {
                         transport.OnPoll = polled.Set;
-                        command.ExecuteWithCallback(_ => { });
+                        using var cts = new CancellationTokenSource();
+                        var run = command.ExecuteWithCallbackAsync(_ => { }, cts.Token);
                         Assert.IsTrue(polled.Wait(TimeSpan.FromSeconds(5)), text + ": no poll");
-                        command.CancelAndJoin(TimeSpan.FromSeconds(5));
+                        cts.Cancel();
+                        Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)), text + ": the run did not end");
                     }
                 }
 

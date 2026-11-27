@@ -47,21 +47,20 @@ namespace tik4net.unittests.Api
             {
                 connection.Open("127.0.0.1", server.Port, "admin", "");
                 var cmd = connection.CreateCommand("/interface/listen");
-                var done = new ManualResetEventSlim(false);
-                cmd.ExecuteWithCallback(_ => { }, onDoneCallback: done.Set);
+                var run = cmd.ExecuteWithCallbackAsync(_ => { });
                 Assert.IsTrue(listenReceived.Wait(5000), "the callback command never reached the router");
 
                 Assert.IsTrue(cmd.IsRunning);
                 var ex = Assert.ThrowsException<InvalidOperationException>(() => cmd.ExecuteList().ToList());
                 Assert.AreEqual(AlreadyRunning, ex.Message);
-                ex = Assert.ThrowsException<InvalidOperationException>(() => cmd.ExecuteWithCallback(_ => { }));
+                ex = Assert.ThrowsException<InvalidOperationException>(() => cmd.ExecuteWithCallbackAsync(_ => { }));
                 Assert.AreEqual(AlreadyRunning, ex.Message);
                 ex = Assert.ThrowsException<InvalidOperationException>(() => cmd.CommandText = "/ip/address/print");
                 Assert.AreEqual(AlreadyRunning, ex.Message);
                 Assert.AreEqual("/interface/listen", cmd.CommandText);
 
                 endListen.Set();
-                Assert.IsTrue(done.Wait(5000), "the router's !done never ended the command");
+                Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(5)), "the router's !done never ended the command");
                 Assert.IsTrue(SpinWait.SpinUntil(() => !cmd.IsRunning, 5000));
 
                 cmd.ExecuteNonQuery();                       // free again

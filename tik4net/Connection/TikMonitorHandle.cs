@@ -5,9 +5,9 @@ namespace tik4net.Connection
 {
     /// <summary>
     /// Optional capability interface for transports that support streaming-monitor commands
-    /// (<c>ExecuteWithCallback</c>/<c>LoadWithCallback</c>). Kept off the neutral <see cref="TikCommandConnectionBase"/> so the
+    /// (<c>ExecuteWithCallbackAsync</c>/<c>LoadWithCallbackAsync</c>). Kept off the neutral <see cref="TikCommandConnectionBase"/> so the
     /// base stays CRUD-only — mirrors how <c>ITikConnectionCapabilities</c> is an opt-in interface rather than a
-    /// throwing base member. <see cref="TikGenericCommand.ExecuteWithCallback"/> checks for this interface and throws
+    /// throwing base member. <see cref="TikCommandBase.ExecuteWithCallbackAsync"/> checks for this interface and throws
     /// <see cref="NotSupportedException"/> only when the active transport does not implement it. Implemented by
     /// the CLI transports (<c>CliConnectionBase</c>, via polling) and the native WinBox M2 connection.
     /// </summary>
@@ -27,7 +27,7 @@ namespace tik4net.Connection
     /// (see <see cref="ITikMonitorTransport.RunMonitorAsync"/>). The worker polls the router on a
     /// timer and invokes the row callback; <see cref="Cancel"/> asks it to stop after the current poll,
     /// and <see cref="Join"/> waits for it to finish. Created by the transport, surfaced to callers
-    /// indirectly via <see cref="ITikCommand.Cancel"/>/<see cref="ITikCommand.CancelAndJoin()"/>.
+    /// indirectly through the token of <see cref="ITikCommand.ExecuteWithCallbackAsync"/>.
     /// </summary>
     internal sealed class TikMonitorHandle
     {

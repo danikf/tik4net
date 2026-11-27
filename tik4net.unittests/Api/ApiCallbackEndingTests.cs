@@ -1,7 +1,7 @@
-// ApiCallbackEndingTests.cs — ExecuteWithCallback's onDone on the binary API fires only when the command ends
-// without an error: it finished (!done), or the caller's Cancel() stopped it (the interrupted trap is not an error).
-// After a router error (!trap, then !done) or a lost connection (!fatal) only errorCallback fires (command-layer X16,
-// D21). The caller's own Close() ends it in onDone too, as it does on every polled transport.
+// ApiCallbackEndingTests.cs — how ExecuteWithCallbackAsync's task ends on the binary API: completed when the command
+// finished (!done) or the caller closed the connection; cancelled when the caller's token stopped it (the interrupted
+// trap is not an error); faulted with the classified trap after a router error (!trap, then !done), and with
+// TikCommandFatalException after a lost connection (!fatal).
 
 #nullable enable
 
@@ -21,32 +21,27 @@ namespace tik4net.unittests.Api
     {
         private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
 
-        /// <summary>Time for a second callback to arrive after the command has ended, if one were coming.</summary>
-        private const int Settle = 300;
-
         private static string ExtractTag(IEnumerable<string> words)
             => words.Single(w => w.StartsWith(TikSpecialProperties.Tag + "=", StringComparison.Ordinal))
                     .Substring((TikSpecialProperties.Tag + "=").Length);
 
         private static string Tag(string tag) => $"{TikSpecialProperties.Tag}={tag}";
 
-        private sealed class Endings
+        private sealed class Ending
         {
             public int Rows;
-            public readonly List<string> Errors = new List<string>();
-            public int Done;
-            public readonly ManualResetEventSlim Ended = new ManualResetEventSlim(false);
+            public Task Run = Task.CompletedTask;
         }
 
         /// <summary>
-        /// Logs in, starts <c>/interface/listen</c> with the three callbacks, lets <paramref name="script"/> answer it
-        /// (it gets the command's tag), and waits until a callback has said the command ended and the command no
-        /// longer runs. <paramref name="whileRunning"/> runs on the client once the script has sent its first row.
+        /// Logs in, starts <c>/interface/listen</c>, lets <paramref name="script"/> answer it (it gets the command's tag),
+        /// and waits until the run's task has ended. <paramref name="whileRunning"/> runs on the client once the script has
+        /// sent its first row, with the token source and the command. When the task ends the command no longer runs.
         /// </summary>
-        private static Endings Run(Action<FakeRouterServer, string> script, Action<ITikCommand>? whileRunning = null,
-            ManualResetEventSlim? firstRow = null)
+        private static Ending Run(Action<FakeRouterServer, string> script,
+            Action<CancellationTokenSource, ITikCommand>? whileRunning = null)
         {
-            var e = new Endings();
+            var e = new Ending();
             using var server = new FakeRouterServer();
             var serverTask = Task.Run(() =>
             {
@@ -69,23 +64,20 @@ namespace tik4net.unittests.Api
             });
 
             using (var connection = new ApiConnection(false))
+            using (var cts = new CancellationTokenSource())
             {
                 connection.Open("127.0.0.1", server.Port, "admin", "secret");
                 var cmd = connection.CreateCommand("/interface/listen");
-                cmd.ExecuteWithCallback(
-                    row => Interlocked.Increment(ref e.Rows),
-                    trap => { lock (e.Errors) e.Errors.Add(trap.Message); e.Ended.Set(); },
-                    () => { Interlocked.Increment(ref e.Done); e.Ended.Set(); });
+                e.Run = cmd.ExecuteWithCallbackAsync(row => Interlocked.Increment(ref e.Rows), cts.Token);
 
                 if (whileRunning != null)
                 {
                     Assert.IsTrue(SpinWait.SpinUntil(() => Volatile.Read(ref e.Rows) > 0, Wait), "precondition: a row arrived");
-                    whileRunning(cmd);
+                    whileRunning(cts, cmd);
                 }
 
-                Assert.IsTrue(e.Ended.Wait(Wait), "no callback said the command ended");
-                Assert.IsTrue(SpinWait.SpinUntil(() => !cmd.IsRunning, Wait), "the command still runs");
-                Thread.Sleep(Settle);
+                Assert.IsTrue(e.Run.Ended(Wait), "the run's task never ended");
+                Assert.IsFalse(cmd.IsRunning, "the command still runs after its task ended");
             }
 
             serverTask.Wait(Wait);
@@ -93,7 +85,7 @@ namespace tik4net.unittests.Api
         }
 
         [TestMethod]
-        public void RowsThenDone_CallsOnDone()
+        public void RowsThenDone_Completes()
         {
             var e = Run((s, t) =>
             {
@@ -101,24 +93,23 @@ namespace tik4net.unittests.Api
                 s.WriteSentence("!done", Tag(t));
             });
             Assert.AreEqual(1, e.Rows);
-            Assert.AreEqual(0, e.Errors.Count);
-            Assert.AreEqual(1, e.Done, "a command that finished ends in onDone");
+            Assert.AreEqual(TaskStatus.RanToCompletion, e.Run.Status, "a command that finished completes its task");
         }
 
         [TestMethod]
-        public void TrapThenDone_CallsTheErrorCallbackOnly()
+        public void TrapThenDone_FaultsWithTheClassifiedTrap()
         {
             var e = Run((s, t) =>
             {
                 s.WriteSentence("!trap", Tag(t), "=message=no such command prefix");
                 s.WriteSentence("!done", Tag(t));
             });
-            CollectionAssert.AreEqual(new[] { "no such command prefix" }, e.Errors);
-            Assert.AreEqual(0, e.Done, "onDone is not called after an error (D21)");
+            Assert.IsInstanceOfType(e.Run.Error(), typeof(TikNoSuchCommandException));
+            Assert.AreEqual("no such command prefix", e.Run.Error()!.Message);
         }
 
         [TestMethod]
-        public void LostConnection_CallsTheErrorCallbackOnly()
+        public void LostConnection_FaultsWithTheFatal()
         {
             var e = Run((s, t) =>
             {
@@ -126,12 +117,12 @@ namespace tik4net.unittests.Api
                 s.WriteSentence("!fatal", "=message=connection lost");
                 s.CloseClientConnection();
             });
-            Assert.AreEqual(1, e.Errors.Count, "the lost connection is reported");
-            Assert.AreEqual(0, e.Done, "onDone is not called after a lost connection");
+            Assert.IsInstanceOfType(e.Run.Error(), typeof(TikCommandFatalException), "the lost connection is reported");
+            StringAssert.Contains(e.Run.Error()!.Message, "connection lost");
         }
 
         [TestMethod]
-        public void CancelledByTheCaller_CallsOnDone()
+        public void CancelledByTheCaller_IsCancelled()
         {
             var e = Run((s, t) =>
             {
@@ -143,19 +134,17 @@ namespace tik4net.unittests.Api
                 s.WriteSentence("!trap", Tag(t), "=category=2", "=message=interrupted");
                 s.WriteSentence("!done", Tag(t));
                 s.WriteSentence("!done", Tag(cancelTag));
-            }, cmd => cmd.Cancel());
-            Assert.AreEqual(0, e.Errors.Count, "the caller's own cancel is not an error");
-            Assert.AreEqual(1, e.Done, "a cancelled command ends in onDone");
+            }, (cts, _) => cts.Cancel());
+            Assert.AreEqual(TaskStatus.Canceled, e.Run.Status, "the caller's own cancel is a cancellation, not an error");
         }
 
         [TestMethod]
-        public void ConnectionClosedByTheCaller_CallsOnDone()
+        public void ConnectionClosedByTheCaller_Completes()
         {
-            // The caller's own Close() stops the command as a cancel does, as on every polled transport
-            // (PollingMonitorEngine.Stopping): onDone, not an error.
-            var e = Run((s, t) => s.WriteSentence("!re", Tag(t), "=name=ether1"), cmd => cmd.Connection.Close());
-            Assert.AreEqual(0, e.Errors.Count, "the caller's own close is not an error");
-            Assert.AreEqual(1, e.Done, "a command whose connection the caller closed ends in onDone");
+            // The caller's own Close() stops the command quietly, as on every polled transport
+            // (PollingMonitorEngine.Stopping): not an error.
+            var e = Run((s, t) => s.WriteSentence("!re", Tag(t), "=name=ether1"), (_, cmd) => cmd.Connection.Close());
+            Assert.AreEqual(TaskStatus.RanToCompletion, e.Run.Status, "a run whose connection the caller closed completes");
         }
     }
 }

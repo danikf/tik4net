@@ -8,14 +8,14 @@ namespace tik4net.Samples;
 /// </summary>
 /// <remarks>
 /// The descendant of the old <c>tik4net.torch</c> demo, and the shape worth studying: rows arrive on a
-/// background thread through a callback, and the caller ends the read by cancelling the loading context
-/// rather than by waiting for it. Anything that streams — torch, sniffer, scan, a <c>listen</c> monitor —
+/// background thread through a callback, the caller ends the read by cancelling its token, and the returned
+/// task ends once the read has stopped. Anything that streams — torch, sniffer, scan, a <c>listen</c> monitor —
 /// works this way.
 /// </remarks>
 public static class TorchSample
 {
     /// <summary>Streams torch rows until a key is pressed.</summary>
-    public static Task RunAsync(SampleOptions options)
+    public static async Task RunAsync(SampleOptions options)
     {
         using ITikConnection connection = options.Open();
 
@@ -25,24 +25,35 @@ public static class TorchSample
         {
             Console.Error.WriteLine(
                 $"{options.Transport} cannot stream — try --transport Api or WinboxNative.");
-            return Task.CompletedTask;
+            return;
         }
 
         Console.WriteLine($"Torching {options.InterfaceName} on {options.Host}. Press [ENTER] to stop.");
         Console.WriteLine();
 
-        var loadingContext = connection.LoadWithCallback<ToolTorch>(
+        using var stop = new CancellationTokenSource();
+        var torch = connection.LoadWithCallbackAsync<ToolTorch>(
             OnRow,
-            error => Console.Error.WriteLine(error.ToString()),
+            stop.Token,
             connection.CreateParameter("interface", options.InterfaceName),
             connection.CreateParameter("port", "any"),
             connection.CreateParameter("src-address", "0.0.0.0/0"),
             connection.CreateParameter("dst-address", "0.0.0.0/0"));
 
         Console.ReadLine();
-        loadingContext.Cancel();
-
-        return Task.CompletedTask;
+        stop.Cancel();
+        try
+        {
+            await torch;
+        }
+        catch (OperationCanceledException)
+        {
+            // the read we stopped ourselves
+        }
+        catch (TikCommandException ex)
+        {
+            Console.Error.WriteLine(ex.ToString());   // the router refused it, or the connection was lost
+        }
     }
 
     private static void OnRow(ToolTorch row)

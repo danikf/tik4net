@@ -1,80 +1,182 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 
 namespace tik4net.Objects
 {
     /// <summary>
-    /// The previous names of the callback-based loads, kept only so that 3.x code fails to compile with an
-    /// explanation instead of silently binding to something else.
-    /// <para>
-    /// These are <c>[Obsolete(..., error: true)]</c> rather than warnings, deliberately: the old name now
-    /// denotes a DIFFERENT KIND of method. A warning is the right tool when the call still does what the
-    /// caller expects; here somebody writing <c>LoadAsync</c> in 4.0 is reaching for the awaitable one, and
-    /// letting that compile with a warning hands them a background callback they will not await.
-    /// </para>
+    /// The earlier names of the callback loads, kept only so that 3.x and 4.x code fails to compile with the replacement
+    /// in the message (CS0619) instead of binding to something else or reporting no definition at all.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The names were the problem, not the behaviour. <c>LoadAsync</c> and <c>LoadListenAsync</c> end in
-    /// <c>Async</c> but return <see cref="ITikCommand"/> and <c>void</c> — nothing awaitable — while
-    /// <see cref="TikConnectionAsyncExtensions"/> offers <c>LoadListAsync</c>, <c>LoadAllAsync</c>,
-    /// <c>SaveAsync</c> and friends, which return a <c>Task</c> and mean what
-    /// the suffix says. Both sets are extension methods on <see cref="ITikConnection"/> in this namespace,
-    /// so they arrive in one completion list: a caller typing <c>connection.Load</c> saw <c>LoadAsync</c>
-    /// next to <c>LoadListAsync</c> with no way to tell which one <c>await</c> works on.
+    /// 3.x called them <c>LoadAsync</c> / <c>LoadListenAsync</c>, 4.x <c>LoadWithCallback</c> /
+    /// <c>LoadListenWithCallback</c>. Both returned a running <see cref="ITikCommand"/> or <c>void</c>, were stopped through
+    /// the command, and reported their ending through two more callbacks. Since 5.0 they are
+    /// <c>LoadWithCallbackAsync</c> / <c>LoadListenWithCallbackAsync</c>: they take a
+    /// <see cref="System.Threading.CancellationToken"/> that stops the load and return the
+    /// <see cref="System.Threading.Tasks.Task"/> that ends with it, faulted with what the error callback used to receive.
     /// </para>
     /// <para>
-    /// The new names say what the method actually does — it starts the command and calls you back on a
-    /// background thread — and they still sort under <c>Load…</c>, so nothing becomes harder to find.
+    /// Each is <c>[Obsolete(..., error: true)]</c> and hidden from IntelliSense, so it is never called; the body throws
+    /// should it be reached by reflection.
     /// </para>
     /// </remarks>
     [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
     [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static class TikCallbackLoadObsoleteExtensions
     {
         private const string LoadMessage =
-            "Renamed to LoadWithCallback. It is not awaitable — it returns a running ITikCommand and calls "
-            + "you back on a background thread. For the Task-based API use LoadListAsync/LoadAllAsync "
-            + "(TikConnectionAsyncExtensions).";
+            "Replaced in 5.0 by LoadWithCallbackAsync(onItem, cancellationToken, filters…): cancel the token to stop the "
+            + "load and await the returned Task, which ends when the load does and faults with what onException received.";
 
         private const string ListenMessage =
-            "Renamed to LoadListenWithCallback. It is not awaitable — it returns a running ITikCommand and "
-            + "calls you back on a background thread.";
+            "Replaced in 5.0 by LoadListenWithCallbackAsync(onChange, onDeleted, cancellationToken, filters…): cancel the "
+            + "token to stop listening and await the returned Task, which faults with what onException received.";
 
-        /// <inheritdoc cref="TikConnectionExtensions.LoadWithCallback{TEntity}(ITikConnection, Action{TEntity}, Action{Exception}, ITikCommandParameter[])"/>
+        private static NotSupportedException Removed(string message) => new NotSupportedException(message);
+
+        /// <summary>The 3.x name of <see cref="TikConnectionExtensions.LoadWithCallbackAsync{TEntity}"/>.</summary>
+        /// <typeparam name="TEntity">Unused.</typeparam>
+        /// <param name="connection">Unused.</param>
+        /// <param name="onLoadItemCallback">Unused.</param>
+        /// <param name="onExceptionCallback">Unused.</param>
+        /// <param name="parameters">Unused.</param>
+        /// <returns>Never returns.</returns>
         [Obsolete(LoadMessage, true)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
         public static ITikCommand LoadAsync<TEntity>(this ITikConnection connection,
             Action<TEntity> onLoadItemCallback, Action<Exception>? onExceptionCallback = null,
             params ITikCommandParameter[] parameters)
             where TEntity : new()
-            => connection.LoadWithCallback(onLoadItemCallback, onExceptionCallback, parameters);
+            => throw Removed(LoadMessage);
 
-        /// <inheritdoc cref="TikConnectionExtensions.LoadListenWithCallback{TEntity}(ITikConnection, Action{TEntity}, Action{string}, Action{Exception}, ITikCommandParameter[])"/>
+        /// <summary>The 3.x name of <see cref="TikConnectionExtensions.LoadListenWithCallbackAsync{TEntity}"/>.</summary>
+        /// <typeparam name="TEntity">Unused.</typeparam>
+        /// <param name="connection">Unused.</param>
+        /// <param name="onChangeCallback">Unused.</param>
+        /// <param name="onDeletedCallback">Unused.</param>
+        /// <param name="onExceptionCallback">Unused.</param>
+        /// <param name="parameters">Unused.</param>
+        /// <returns>Never returns.</returns>
         [Obsolete(ListenMessage, true)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
         public static ITikCommand LoadListenAsync<TEntity>(this ITikConnection connection,
             Action<TEntity> onChangeCallback,
             Action<string>? onDeletedCallback = null,
             Action<Exception>? onExceptionCallback = null,
             params ITikCommandParameter[] parameters)
             where TEntity : new()
-            => connection.LoadListenWithCallback(onChangeCallback, onDeletedCallback, onExceptionCallback, parameters);
+            => throw Removed(ListenMessage);
 
-        /// <inheritdoc cref="TikCommandExtensions.LoadWithCallback{TEntity}(ITikCommand, Action{TEntity}, Action{Exception}, Action)"/>
+        /// <summary>The 3.x name of <see cref="TikCommandExtensions.LoadWithCallbackAsync{TEntity}"/>.</summary>
+        /// <typeparam name="TEntity">Unused.</typeparam>
+        /// <param name="command">Unused.</param>
+        /// <param name="onLoadItemCallback">Unused.</param>
+        /// <param name="onExceptionCallback">Unused.</param>
+        /// <param name="onDoneCallback">Unused.</param>
         [Obsolete(LoadMessage, true)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
         public static void LoadAsync<TEntity>(this ITikCommand command,
             Action<TEntity> onLoadItemCallback,
             Action<Exception>? onExceptionCallback = null,
             Action? onDoneCallback = null)
             where TEntity : new()
-            => command.LoadWithCallback(onLoadItemCallback, onExceptionCallback, onDoneCallback);
+            => throw Removed(LoadMessage);
 
-        /// <inheritdoc cref="TikCommandExtensions.LoadListenWithCallback{TEntity}(ITikCommand, Action{TEntity}, Action{string}, Action{Exception})"/>
+        /// <summary>The 3.x name of <see cref="TikCommandExtensions.LoadListenWithCallbackAsync{TEntity}"/>.</summary>
+        /// <typeparam name="TEntity">Unused.</typeparam>
+        /// <param name="command">Unused.</param>
+        /// <param name="onChangeCallback">Unused.</param>
+        /// <param name="onDeletedCallback">Unused.</param>
+        /// <param name="onExceptionCallback">Unused.</param>
         [Obsolete(ListenMessage, true)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
         public static void LoadListenAsync<TEntity>(this ITikCommand command,
             Action<TEntity> onChangeCallback,
             Action<string>? onDeletedCallback = null,
             Action<Exception>? onExceptionCallback = null)
             where TEntity : new()
-            => command.LoadListenWithCallback(onChangeCallback, onDeletedCallback, onExceptionCallback);
+            => throw Removed(ListenMessage);
+
+        /// <summary>The 4.x name of <see cref="TikConnectionExtensions.LoadWithCallbackAsync{TEntity}"/>.</summary>
+        /// <typeparam name="TEntity">Unused.</typeparam>
+        /// <param name="connection">Unused.</param>
+        /// <param name="onLoadItemCallback">Unused.</param>
+        /// <param name="onExceptionCallback">Unused.</param>
+        /// <param name="parameters">Unused.</param>
+        /// <returns>Never returns.</returns>
+        [Obsolete(LoadMessage, true)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        public static ITikCommand LoadWithCallback<TEntity>(this ITikConnection connection,
+            Action<TEntity> onLoadItemCallback, Action<Exception>? onExceptionCallback = null,
+            params ITikCommandParameter[] parameters)
+            where TEntity : new()
+            => throw Removed(LoadMessage);
+
+        /// <summary>The 4.x name of <see cref="TikConnectionExtensions.LoadWithCallbackAsync{TEntity}"/>, with <c>onDone</c>.</summary>
+        /// <typeparam name="TEntity">Unused.</typeparam>
+        /// <param name="connection">Unused.</param>
+        /// <param name="onLoadItemCallback">Unused.</param>
+        /// <param name="onExceptionCallback">Unused.</param>
+        /// <param name="onDoneCallback">Unused.</param>
+        /// <param name="parameters">Unused.</param>
+        /// <returns>Never returns.</returns>
+        [Obsolete(LoadMessage, true)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        public static ITikCommand LoadWithCallback<TEntity>(this ITikConnection connection,
+            Action<TEntity> onLoadItemCallback, Action<Exception>? onExceptionCallback, Action? onDoneCallback,
+            params ITikCommandParameter[] parameters)
+            where TEntity : new()
+            => throw Removed(LoadMessage);
+
+        /// <summary>The 4.x name of <see cref="TikConnectionExtensions.LoadListenWithCallbackAsync{TEntity}"/>.</summary>
+        /// <typeparam name="TEntity">Unused.</typeparam>
+        /// <param name="connection">Unused.</param>
+        /// <param name="onChangeCallback">Unused.</param>
+        /// <param name="onDeletedCallback">Unused.</param>
+        /// <param name="onExceptionCallback">Unused.</param>
+        /// <param name="parameters">Unused.</param>
+        /// <returns>Never returns.</returns>
+        [Obsolete(ListenMessage, true)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        public static ITikCommand LoadListenWithCallback<TEntity>(this ITikConnection connection,
+            Action<TEntity> onChangeCallback,
+            Action<string>? onDeletedCallback = null,
+            Action<Exception>? onExceptionCallback = null,
+            params ITikCommandParameter[] parameters)
+            where TEntity : new()
+            => throw Removed(ListenMessage);
+
+        /// <summary>The 4.x name of <see cref="TikCommandExtensions.LoadWithCallbackAsync{TEntity}"/>.</summary>
+        /// <typeparam name="TEntity">Unused.</typeparam>
+        /// <param name="command">Unused.</param>
+        /// <param name="onLoadItemCallback">Unused.</param>
+        /// <param name="onExceptionCallback">Unused.</param>
+        /// <param name="onDoneCallback">Unused.</param>
+        [Obsolete(LoadMessage, true)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        public static void LoadWithCallback<TEntity>(this ITikCommand command,
+            Action<TEntity> onLoadItemCallback,
+            Action<Exception>? onExceptionCallback = null,
+            Action? onDoneCallback = null)
+            where TEntity : new()
+            => throw Removed(LoadMessage);
+
+        /// <summary>The 4.x name of <see cref="TikCommandExtensions.LoadListenWithCallbackAsync{TEntity}"/>.</summary>
+        /// <typeparam name="TEntity">Unused.</typeparam>
+        /// <param name="command">Unused.</param>
+        /// <param name="onChangeCallback">Unused.</param>
+        /// <param name="onDeletedCallback">Unused.</param>
+        /// <param name="onExceptionCallback">Unused.</param>
+        [Obsolete(ListenMessage, true)]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        public static void LoadListenWithCallback<TEntity>(this ITikCommand command,
+            Action<TEntity> onChangeCallback,
+            Action<string>? onDeletedCallback = null,
+            Action<Exception>? onExceptionCallback = null)
+            where TEntity : new()
+            => throw Removed(ListenMessage);
     }
 }

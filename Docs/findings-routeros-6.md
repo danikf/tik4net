@@ -217,7 +217,7 @@ and asks that command in the plain form for the rest of the connection. The rows
 `RomonRelayTest.Relay_SyncMonitor_ReturnsRows_AndKeepsTheRelay` covers it through the relay on Telnet, SSH and
 MAC-Telnet.
 
-A polled stream of a continuous monitor (`/tool profile`, `ExecuteWithCallback` over a CLI transport) takes the
+A polled stream of a continuous monitor (`/tool profile`, `ExecuteWithCallbackAsync` over a CLI transport) takes the
 same snapshot every round, so it falls back the same way.
 
 **Torch has no `proplist=`.** `:put [/tool torch interface=ether1 duration=4 freeze-frame-interval=2 proplist=…]`

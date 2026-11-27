@@ -66,7 +66,7 @@ namespace tik4net
         Task<ITikReSentence?> ExecuteSingleRowOrDefaultAsync(CancellationToken cancellationToken = default(CancellationToken));
 
         /// <summary>
-        /// Async <see cref="ITikCommand.ExecuteList()"/>. Returns <see cref="IList{T}"/> rather than
+        /// Async <see cref="ITikCommand.ExecuteList"/>. Returns <see cref="IList{T}"/> rather than
         /// <see cref="IEnumerable{T}"/> on purpose: the rows are already materialized when the task completes, and
         /// hiding a finished collection behind a lazy interface invites "why does awaiting it not do the work".
         /// </summary>

@@ -260,10 +260,9 @@ namespace tik4net.unittests
         }
 
         [TestMethod]
-        public void MidLevel_ExecuteAsync_DeliversCallbacksFromThread()
+        public void MidLevel_ExecuteWithCallbackAsync_DeliversCallbacksFromThread()
         {
             var received = new List<string>();
-            var finished = new ManualResetEventSlim(false);
 
             var conn = new TikFakeConnection()
                 .WithResponse(
@@ -278,11 +277,9 @@ namespace tik4net.unittests
                     });
 
             ITikCommand cmd = conn.CreateCommand("/ip/address/print");
-            cmd.ExecuteWithCallback(
-                oneResponseCallback: re   => received.Add(re.GetResponseField("address")),
-                onDoneCallback:      ()   => finished.Set());
+            var run = cmd.ExecuteWithCallbackAsync(re => received.Add(re.GetResponseField("address")));
 
-            Assert.IsTrue(finished.Wait(TimeSpan.FromSeconds(3)), "Async callbacks not delivered in time.");
+            Assert.IsTrue(run.Wait(TimeSpan.FromSeconds(3)), "Async callbacks not delivered in time.");
             CollectionAssert.AreEqual(new[] { "10.0.0.1/24", "10.0.0.2/24" }, received);
         }
     }

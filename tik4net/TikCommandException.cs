@@ -293,9 +293,16 @@ namespace tik4net
     /// <see cref="TikCommandTrapException"/>), or a <see cref="TikCommandFatalException"/> for a lost connection. The
     /// message is the trap's or the connection's own. A timeout, a duration's normal end and a cancel carry no inner
     /// exception.
+    /// <para>
+    /// The rows the read had received before it was aborted are <see cref="ReceivedRows"/>, so a caller who can use a
+    /// partial result catches this exception and reads them. A streamed read has handed its rows over already, and
+    /// carries none.
+    /// </para>
     /// </remarks>
     public class TikCommandAbortException : TikCommandException
     {
+        private static readonly IReadOnlyList<ITikReSentence> NoRows = new ITikReSentence[0];
+
         /// <summary>
         /// Creates the exception for <paramref name="command"/> with the message the abort was reported with.
         /// </summary>
@@ -304,14 +311,23 @@ namespace tik4net
         public TikCommandAbortException(ITikCommand command, string message)
             : base(command, message)
         {
+            ReceivedRows = NoRows;
         }
 
         // A bounded read that a router trap or a lost connection ended carries the classified trap or the
-        // TikCommandFatalException as its InnerException.
-        internal TikCommandAbortException(ITikCommand command, string message, Exception? innerException)
+        // TikCommandFatalException as its InnerException, and the rows it had read.
+        internal TikCommandAbortException(ITikCommand command, string message, Exception? innerException,
+            IEnumerable<ITikReSentence>? receivedRows = null)
             : base(command, message, innerException)
         {
+            ReceivedRows = receivedRows == null ? NoRows : new List<ITikReSentence>(receivedRows).AsReadOnly();
         }
+
+        /// <summary>
+        /// The rows the read received before it was aborted, in the order they came; empty when there were none, and for
+        /// a streamed read, which has handed them over already.
+        /// </summary>
+        public IReadOnlyList<ITikReSentence> ReceivedRows { get; }
     }
 
     /// <summary>

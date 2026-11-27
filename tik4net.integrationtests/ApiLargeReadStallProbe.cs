@@ -162,8 +162,7 @@ namespace tik4net.integrationtests
             var arm = new ArmResult("one connection + idle listen on another tag", reads);
             using (var conn = OpenProbeConnection())
             {
-                ITikCommand monitor = conn.CreateCommand("/interface/listen");
-                monitor.ExecuteWithCallback(row => { });
+                var monitor = CallbackRun.Start(ct => conn.CreateCommand("/interface/listen").ExecuteWithCallbackAsync(row => { }, ct));
                 Thread.Sleep(500);      // let it settle into its wait
 
                 try
@@ -173,7 +172,7 @@ namespace tik4net.integrationtests
                 }
                 finally
                 {
-                    try { monitor.CancelAndJoin(TimeSpan.FromSeconds(5)); } catch { /* the probe's outcome is the reads */ }
+                    monitor.Stop(TimeSpan.FromSeconds(5));   // the probe's outcome is the reads
                 }
             }
             return Report(arm);

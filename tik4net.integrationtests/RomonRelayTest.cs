@@ -708,7 +708,6 @@ namespace tik4net.integrationtests
             RequireTargetHost();
             string comment = "tik4net-romon-" + Guid.NewGuid().ToString("N").Substring(0, 8);
             var seen = new System.Collections.Concurrent.ConcurrentQueue<FirewallAddressList>();
-            Exception listenError = null;
 
             using (var direct = OpenTargetDirect())
             using (var agent = OpenAgentDirect())
@@ -719,30 +718,30 @@ namespace tik4net.integrationtests
                 {
                     using (var relay = OpenRelay(agentTransport))
                     {
-                        var listen = relay.LoadListenWithCallback<FirewallAddressList>(
+                        var listen = CallbackRun.Start(ct => relay.LoadListenWithCallbackAsync<FirewallAddressList>(
                             row => { if (row.Comment == comment) seen.Enqueue(row); },
                             deletedId => { },
-                            ex => listenError = ex,
-                            relay.CreateParameter("list", TestList, TikCommandParameterFormat.Filter));
+                            ct,
+                            relay.CreateParameter("list", TestList, TikCommandParameterFormat.Filter)));
                         try
                         {
-                            // No wait: the polled listen reads its baseline before LoadListenWithCallback returns, so a
+                            // No wait: the polled listen reads its baseline before LoadListenWithCallbackAsync returns, so a
                             // row added the moment it returns is a change against it and must be reported — through the
                             // relay that first read takes a second or more, the window this test once had to sleep out.
                             agent.Save(new FirewallAddressList { List = TestList, Address = agentAddress, Comment = comment });
                             direct.Save(new FirewallAddressList { List = TestList, Address = targetAddress, Comment = comment });
 
                             var deadline = DateTime.UtcNow.AddSeconds(15);
-                            while (!seen.Any(r => r.Address == targetAddress) && listenError == null && DateTime.UtcNow < deadline)
+                            while (!seen.Any(r => r.Address == targetAddress) && listen.Error == null && DateTime.UtcNow < deadline)
                                 System.Threading.Thread.Sleep(250);
                             System.Threading.Thread.Sleep(2000);   // a poll or two more, for a row that should not come
                         }
                         finally
                         {
-                            listen.CancelAndJoin();
+                            listen.Stop();
                         }
 
-                        Assert.IsNull(listenError, listenError?.ToString());
+                        Assert.IsNull(listen.Error, listen.Error?.ToString());
                         Assert.IsTrue(seen.Any(r => r.Address == targetAddress), "the listen did not report the row added on the target");
                         Assert.IsFalse(seen.Any(r => r.Address == agentAddress), "the listen reported a row added on the AGENT");
                         Assert.AreEqual(TargetId, relay.LoadSingle<ToolRomon>().CurrentId.Value, true,
@@ -773,27 +772,26 @@ namespace tik4net.integrationtests
         {
             RequireTargetHost();
             var rows = new System.Collections.Concurrent.ConcurrentQueue<ToolPing>();
-            Exception monitorError = null;
 
             using (var relay = OpenRelay(agentTransport))
             {
-                var ping = relay.LoadWithCallback<ToolPing>(
+                var ping = CallbackRun.Start(ct => relay.LoadWithCallbackAsync<ToolPing>(
                     row => rows.Enqueue(row),
-                    ex => monitorError = ex,
+                    ct,
                     relay.CreateParameter("address", TargetHost),
-                    relay.CreateParameter("count", "3"));
+                    relay.CreateParameter("count", "3")));
                 try
                 {
                     var deadline = DateTime.UtcNow.AddSeconds(15);
-                    while (rows.Count < 3 && monitorError == null && DateTime.UtcNow < deadline)
+                    while (rows.Count < 3 && ping.Error == null && DateTime.UtcNow < deadline)
                         System.Threading.Thread.Sleep(250);
                 }
                 finally
                 {
-                    ping.CancelAndJoin();
+                    ping.Stop();
                 }
 
-                Assert.IsNull(monitorError, monitorError?.ToString());
+                Assert.IsNull(ping.Error, ping.Error?.ToString());
                 Assert.IsTrue(rows.Count >= 3, "expected three ping rows through the relay, got " + rows.Count);
                 Assert.IsTrue(rows.All(r => r.Host == TargetHost));
                 Assert.AreEqual(TargetId, relay.LoadSingle<ToolRomon>().CurrentId.Value, true,

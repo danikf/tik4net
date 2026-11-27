@@ -106,10 +106,10 @@ namespace tik4net.integrationtests
                             ?type=wlan
                             ?#|");
             var list = new List<Interface>();
-            cmd.LoadWithCallback<Interface>(i => { lock (list) list.Add(i); });
+            var monitor = CallbackRun.Start(ct => cmd.LoadWithCallbackAsync<Interface>(i => { lock (list) list.Add(i); }, ct));
             // Wait for the first row rather than a fixed second: a loaded router answers later than that.
             WaitUntil(() => { lock (list) return list.Count > 0; });
-            cmd.CancelAndJoin();
+            monitor.Stop();
 
             lock (list)
                 Assert.IsTrue(list.Count > 0, "no interface row arrived within the wait");
@@ -164,7 +164,7 @@ namespace tik4net.integrationtests
             EnsureCapability(TikConnectionCapability.Listen, "async monitor-traffic");
             var cmd = Connection.CreateCommandAndParameters("/interface/monitor-traffic", "interface", TestConstants.Interface);
             List<ITikReSentence> responses = new List<ITikReSentence>();
-            cmd.ExecuteWithCallback(re => { lock (responses) responses.Add(re); });
+            var monitor = CallbackRun.Start(ct => cmd.ExecuteWithCallbackAsync(re => { lock (responses) responses.Add(re); }, ct));
             WaitUntil(() => { lock (responses) return responses.Count > 0; }, TimeSpan.FromSeconds(2));
 
             ITikReSentence[] got;
@@ -176,7 +176,7 @@ namespace tik4net.integrationtests
                 "a monitor-traffic row must name the interface it is monitoring");
             Assert.IsNotNull(got[0].GetResponseField("rx-bits-per-second"),
                 "a monitor-traffic row must carry the reading the command exists for");
-            cmd.CancelAndJoin(TimeSpan.FromSeconds(2));
+            monitor.Stop(TimeSpan.FromSeconds(2));
         }
 
         [TestMethod]
@@ -201,12 +201,12 @@ namespace tik4net.integrationtests
             const string TEST_COMMENT = "tik4net-listen-test";
 
             List<Interface> changes = new List<Interface>();
-            Exception listenException = null;
 
-            var listenCmd = Connection.LoadListenWithCallback<Interface>(
+            var listenCmd = CallbackRun.Start(ct => Connection.LoadListenWithCallbackAsync<Interface>(
                 iface => { lock (changes) changes.Add(iface); },
                 onDeletedCallback: null,
-                onExceptionCallback: ex => { listenException = ex; });
+                cancellationToken: ct));
+            Exception ListenError() => listenCmd.Error;
 
             try
             {
@@ -233,18 +233,18 @@ namespace tik4net.integrationtests
                         setCmd.ExecuteNonQuery();
 
                         Thread.Sleep(1000);   // one CLI listen poll interval before re-triggering
-                        if (listenException != null) return true;   // stop early; asserted below
+                        if (ListenError() != null) return true;   // stop early; asserted below
                         lock (changes) return changes.Any(i => i.Name == IFACE);
                     }, timeoutSeconds: 20, pollMs: 0);
                 }
 
-                Assert.IsNull(listenException, "Unexpected listen error: " + listenException?.Message);
+                Assert.IsNull(ListenError(), "Unexpected listen error: " + ListenError()?.Message);
                 Assert.IsTrue(detected,
                     $"Expected at least one change notification for {IFACE} after {round} triggers");
             }
             finally
             {
-                listenCmd.CancelAndJoin();
+                listenCmd.Stop();
 
                 var cleanCmd = Connection.CreateCommand("/interface/set");
                 cleanCmd.AddParameter(TikSpecialProperties.Id, IFACE);
@@ -277,13 +277,13 @@ namespace tik4net.integrationtests
 
             List<string> deletedIds = new List<string>();
             List<string> seenIds = new List<string>();
-            Exception listenException = null;
             string newId = null;
 
-            var listenCmd = Connection.LoadListenWithCallback<Objects.Ip.IpAddress>(
+            var listenCmd = CallbackRun.Start(ct => Connection.LoadListenWithCallbackAsync<Objects.Ip.IpAddress>(
                 addr => { lock (seenIds) seenIds.Add(addr.Id); },
                 onDeletedCallback: id => { lock (deletedIds) deletedIds.Add(id); },
-                onExceptionCallback: ex => { listenException = ex; });
+                cancellationToken: ct));
+            Exception ListenError() => listenCmd.Error;
 
             try
             {
@@ -303,7 +303,7 @@ namespace tik4net.integrationtests
                 using (var trigger = OpenSecondaryConnection())
                 {
                     DateTime deadline = DateTime.UtcNow.AddSeconds(45);
-                    while (!detected && listenException == null && DateTime.UtcNow < deadline)
+                    while (!detected && ListenError() == null && DateTime.UtcNow < deadline)
                     {
                         newId = trigger.CreateCommandAndParameters("/ip/address/add",
                             TikCommandParameterFormat.NameValue,
@@ -324,19 +324,19 @@ namespace tik4net.integrationtests
 
                         detected = WaitUntil(() =>
                         {
-                            if (listenException != null) return true;   // stop early; asserted below
+                            if (ListenError() != null) return true;   // stop early; asserted below
                             lock (deletedIds)
                                 return deletedIds.Any(d => string.Equals(d, removed, StringComparison.OrdinalIgnoreCase));
                         }, timeoutSeconds: 6);
                     }
                 }
 
-                Assert.IsNull(listenException, "Unexpected listen error: " + listenException?.Message);
+                Assert.IsNull(ListenError(), "Unexpected listen error: " + ListenError()?.Message);
                 Assert.IsTrue(detected, "Expected a deleted-item notification for the removed address");
             }
             finally
             {
-                listenCmd.CancelAndJoin();
+                listenCmd.Stop();
 
                 // cleanup in case a remove failed part-way through the retry
                 if (newId != null)
@@ -365,11 +365,11 @@ namespace tik4net.integrationtests
             // guarantee at all when Add and Count overlap. Lock both sides.
             var cmdWlan = Connection.CreateCommandAndParameters("/interface/monitor-traffic", "interface", TestConstants.WirelessInterface);
             List<ITikReSentence> responsesWlan = new List<ITikReSentence>();
-            cmdWlan.ExecuteWithCallback(re => { lock (responsesWlan) responsesWlan.Add(re); });
+            var monitorWlan = CallbackRun.Start(ct => cmdWlan.ExecuteWithCallbackAsync(re => { lock (responsesWlan) responsesWlan.Add(re); }, ct));
 
             var cmdEth = Connection.CreateCommandAndParameters("/interface/monitor-traffic", "interface", TestConstants.Interface);
             List<ITikReSentence> responsesEth = new List<ITikReSentence>();
-            cmdEth.ExecuteWithCallback(re => { lock (responsesEth) responsesEth.Add(re); });
+            var monitorEth = CallbackRun.Start(ct => cmdEth.ExecuteWithCallbackAsync(re => { lock (responsesEth) responsesEth.Add(re); }, ct));
 
             int EthCount() { lock (responsesEth) return responsesEth.Count; }
 
@@ -379,14 +379,14 @@ namespace tik4net.integrationtests
             Assert.IsTrue(WaitUntil(() => EthCount() > 0),
                 "the eth monitor produced no rows at all — nothing to test cancellation against");
 
-            cmdWlan.CancelAndJoin();
+            monitorWlan.Stop();
             int cnt = EthCount();
 
             // The point of the test: cancelling one async command must not disturb the other.
             Assert.IsTrue(WaitUntil(() => EthCount() > cnt),
                 "cancelling the wlan monitor also stopped the eth monitor");
             Assert.IsTrue(cmdEth.IsRunning, "the eth monitor stopped running after the wlan monitor was cancelled");
-            cmdEth.CancelAndJoin();
+            monitorEth.Stop();
         }
     }
 }

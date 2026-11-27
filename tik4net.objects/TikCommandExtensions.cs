@@ -3,6 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using tik4net.Connection;
 using tik4net.Helpers;
 using tik4net.WireTextFormats;
@@ -107,47 +109,40 @@ namespace tik4net.Objects
         }
 
         /// <summary>
-        /// Calls command and starts background reading thread. After that returns control to calling thread.
-        /// All read rows are returned as callbacks (<paramref name="onLoadItemCallback"/>, <paramref name="onExceptionCallback"/>) from loading thread.
-        /// REMARKS: if you want to propagate loaded values to GUI, you should use some kind of synchronization or Invoke, because 
-        /// callbacks are called from non-ui thread.
-        /// The running load can be terminated by <see cref="ITikCommand.Cancel"/> or <see cref="ITikCommand.CancelAndJoin()"/> call. 
-        /// Command is returned as result of the method.
+        /// Runs the command as a monitor and passes each row to <paramref name="onLoadItemCallback"/> as an entity, as it
+        /// arrives: the typed form of <see cref="ITikCommand.ExecuteWithCallbackAsync"/>. The returned task ends when the
+        /// load does; <paramref name="cancellationToken"/> stops it.
         /// </summary>
+        /// <remarks>
+        /// The callback runs on the transport's thread, not the caller's. The task ends as
+        /// <see cref="ITikCommand.ExecuteWithCallbackAsync"/>'s does: completed after the last row; cancelled by the token;
+        /// faulted with the router's error, classified as every read throws it, with <see cref="TikCommandFatalException"/>
+        /// for a lost connection, or with the exception itself when <paramref name="onLoadItemCallback"/> threw or a row
+        /// could not be read into <typeparamref name="TEntity"/>.
+        /// </remarks>
         /// <typeparam name="TEntity">Loaded entities type.</typeparam>
         /// <param name="command">Tik command executed to load.</param>
-        /// <param name="onLoadItemCallback">Callback called for each loaded !re row</param>
-        /// <param name="onExceptionCallback">Callback called when the router answers with an error (<c>!trap</c>): it receives the router's trap, classified as every command's trap is: a <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else a <see cref="TikCommandTrapException"/>. If <paramref name="onLoadItemCallback"/> throws, or a row cannot be read into <typeparamref name="TEntity"/>, the load is stopped as <see cref="ITikCommand.Cancel"/> stops it and this receives that exception itself (<see cref="ITikCommand.ExecuteWithCallback"/>).</param>
-        /// <param name="onDoneCallback">Callback called once when the load ends without an error: after the last row, or when <see cref="ITikCommand.Cancel"/> or the caller's own <see cref="ITikConnection.Close"/> stopped it. It is not called after an error, which reaches <paramref name="onExceptionCallback"/> instead; cleanup that must run on every ending belongs in both, or after <see cref="ITikCommand.CancelAndJoin()"/> on the calling thread.</param>
-        public static void LoadWithCallback<TEntity>(this ITikCommand command,
+        /// <param name="onLoadItemCallback">Called for each loaded row.</param>
+        /// <param name="cancellationToken">Stops the load.</param>
+        /// <returns>A task that ends when the load has ended.</returns>
+        public static Task LoadWithCallbackAsync<TEntity>(this ITikCommand command,
                     Action<TEntity> onLoadItemCallback,
-                    Action<Exception>? onExceptionCallback = null,
-                    Action? onDoneCallback = null)
+                    CancellationToken cancellationToken = default)
                     where TEntity : new()
         {
             Guard.ArgumentNotNull(command, nameof(command));
             SetReadHints<TEntity>(command);
             Guard.ArgumentNotNull(onLoadItemCallback, nameof(onLoadItemCallback));
 
-            command.ExecuteWithCallback(
-                reSentence => onLoadItemCallback(MaterializeOne<TEntity>(command, reSentence)),
-                trapSentence =>
-                {
-                    if (onExceptionCallback != null)
-                        onExceptionCallback(ToException(command, trapSentence));
-                },
-                () =>
-                {
-                    if (onDoneCallback != null)
-                        onDoneCallback();
-                });
+            return command.ExecuteWithCallbackAsync(
+                reSentence => onLoadItemCallback(MaterializeOne<TEntity>(command, reSentence)), cancellationToken);
         }
 
         /// <summary>
-        /// Starts asynchronous listening for changes in the entity list via the RouterOS <c>/listen</c> command.
-        /// Unlike <see cref="LoadWithCallback{TEntity}(ITikCommand, Action{TEntity}, Action{Exception}, Action)"/> which uses <c>/print</c>,
-        /// this method sends <c>!re</c> sentences only when the list changes — it never sends <c>!done</c>.
-        /// Stop by calling <see cref="ITikCommand.Cancel"/> or <see cref="ITikCommand.CancelAndJoin()"/>.
+        /// Listens for changes in the entity list via the RouterOS <c>/listen</c> command until
+        /// <paramref name="cancellationToken"/> stops it. Unlike
+        /// <see cref="LoadWithCallbackAsync{TEntity}(ITikCommand, Action{TEntity}, CancellationToken)"/>, which uses
+        /// <c>/print</c>, this method gets a row only when the list changes — it never ends by itself.
         /// When an item is deleted the router sends <c>=.dead=yes</c>; the optional <paramref name="onDeletedCallback"/>
         /// receives the <c>.id</c> of the deleted item instead of a deserialized entity.
         /// </summary>
@@ -155,25 +150,26 @@ namespace tik4net.Objects
         /// Rows that exist when the listen starts are not reported. The transports without server push (REST, the
         /// CLI family, WinBox native) emulate <c>/listen</c> by re-reading the table; they read it once before this
         /// call returns, so a change made after it returns is reported there too, and the call takes as long as
-        /// one read of the table. A failure of that read arrives through <paramref name="onExceptionCallback"/>;
-        /// the call does not throw it.
+        /// one read of the table. A failure of that read faults the returned task; the call does not throw it. The task
+        /// ends as <see cref="LoadWithCallbackAsync{TEntity}(ITikCommand, Action{TEntity}, CancellationToken)"/>'s does.
         /// </remarks>
         /// <typeparam name="TEntity">Entity type whose path was used to build the <c>/listen</c> command.</typeparam>
         /// <param name="command">Command with path ending in <c>/listen</c>.</param>
         /// <param name="onChangeCallback">Called for each changed item.</param>
         /// <param name="onDeletedCallback">Called with the deleted item's <c>.id</c> when <c>=.dead=yes</c> is received. Can be <c>null</c>.</param>
-        /// <param name="onExceptionCallback">Called when a <c>!trap</c> is received, with the router's trap, classified as every command's trap is: a <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else a <see cref="TikCommandTrapException"/>. If <paramref name="onChangeCallback"/> or <paramref name="onDeletedCallback"/> throws, or a row cannot be read into <typeparamref name="TEntity"/>, the listen is stopped as <see cref="ITikCommand.Cancel"/> stops it and this receives that exception itself (<see cref="ITikCommand.ExecuteWithCallback"/>).</param>
-        public static void LoadListenWithCallback<TEntity>(this ITikCommand command,
+        /// <param name="cancellationToken">Stops the listen.</param>
+        /// <returns>A task that ends when the listen has ended.</returns>
+        public static Task LoadListenWithCallbackAsync<TEntity>(this ITikCommand command,
             Action<TEntity> onChangeCallback,
             Action<string>? onDeletedCallback = null,
-            Action<Exception>? onExceptionCallback = null)
+            CancellationToken cancellationToken = default)
             where TEntity : new()
         {
             Guard.ArgumentNotNull(command, nameof(command));
             TikConnectionExtensions.SetHints(command, TikEntityMetadataCache.GetMetadata<TEntity>().LabelHints);
             Guard.ArgumentNotNull(onChangeCallback, nameof(onChangeCallback));
 
-            command.ExecuteWithCallback(
+            return command.ExecuteWithCallbackAsync(
                 reSentence =>
                 {
                     // RouterOS documents =.dead=yes but sends =.dead=true in practice — accept both
@@ -186,19 +182,8 @@ namespace tik4net.Objects
                     {
                         onChangeCallback(MaterializeOne<TEntity>(command, reSentence));
                     }
-                },
-                trapSentence =>
-                {
-                    if (onExceptionCallback != null)
-                        onExceptionCallback(ToException(command, trapSentence));
-                });
+                }, cancellationToken);
         }
-
-        // What a load's onExceptionCallback receives: the caller's own exception when the row callback (or the read of a row
-        // into the entity) threw and ended the load, else the router's trap classified as every command's trap is.
-        private static Exception ToException(ITikCommand command, ITikTrapSentence trap)
-            => TikCallbackEnding.RowCallbackExceptionOf(trap)
-               ?? TikTrapClassifier.ToException(TikTrapClassifier.Classify(trap.Message), command, trap);
 
         // The entity's read hints on a load command (TikEntityMetadata.ReadHints), set unconditionally: hints are a
         // function of the entity type, so a command reused for a second entity type gets that type's, and a hand-built

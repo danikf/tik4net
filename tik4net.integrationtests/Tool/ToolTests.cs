@@ -74,20 +74,19 @@ namespace tik4net.integrationtests
             const string HOST = "127.0.0.1";
 
             List<ToolPing> responseList = new List<ToolPing>();
-            Exception responseException = null;
 
-            ITikCommand pingCommand = Connection.LoadWithCallback<ToolPing>(
+            var pingCommand = CallbackRun.Start(ct => Connection.LoadWithCallbackAsync<ToolPing>(
                 ping => responseList.Add(ping), //read callback
-                exception => responseException = exception, //exception callback
+                ct,
                 Connection.CreateParameter("address", HOST),
                 Connection.CreateParameter("count", "1"),
-                Connection.CreateParameter("size", "64"));
+                Connection.CreateParameter("size", "64")));
 
-            WaitUntil(() => responseList.Count > 0 || responseException != null, TimeSpan.FromSeconds(2));
+            WaitUntil(() => responseList.Count > 0 || pingCommand.Error != null, TimeSpan.FromSeconds(2));
 
             // Carry the exception itself: a bare "Assert.IsNull failed" once left a MAC-Telnet failure with
             // nothing to diagnose it by.
-            Assert.IsNull(responseException, responseException?.ToString());
+            Assert.IsNull(pingCommand.Error, pingCommand.Error?.ToString());
             Assert.AreEqual(responseList.Count, 1);
             Assert.AreEqual(responseList.Single().Host, HOST);
         }
@@ -103,19 +102,18 @@ namespace tik4net.integrationtests
         {
             EnsureCapability(TikConnectionCapability.Listen, "async torch");
             var rows = new List<ITikReSentence>();
-            ITikTrapSentence trap = null;
             var cmd = Connection.CreateCommandAndParameters("/tool/torch",
                 "interface", TestConstants.Interface, "duration", "3");
-            cmd.ExecuteWithCallback(row => { lock (rows) rows.Add(row); }, error => trap = error);
+            var torch = CallbackRun.Start(ct => cmd.ExecuteWithCallbackAsync(row => { lock (rows) rows.Add(row); }, ct));
             try
             {
-                WaitUntil(() => { lock (rows) return rows.Count > 0 || trap != null; }, TimeSpan.FromSeconds(5));
-                Assert.IsNull(trap, trap?.Message);
+                WaitUntil(() => { lock (rows) return rows.Count > 0 || torch.Error != null; }, TimeSpan.FromSeconds(5));
+                Assert.IsNull(torch.Error, torch.Error?.Message);
                 lock (rows) Assert.IsTrue(rows.Count > 0, "torch reported nothing on " + TestConstants.Interface);
             }
             finally
             {
-                try { cmd.Cancel(); } catch { /* best-effort */ }
+                torch.Stop();
             }
         }
 
@@ -156,13 +154,12 @@ namespace tik4net.integrationtests
             const int PastTheCutOff = 7;
 
             var responseList = new List<ToolPing>();
-            Exception responseException = null;
 
-            ITikCommand pingCommand = Connection.LoadWithCallback<ToolPing>(
+            var pingCommand = CallbackRun.Start(ct => Connection.LoadWithCallbackAsync<ToolPing>(
                 ping => { lock (responseList) responseList.Add(ping); },
-                exception => responseException = exception,
+                ct,
                 Connection.CreateParameter("address", HOST),
-                Connection.CreateParameter("count", COUNT.ToString()));
+                Connection.CreateParameter("count", COUNT.ToString())));
 
             try
             {
@@ -176,7 +173,7 @@ namespace tik4net.integrationtests
                 List<ToolPing> snapshot;
                 lock (responseList) { afterTen = responseList.Count; snapshot = responseList.ToList(); }
 
-                Assert.IsNull(responseException, "the monitor reported an error");
+                Assert.IsNull(pingCommand.Error, "the monitor reported an error: " + pingCommand.Error);
 
                 if (DeliversMonitorRowsLive())
                 {
@@ -204,7 +201,7 @@ namespace tik4net.integrationtests
             }
             finally
             {
-                try { pingCommand.Cancel(); } catch { /* best-effort: the assert above is the result */ }
+                pingCommand.Stop();   // the assert above is the result
             }
         }
 
@@ -228,13 +225,10 @@ namespace tik4net.integrationtests
             const int COUNT = 15;
 
             int rows = 0;
-            Exception error = null;
-            var done = new ManualResetEventSlim(false);
-            ITikCommand ping = Connection.CreateCommand("/ping",
+            var pingCommand = Connection.CreateCommand("/ping",
                 Connection.CreateParameter("address", "127.0.0.1"),
                 Connection.CreateParameter("count", COUNT.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            ping.ExecuteWithCallback(_ => Interlocked.Increment(ref rows),
-                trap => error = new Exception(trap.Message), () => done.Set());
+            var ping = CallbackRun.Start(ct => pingCommand.ExecuteWithCallbackAsync(_ => Interlocked.Increment(ref rows), ct));
 
             long crudMs = -1;
             Thread crud = null;
@@ -254,7 +248,7 @@ namespace tik4net.integrationtests
                 Thread.Sleep(200);
 
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                ping.CancelAndJoin();
+                Assert.IsTrue(ping.Stop(TimeSpan.FromSeconds(COUNT + 10)), "the cancelled ping never ended");
                 long cancelMs = sw.ElapsedMilliseconds;
                 Assert.IsTrue(crud.Join(TimeSpan.FromSeconds(COUNT + 10)), "the queued command never finished");
                 int delivered = Volatile.Read(ref rows);
@@ -264,13 +258,13 @@ namespace tik4net.integrationtests
                 Assert.IsTrue(crudMs < 1200 + 1000,
                     $"the queued command waited {crudMs} ms: the cancelled ping still held the connection");
                 Assert.IsTrue(delivered < COUNT, $"the ping ran to its count ({delivered} rows)");
-                Assert.IsTrue(done.Wait(2000), "a cancelled monitor ends in onDone");
-                Assert.IsNull(error, error?.Message);
-                Assert.IsFalse(ping.IsRunning);
+                Assert.AreEqual(System.Threading.Tasks.TaskStatus.Canceled, ping.Task.Status,
+                    "a cancelled monitor ends as cancelled: " + ping.Error?.Message);
+                Assert.IsFalse(pingCommand.IsRunning);
             }
             finally
             {
-                try { ping.Cancel(); } catch { }
+                ping.Stop();
                 crud?.Join(TimeSpan.FromSeconds(COUNT + 10));
             }
         }
@@ -287,22 +281,21 @@ namespace tik4net.integrationtests
             int MAX_CNT = DeliversMonitorRowsLive() ? 100 : 10;
 
             List<ToolPing> responseList = new List<ToolPing>();
-            Exception responseException = null;
 
-            ITikCommand pingCommand = Connection.LoadWithCallback<ToolPing>(
+            var pingCommand = CallbackRun.Start(ct => Connection.LoadWithCallbackAsync<ToolPing>(
                 ping => responseList.Add(ping), //read callback
-                exception => responseException = exception, //exception callback
+                ct,
                 Connection.CreateParameter("address", HOST),
                 Connection.CreateParameter("count", MAX_CNT.ToString()),
-                Connection.CreateParameter("size", "64"));
+                Connection.CreateParameter("size", "64")));
 
             // Close mid-ping: once it answers (the old fixed 2 s is the budget).
-            WaitUntil(() => responseList.Count > 0 || responseException != null, TimeSpan.FromSeconds(2));
+            WaitUntil(() => responseList.Count > 0 || pingCommand.Error != null, TimeSpan.FromSeconds(2));
             Connection.Close();
-            Thread.Sleep(1500);
+            Assert.IsTrue(pingCommand.Ended(TimeSpan.FromSeconds(15)), "the close did not end the ping");
 
             Assert.IsTrue(!Connection.IsOpened);
-            Assert.IsNull(responseException, responseException?.ToString());
+            Assert.IsNull(pingCommand.Error, pingCommand.Error?.ToString());
             Assert.IsTrue(responseList.Count < MAX_CNT);
             Assert.IsTrue(!responseList.Any(ping => ping.Host != HOST));
 
@@ -468,12 +461,9 @@ namespace tik4net.integrationtests
                 "address", IP,
                 "count", "1");
 
-            bool wasAborted;
-            string abortReason;
-            var result = cmd.ExecuteListWithDuration(TimeSpan.FromSeconds(30), out wasAborted, out abortReason);
+            // A command that finishes naturally via !done is not aborted: no TikCommandAbortException.
+            var result = cmd.ExecuteListWithDuration(TimeSpan.FromSeconds(30));
 
-            Assert.IsFalse(wasAborted, "wasAborted must be false when command finishes naturally via !done");
-            Assert.IsNull(abortReason);
             Assert.IsTrue(result.Any());
         }
 

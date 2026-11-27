@@ -8,19 +8,10 @@ namespace tik4net
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <c>ExecuteAsync</c> ended in <c>Async</c> and returned <c>void</c>. It started the command and called
-    /// back on a background thread — there was nothing to <c>await</c> — while <see cref="ITikCommandAsync"/>
-    /// on the same object offers <c>ExecuteListAsync</c>, <c>ExecuteScalarAsync</c> and friends, which return
-    /// a <see cref="System.Threading.Tasks.Task"/> and mean what the suffix says. Both arrived in one
-    /// completion list, so a caller typing <c>cmd.Execute</c> saw the two side by side with no way to tell
-    /// which one <c>await</c> works on.
-    /// </para>
-    /// <para>
-    /// This is <c>[Obsolete(..., error: true)]</c> rather than a warning for the same reason the mapper's
-    /// <c>LoadAsync</c> is (see <c>TikCallbackLoadObsoleteExtensions</c>): the old name now denotes a
-    /// <b>different kind of method</b>. A warning is right when the call still does what the caller expects.
-    /// Here somebody writing <c>ExecuteAsync</c> in 4.0 is reaching for the awaitable one, and letting that
-    /// compile would hand them a background callback they will not await.
+    /// <c>ExecuteAsync(onRow, onError, onDone)</c> returned <c>void</c> and reported its ending through two more
+    /// callbacks. Its successor, <see cref="ITikCommand.ExecuteWithCallbackAsync"/>, takes the row callback and a
+    /// <see cref="System.Threading.CancellationToken"/> and returns the <see cref="System.Threading.Tasks.Task"/> that
+    /// ends with the run, so the old call shape cannot be kept.
     /// </para>
     /// <para>
     /// It is an extension method rather than a member, so that <see cref="ITikCommand"/> — an interface
@@ -30,16 +21,19 @@ namespace tik4net
     public static class TikCommandCallbackObsoleteExtensions
     {
         private const string Message =
-            "Renamed to ExecuteWithCallback. It is not awaitable — it starts the command and calls you back "
-            + "on a background thread. For the Task-based API use ExecuteListAsync/ExecuteScalarAsync and "
-            + "friends (ITikCommandAsync).";
+            "Renamed to ExecuteWithCallbackAsync(onRow, cancellationToken): it calls you back on a background thread "
+            + "for each row, and its Task ends when the run does; cancel the token to stop it.";
 
-        /// <inheritdoc cref="ITikCommand.ExecuteWithCallback"/>
+        /// <summary>The 3.x name of <see cref="ITikCommand.ExecuteWithCallbackAsync"/>.</summary>
+        /// <param name="command">Unused.</param>
+        /// <param name="oneResponseCallback">Unused.</param>
+        /// <param name="errorCallback">Unused.</param>
+        /// <param name="onDoneCallback">Unused.</param>
         [Obsolete(Message, true)]
         public static void ExecuteAsync(this ITikCommand command,
             Action<ITikReSentence> oneResponseCallback,
             Action<ITikTrapSentence>? errorCallback = null,
             Action? onDoneCallback = null)
-            => command.ExecuteWithCallback(oneResponseCallback, errorCallback, onDoneCallback);
+            => throw new NotSupportedException(Message);
     }
 }

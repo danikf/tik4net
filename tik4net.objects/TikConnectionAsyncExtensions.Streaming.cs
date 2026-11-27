@@ -77,7 +77,9 @@ namespace tik4net.Objects
 
             var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
             var command = TikConnectionExtensions.CreateLoadCommandWithFilter<TEntity>(connection, parameters);
-            var sentences = command.ExecuteListUntilDoneAsync(timeout, cancellationToken);
+            var sentences = (timeout.HasValue
+                ? command.ExecuteListUntilDoneAsync(timeout.Value, cancellationToken)
+                : command.ExecuteListUntilDoneAsync(cancellationToken));
             return TikObjectsCommandAsyncExtensions.MaterializeStream<TEntity>(command, sentences,
                 entity => TikConnectionExtensions.RegisterSnapshots(connection, new[] { entity }, metadata, command),
                 cancellationToken);

@@ -179,11 +179,13 @@ namespace tik4net.unittests.Connection
             string? deletedId = null;
             IpAddress? changed = null;
             var got = new ManualResetEventSlim(false);
-            var cmd = conn.LoadListenWithCallback<IpAddress>(
+            using var cts = new CancellationTokenSource();
+            var run = conn.LoadListenWithCallbackAsync<IpAddress>(
                 row => { changed = row; got.Set(); },
-                id => { deletedId = id; got.Set(); });
+                id => { deletedId = id; got.Set(); }, cts.Token);
             Assert.IsTrue(got.Wait(TimeSpan.FromSeconds(10)), "the row reached no callback");
-            cmd.CancelAndJoin();
+            cts.Cancel();
+            Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(10)));
 
             Assert.AreEqual(deleted ? "*1" : null, deletedId);
             Assert.AreEqual(!deleted, changed != null);

@@ -1,11 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace tik4net
 {
     /// <summary>
     /// Provides ADO.NET like api to mikrotik router. Should be used inside of opened <seealso cref="ITikConnection"/>.
     /// </summary>
+    /// <remarks>
+    /// The members come in five groups: the command's state, its parameters, the one-shot executes
+    /// (<see cref="ExecuteNonQuery"/>, <c>ExecuteScalar*</c>, <c>ExecuteSingleRow*</c>, <see cref="ExecuteList"/>), the
+    /// bounded reads (<see cref="ExecuteListWithDuration"/>, <c>ExecuteListUntilDone</c>), and the monitor
+    /// (<see cref="ExecuteWithCallbackAsync"/>, whose task ends with the run and whose token stops it). The overloads of a
+    /// group answer the same way on every transport. The Task-based twins are the <c>Execute*Async</c> extension methods
+    /// (<see cref="TikCommandAsyncExtensions"/>).
+    /// </remarks>
     /// <seealso cref="ITikConnection"/>
     /// <seealso cref="ITikConnection.CreateCommand()"/>
     /// <seealso cref="TikCommandTrapException"/>
@@ -14,14 +24,9 @@ namespace tik4net
     public interface ITikCommand
     {
         /// <summary>
-        /// The connection that created the command. Assigning a different connection is not supported; the setter refuses
-        /// one the command cannot run on (a binary-API command takes only an API connection, a command of the other
-        /// transports only one of theirs), a null, and any change while the command runs. The running check comes first.
+        /// The connection that created the command, and the only one it runs on. It is fixed when the command is created.
         /// </summary>
-        /// <exception cref="InvalidOperationException">Set while the command runs (<see cref="IsRunning"/>).</exception>
-        /// <exception cref="ArgumentNullException">Set to null.</exception>
-        /// <exception cref="ArgumentException">Set to a connection the command cannot run on.</exception>
-        ITikConnection Connection { get; set; }
+        ITikConnection Connection { get; }
 
         /// <summary>
         /// Command sent to the router, in MikroTik API format — usually just the path and verb
@@ -44,12 +49,11 @@ namespace tik4net
 
         /// <summary>
         /// True when command is already running: from the start of an execute until it returns, and for
-        /// <see cref="ExecuteWithCallback"/> until the monitor ends, however it ends (done, error, cancel, connection
+        /// <see cref="ExecuteWithCallbackAsync"/> until the run ends, however it ends (done, error, cancel, connection
         /// lost). A second execute while the command runs throws <see cref="InvalidOperationException"/> on every
-        /// transport, and so does a change of <see cref="CommandText"/> or <see cref="Connection"/>.
+        /// transport, and so does a change of <see cref="CommandText"/>.
         /// </summary>
-        /// <seealso cref="ExecuteWithCallback"/>
-        /// <seealso cref="Cancel"/>
+        /// <seealso cref="ExecuteWithCallbackAsync"/>
         bool IsRunning { get; }
 
         /// <summary>
@@ -91,7 +95,7 @@ namespace tik4net
 
         /// <summary>
         /// Executes given <see cref="CommandText"/> on router and ensures that operation returns one value (=ret parameter) or single value in single !re row, which is returned as result.
-        /// An unformatted parameter of a <c>print</c> is a filter, as through <see cref="ExecuteList()"/>, unless the parameters name one of print's own arguments (<c>count-only</c>, <c>detail</c>, …).
+        /// An unformatted parameter of a <c>print</c> is a filter, as through <see cref="ExecuteList"/>, unless the parameters name one of print's own arguments (<c>count-only</c>, <c>detail</c>, …).
         /// </summary>
         /// <remarks>
         /// On a one-row answer with no <c>=ret=</c> the value is the row's one field other than <c>.id</c> and <c>.tag</c>;
@@ -163,17 +167,23 @@ namespace tik4net
         /// Useful to return one value from one selected row (for example .id of searched record).
         /// </summary>
         /// <remarks>
-        /// To name a field without a default, pass <c>null</c>: <c>ExecuteScalarOrDefault(null, target)</c>.
+        /// To name a field without a default, pass <c>null</c>: <c>ExecuteScalarOrDefault(null, target)</c>. A
+        /// <c>null</c> <paramref name="target"/> reads the row's one value field, as <see cref="ExecuteScalarOrDefault(string)"/>
+        /// does; the async <c>ExecuteScalarOrDefaultAsync(defaultValue, target)</c> takes the same two arguments.
         /// </remarks>
         /// <param name="defaultValue">Value returned when matching record was not found, or when the row the router returned has no <paramref name="target"/> field; <c>null</c> for none.</param>
-        /// <param name="target">Name of returned field.</param>
+        /// <param name="target">Name of returned field, or <c>null</c> for the row's one value field (see <see cref="ExecuteScalar()"/>).</param>
         /// <returns>Value returned by router or <paramref name="defaultValue"/>.</returns>
         /// <inheritdoc cref="ExecuteScalarOrDefault()" path="/exception"/>
-        string? ExecuteScalarOrDefault(string? defaultValue, string target);
+        string? ExecuteScalarOrDefault(string? defaultValue, string? target);
 
         /// <summary>
-        /// Executes given <see cref="CommandText"/> on router and ensures that operation returns exactly one row (1x !re and 1x !done) as result.        
+        /// Executes given <see cref="CommandText"/> on router and ensures that operation returns exactly one row (1x !re and 1x !done) as result.
         /// </summary>
+        /// <remarks>
+        /// The row is the one <see cref="ExecuteList"/> answers: a <c>get</c>'s unformatted parameters are sent as values and
+        /// its <c>=ret=</c> is read into the row, on every transport.
+        /// </remarks>
         /// <returns>Content of !re sentence.</returns>
         /// <exception cref="InvalidOperationException">Connection or command text not set. Command is already running. Connection is not opened. Invalid response from API.</exception>
         /// <exception cref="TikCommandTrapException">!trap returned from API call.</exception>
@@ -200,43 +210,29 @@ namespace tik4net
         /// <summary>
         /// Executes given <see cref="CommandText"/> on router and returns all result sentences (all !re sentences) as result.
         /// </summary>
+        /// <param name="proplistFields">The fields to return, sent as one <c>.proplist</c> parameter; every transport
+        /// returns only these. None (<c>ExecuteList()</c>) returns every field the router prints.</param>
         /// <returns>List of !re sentences</returns>
         /// <remarks>
-        /// The rows are read in full before the method returns: the result is a materialised list behind the
-        /// <c>IEnumerable&lt;T&gt;</c>, so enumerating it twice sends nothing twice.
+        /// The rows are read in full before the method returns, so enumerating or indexing the list sends nothing.
         /// <para>A <c>get</c> answers with one row of one field, named after its <c>value-name</c>, or <c>ret</c> — the
         /// whole row as one <c>as-value</c> string — without one; a row that is not there, or a field it leaves unset,
         /// is no rows. The same on every transport: the binary API, which puts the value in the <c>!done</c>'s
         /// <c>=ret=</c>, is read into that row. An unformatted parameter of a <c>get</c> is sent as a value
         /// (<c>=value-name=name</c>), of any other read as a filter.</para>
         /// </remarks>
-        /// <exception cref="InvalidOperationException">Connection or command text not set. Command is already running. Connection is not opened. Invalid response from API.</exception>
-        /// <exception cref="TikCommandTrapException">!trap returned from API call.</exception>
-        /// <exception cref="TikCommandFatalException">!fatal returned from API call.</exception>
-        /// <exception cref="TikCommandUnexpectedResponseException">Unexpected response from mikrotik (multiple returned rows, missing !done row etc.)</exception>
-        /// <exception cref="TikNoSuchCommandException">Invalid mikrotik command (syntax error). Mikrotik API message: 'no such command'</exception>
-        IEnumerable<ITikReSentence> ExecuteList();
-
-        /// <summary>
-        /// Executes given <see cref="CommandText"/> on router and returns all result sentences (all !re sentences) as result.
-        /// </summary>
-        /// <param name="proplistFields">The fields to return, sent as one <c>.proplist</c> parameter; every transport returns only these.</param>
-        /// <returns>List of !re sentences</returns>
-        /// <remarks>
-        /// The rows are read in full before the method returns: the result is a materialised list behind the
-        /// <c>IEnumerable&lt;T&gt;</c>, so enumerating it twice sends nothing twice.
-        /// </remarks>
+        /// <exception cref="ArgumentNullException"><paramref name="proplistFields"/> is null.</exception>
         /// <exception cref="ArgumentException">The command already has its own <c>.proplist</c> parameter: name the fields there or here, not both. Thrown before anything is sent.</exception>
         /// <exception cref="InvalidOperationException">Connection or command text not set. Command is already running. Connection is not opened. Invalid response from API.</exception>
         /// <exception cref="TikCommandTrapException">!trap returned from API call.</exception>
         /// <exception cref="TikCommandFatalException">!fatal returned from API call.</exception>
         /// <exception cref="TikCommandUnexpectedResponseException">Unexpected response from mikrotik (multiple returned rows, missing !done row etc.)</exception>
         /// <exception cref="TikNoSuchCommandException">Invalid mikrotik command (syntax error). Mikrotik API message: 'no such command'</exception>
-        IEnumerable<ITikReSentence> ExecuteList(params string[] proplistFields);
+        IList<ITikReSentence> ExecuteList(params string[] proplistFields);
 
         /// <summary>
         /// Executes given <see cref="CommandText"/> on router and returns all result sentences (all !re sentences) which are returned during <paramref name="duration"/>.
-        /// After this period, command is automatically stopped via <see cref="CancelAndJoin()"/>.
+        /// After this period, the command is cancelled on the router and the read waits until it has stopped.
         /// Throws <see cref="TikCommandAbortException"/> if command is aborted before <paramref name="duration"/>.
         /// Returns data if command ends before <paramref name="duration"/> (!done received).
         /// </summary>
@@ -246,36 +242,41 @@ namespace tik4net
         /// A command that ends earlier (<c>!done</c>, <c>!trap</c> or a lost connection) returns as soon as it ends.
         /// <para>
         /// A router error or a lost connection ends the read with <see cref="TikCommandAbortException"/>, whose message is
-        /// the router's trap message or the connection's reason, and whose <see cref="Exception.InnerException"/> is the
+        /// the router's trap message or the connection's reason, whose <see cref="Exception.InnerException"/> is the
         /// cause: the classified trap (<see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/>, … or
-        /// <see cref="TikCommandTrapException"/>), or a <see cref="TikCommandFatalException"/>.
+        /// <see cref="TikCommandTrapException"/>), or a <see cref="TikCommandFatalException"/>, and whose
+        /// <see cref="TikCommandAbortException.ReceivedRows"/> are the rows read before it. Catch it to keep a partial
+        /// result.
         /// </para></remarks>
         /// <exception cref="InvalidOperationException">Connection or command text not set. Command is already running. Connection is not opened. Invalid response from API.</exception>
         /// <exception cref="TikCommandAbortException">The router answered with an error, or the connection was lost, before the
-        /// duration ran out; the cause is the <see cref="Exception.InnerException"/>.</exception>
+        /// duration ran out; the cause is the <see cref="Exception.InnerException"/>, the rows read before it are
+        /// <see cref="TikCommandAbortException.ReceivedRows"/>.</exception>
         /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport does not declare <see cref="TikConnectionCapability.Streaming"/>.</exception>
-        IEnumerable<ITikReSentence> ExecuteListWithDuration(TimeSpan duration);
+        IList<ITikReSentence> ExecuteListWithDuration(TimeSpan duration);
 
         /// <summary>
-        /// Executes given <see cref="CommandText"/> on router and returns all result sentences (all !re sentences) which are returned during <paramref name="duration"/>.
-        /// After this period, command is automatically stopped via <see cref="CancelAndJoin()"/>.
-        /// Don't throw any exception if command is aborted before <paramref name="duration"/>. Returns <paramref name="wasAborted"/>=true instead (useful if incomplete result is still expected).
-        /// Returns data if command ends before <paramref name="duration"/> (!done received).
+        /// Executes given <see cref="CommandText"/> on router and returns all result sentences collected until the router sends <c>!done</c>,
+        /// however long that takes.
+        /// Unlike <see cref="ExecuteListWithDuration(TimeSpan)"/>, this method does NOT send <c>/cancel</c> — it is intended for commands that terminate themselves
+        /// (e.g. <c>/tool/traceroute count=N</c>, <c>/tool/ping count=N</c>).
         /// </summary>
-        /// <param name="duration">How long will method wait for results. A negative value is zero.</param>
-        /// <param name="wasAborted">If command has been terminated before <paramref name="duration"/>.</param>
-        /// <param name="abortReason">
-        /// Detail info if <paramref name="wasAborted"/> is true: the router's own <c>!trap</c> message, or the reason
-        /// the connection was lost, whichever ended the command. <b>Null when the command was not aborted</b> —
-        /// there is no reason to give — so read it only after testing <paramref name="wasAborted"/>.
-        /// </param>
-        /// <returns>List of !re sentences read.</returns>
-        /// <remarks>If no error occurs, calling this method blocks calling thread for <paramref name="duration"/>.
-        /// A command that ends earlier (<c>!done</c>, <c>!trap</c> or a lost connection) returns as soon as it ends.</remarks>
-        IEnumerable<ITikReSentence> ExecuteListWithDuration(TimeSpan duration, out bool wasAborted, out string? abortReason);
+        /// <remarks>
+        /// <see cref="ExecuteListUntilDone(TimeSpan)"/> with <see cref="System.Threading.Timeout.InfiniteTimeSpan"/>. Off the
+        /// binary API the read is the transport's print of the command, which ends when the command does.
+        /// </remarks>
+        /// <returns>List of all <c>!re</c> sentences received before <c>!done</c>.</returns>
+        /// <exception cref="InvalidOperationException">Connection or command text not set. Command is already running.</exception>
+        /// <exception cref="TikCommandTrapException">The router answered with an error (<c>!trap</c>), classified as on every
+        /// other read: <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or
+        /// <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else the base type.</exception>
+        /// <exception cref="TikCommandFatalException">The connection was lost (or the router ended the session) before the
+        /// command finished.</exception>
+        IList<ITikReSentence> ExecuteListUntilDone();
 
         /// <summary>
-        /// Executes given <see cref="CommandText"/> on router and returns all result sentences collected until the router sends <c>!done</c>.
+        /// Executes given <see cref="CommandText"/> on router and returns all result sentences collected until the router sends <c>!done</c>,
+        /// or throws when <paramref name="timeout"/> elapses first.
         /// Unlike <see cref="ExecuteListWithDuration(TimeSpan)"/>, this method does NOT send <c>/cancel</c> — it is intended for commands that terminate themselves
         /// (e.g. <c>/tool/traceroute count=N</c>, <c>/tool/ping count=N</c>).
         /// </summary>
@@ -288,66 +289,82 @@ namespace tik4net
         /// exception comes when it has, leaving the terminal in step; under
         /// <see cref="TikCancellationMode.AbandonAndClose"/> it comes at the deadline and the connection is closed. A
         /// custom transport without <see cref="TikConnectionCapability.AsyncCommands"/> cannot be interrupted, so there
-        /// the timeout is not honoured and the call is <see cref="ExecuteList()"/>.
+        /// the timeout is not honoured and the call is <see cref="ExecuteList"/>.
         /// <para>Over REST a deadline on a command that never ends (<c>/tool/torch</c>) leaves that user and source address with no
         /// answer from the router for about a minute, new connections included: it is the router's session, not the client's.
         /// Give such a command a <c>duration</c> where the next request cannot wait.</para>
         /// </remarks>
         /// <param name="timeout">
-        /// Optional safety timeout. If the command has not ended within this period it is cancelled and
-        /// <see cref="TikCommandAbortException"/> is thrown. Pass <c>null</c> to wait indefinitely; a negative value is zero.
+        /// Safety timeout: positive, or <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> to wait as
+        /// <see cref="ExecuteListUntilDone()"/> does. If the command has not ended within this period it is cancelled and
+        /// <see cref="TikCommandAbortException"/> is thrown.
         /// </param>
         /// <returns>List of all <c>!re</c> sentences received before <c>!done</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeout"/> is zero, or negative and not infinite.
+        /// Thrown before anything is sent.</exception>
         /// <exception cref="InvalidOperationException">Connection or command text not set. Command is already running.</exception>
         /// <exception cref="TikCommandTrapException">The router answered with an error (<c>!trap</c>), classified as on every
         /// other read: <see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/> or
         /// <see cref="TikAlreadyHaveSuchItemException"/> where the message says so, else the base type.</exception>
-        /// <exception cref="TikCommandAbortException">Command did not finish within <paramref name="timeout"/>.</exception>
+        /// <exception cref="TikCommandAbortException">Command did not finish within <paramref name="timeout"/>; on the binary
+        /// API its <see cref="TikCommandAbortException.ReceivedRows"/> are the rows read until then.</exception>
         /// <exception cref="TikCommandFatalException">The connection was lost (or the router ended the session) before the
         /// command finished.</exception>
-        IEnumerable<ITikReSentence> ExecuteListUntilDone(TimeSpan? timeout = null);
+        IList<ITikReSentence> ExecuteListUntilDone(TimeSpan timeout);
 
         /// <summary>
-        /// Calls given <see cref="CommandText"/> to router. Response is returned via <paramref name="oneResponseCallback"/> callback when it is read from mikrotik (for tag, which has been dynamically assigned).
-        /// REMARKS: <paramref name="oneResponseCallback"/> is called from another NON-GUI thread. If you want to show response in UI,
-        /// you should use some kind of synchronization like BeginInvoke in WinForms or SynchronizationContext. You can not touch UI controls directly without it.
+        /// Runs <see cref="CommandText"/> on the router as a monitor: each row the command returns is passed to
+        /// <paramref name="onRow"/> as it arrives, and the returned task ends when the run does.
         /// </summary>
         /// <remarks>
-        /// It returns <c>void</c>: it starts the command on a background thread and calls you back, and you stop it
-        /// with <see cref="Cancel"/> or <see cref="CancelAndJoin()"/>. The Task-based commands are the
-        /// <c>Execute*Async</c> extension methods (<c>ExecuteListAsync</c>, <c>ExecuteScalarAsync</c>, … — see
-        /// <c>ITikCommandAsync</c>), each taking a <see cref="System.Threading.CancellationToken"/> and gated on
-        /// <see cref="TikConnectionCapability.AsyncCommands"/>. The O/R mapper's equivalents are
-        /// <c>LoadWithCallback</c> / <c>LoadListenWithCallback</c>.
         /// <para>
-        /// The command runs until it ends by itself, until <see cref="Cancel"/>, or until the connection ends, however long
-        /// it stays quiet: <see cref="ITikConnection.ReceiveTimeout"/> does not apply to it, on any transport. A
-        /// <c>/listen</c> on a table nobody changes keeps listening. A connection lost under it reaches
-        /// <paramref name="errorCallback"/>; on the binary API, TCP keepalive finds a router that went away without
-        /// closing the socket, about two minutes after its last byte.
+        /// The run goes on until the command ends by itself, until <paramref name="cancellationToken"/> is cancelled, or
+        /// until the connection ends, however long it stays quiet: <see cref="ITikConnection.ReceiveTimeout"/> does not
+        /// apply to it, on any transport. A <c>/listen</c> on a table nobody changes keeps listening. On the binary API,
+        /// TCP keepalive finds a router that went away without closing the socket, about two minutes after its last byte.
         /// </para>
         /// <para>
-        /// <b>A callback that throws</b> is handled the same way on every transport. An exception from
-        /// <paramref name="oneResponseCallback"/> ends the command: it is stopped as <see cref="Cancel"/> stops it, so the
-        /// connection stays usable, no further row is delivered, and <paramref name="errorCallback"/> receives one trap whose
-        /// <see cref="ITikTrapSentence.Message"/> begins <c>The row callback threw</c> and names the exception's type and
-        /// message; <paramref name="onDoneCallback"/> is not called. An exception from <paramref name="errorCallback"/> or
-        /// <paramref name="onDoneCallback"/>, which come last, is caught, since the command has already ended; the wire trace
-        /// (<see cref="tik4net.Diagnostics.TikWireTrace"/>, channel <c>callback</c>) records each one with its stack trace.
-        /// Neither reaches the transport's thread.
+        /// <b>Stopping.</b> Cancel the token, from any thread, <paramref name="onRow"/> included: the router is asked to
+        /// stop the command (the binary API sends <c>/cancel</c>, WinBox native the window's cancel command, a polled
+        /// monitor stops before its next poll, a monitor the CLI transports stream — <c>ping</c>, <c>traceroute</c> — is
+        /// interrupted with Ctrl-C), no further row reaches <paramref name="onRow"/>, and the task ends once the command
+        /// has stopped. The token is the caller's own, created before the call, so a callback that stops its own run
+        /// ("stop after the first N rows") needs nothing the call returns:
+        /// <code>
+        /// using var cts = new CancellationTokenSource();
+        /// int n = 0;
+        /// await command.ExecuteWithCallbackAsync(row => { if (++n == 3) cts.Cancel(); }, cts.Token);
+        /// </code>
+        /// A token cancelled already sends nothing.
+        /// </para>
+        /// <para>
+        /// <b>How the task ends</b>, the same on every transport: it completes when the command ended by itself, or when
+        /// the caller closed the connection; it is cancelled (<see cref="OperationCanceledException"/>) when the token
+        /// stopped it; it faults with the router's error, classified as every read throws it
+        /// (<see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/>, … or
+        /// <see cref="TikCommandTrapException"/>), with <see cref="TikCommandFatalException"/> for a lost connection, and
+        /// with the exception itself when <paramref name="onRow"/> threw. A callback that throws stops the run as a cancel
+        /// does, so the connection stays usable. A cancel the router never answers faults the task with that failure
+        /// (<see cref="TikConnectionReceiveTimeoutException"/>). When the task ends the command no longer runs, so it may
+        /// be run again at once.
+        /// </para>
+        /// <para>
+        /// <paramref name="onRow"/> runs on the transport's thread, not the caller's. The code after the <c>await</c>
+        /// resumes on the caller's context as any <c>await</c> does; on <c>net8.0</c>, <c>ExecuteMonitorAsync</c>
+        /// (<c>TikCommandStreamingExtensions</c>) hands the rows to an <c>await foreach</c>, whose body runs there too. To
+        /// wait synchronously, <c>GetAwaiter().GetResult()</c> or <c>Wait(timeout)</c> the task. The O/R mapper's typed
+        /// form is <c>LoadWithCallbackAsync</c> / <c>LoadListenWithCallbackAsync</c>.
         /// </para>
         /// </remarks>
-        /// <param name="oneResponseCallback">Callback called periodically when response sentence is read from mikrotik.</param>
-        /// <param name="errorCallback">Callback called once when the command ends with an error: the router's error, a lost
-        /// connection, or an exception from <paramref name="oneResponseCallback"/>. <paramref name="onDoneCallback"/> is not
-        /// called after it.</param>
-        /// <param name="onDoneCallback">Callback called once when the command ends without an error: it finished, or
-        /// <see cref="Cancel"/> stopped it, or the caller closed the connection. It is not called after an error, which is reported to
-        /// <paramref name="errorCallback"/> instead, so cleanup that must run on every ending belongs in both callbacks, or
-        /// after <see cref="CancelAndJoin()"/> on the calling thread. The same on every transport.</param>
-        /// <seealso cref="Cancel"/>
-        /// <seealso cref="ITikReSentence"/>
-        void ExecuteWithCallback(Action<ITikReSentence> oneResponseCallback, Action<ITikTrapSentence>? errorCallback = null, Action? onDoneCallback = null);
+        /// <param name="onRow">Called for each row, on the transport's thread.</param>
+        /// <param name="cancellationToken">Stops the run.</param>
+        /// <returns>A task that ends when the run has ended.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="onRow"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">Command text not set, or the command is already running. Thrown by
+        /// the call, before anything is sent.</exception>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport does not declare
+        /// <see cref="TikConnectionCapability.Listen"/>. Thrown by the call.</exception>
+        Task ExecuteWithCallbackAsync(Action<ITikReSentence> onRow, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Adds new instance of parameter to <see cref="Parameters"/> list. Type of parameter is resolved from parameter name or from command type.
@@ -374,7 +391,7 @@ namespace tik4net
         /// <param name="name">Parameter name.</param>
         /// <param name="value">Parameter value</param>
         /// <returns>Command - builder pattern.</returns>
-        ITikCommand WithParameter(string name, string value);
+        ITikCommand WithParameter(string name, string? value);
 
         /// <summary>
         /// Adds new instance of parameter to <see cref="Parameters"/> list with specified <paramref name="parameterFormat"/>.
@@ -383,7 +400,7 @@ namespace tik4net
         /// <param name="value">Parameter value</param>
         /// <param name="parameterFormat">How will be parameter formatted in mikrotik command.</param>
         /// <returns>Command - builder pattern.</returns>
-        ITikCommand WithParameter(string name, string value, TikCommandParameterFormat parameterFormat);
+        ITikCommand WithParameter(string name, string? value, TikCommandParameterFormat parameterFormat);
 
         /// <summary>
         /// Adds newly created instances of <see cref="ITikCommand.Parameters"/>.
@@ -392,62 +409,5 @@ namespace tik4net
         /// <returns>List of created parameters.</returns>
         /// <exception cref="ArgumentException">An unpaired last name (an odd number of items), or an empty name; nothing is added.</exception>
         IEnumerable<ITikCommandParameter> AddParameterAndValues(params string[] parameterNamesAndValues);
-
-        /// <summary>
-        /// Asks the running command to stop (call it on the same instance of <see cref="ITikCommand"/> on which <see cref="ExecuteWithCallback"/> has been called).
-        /// It may return before the command has stopped; use <see cref="CancelAndJoin()"/> to wait until it has.
-        /// </summary>
-        /// <remarks>
-        /// The router is asked to stop the command, on every transport: the binary API sends <c>/cancel</c>, WinBox
-        /// native the window's cancel command, a polled monitor stops before its next poll, and a monitor the CLI
-        /// transports stream (<c>ping</c>, <c>traceroute</c>) is interrupted with Ctrl-C.
-        /// </remarks>
-        /// <seealso cref="ExecuteWithCallback"/>
-        void Cancel();
-
-        /// <summary>
-        /// Cancels the running command (call it on the same instance of <see cref="ITikCommand"/> on which <see cref="ExecuteWithCallback"/> has been called).
-        /// Blocks the calling thread until the router has acknowledged the cancel and the command's reading worker has ended.
-        /// </summary>
-        /// <remarks>
-        /// Called from one of the command's own callbacks, which run on that worker, it cancels and returns without
-        /// waiting: a thread cannot wait for itself, and the worker ends as soon as the callback returns. So
-        /// <c>CancelAndJoin()</c> in a row callback ("stop after the first N rows") or in <c>onDone</c> is safe, on every
-        /// transport.
-        /// </remarks>
-        /// <seealso cref="ExecuteWithCallback"/>
-        void CancelAndJoin();
-
-        /// <summary>
-        /// Cancels the running command (call it on the same instance of <see cref="ITikCommand"/> on which <see cref="ExecuteWithCallback"/> has been called).
-        /// Blocks the calling thread until the router has acknowledged the cancel and the command's reading worker has ended,
-        /// or until <paramref name="timeout"/> elapses.
-        /// </summary>
-        /// <remarks>
-        /// <b><paramref name="timeout"/> bounds the whole call, not just the join.</b> Cancelling is
-        /// two steps — tell the router to stop the command, then wait for the reading thread to notice — and the
-        /// first one is an ordinary command with an ordinary reply. It is given the same budget, and the join
-        /// gets whatever is left of it; the method cannot spend the connection's
-        /// <c>ReceiveTimeout</c> before the caller's own deadline is consulted.
-        /// <para>
-        /// The two ways this can end are deliberately not the same. A router that answers the cancel but a
-        /// reading thread that has not finished in time is <c>false</c> — expected, and the reason this overload
-        /// returns a <see cref="bool"/>. A router that never answers the cancel at all throws
-        /// <see cref="TikConnectionReceiveTimeoutException"/> instead: that is not "it did not stop in time", it
-        /// is the connection being in trouble, and collapsing it into <c>false</c> would hide it. Measured
-        /// against a live router a healthy cancel round trip is 0-130 ms.
-        /// </para>
-        /// <para>
-        /// Called from one of the command's own callbacks, it cancels and returns <c>true</c> without waiting, as
-        /// <see cref="CancelAndJoin()"/> does: the worker ends as soon as the callback returns.
-        /// </para>
-        /// </remarks>
-        /// <param name="timeout">Budget for the whole cancel — the round trip to the router and the join together.
-        /// Positive, or <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> to wait as long as <see cref="CancelAndJoin()"/> does.</param>
-        /// <returns>True if loading thread ends within <paramref name="timeout"/>.</returns>
-        /// <exception cref="TikConnectionReceiveTimeoutException">The router did not answer the cancel within <paramref name="timeout"/>.</exception>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeout"/> is zero, or negative and not infinite.</exception>
-        /// <seealso cref="ExecuteWithCallback"/>
-        bool CancelAndJoin(TimeSpan timeout);
     }
 }

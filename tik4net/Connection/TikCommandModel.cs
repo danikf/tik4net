@@ -166,12 +166,20 @@ namespace tik4net.Connection
         internal const string NoCategoryCode = "-1";
         internal const string NoCategoryDescription = "category not provided";
 
-        internal TikTrapSentenceResult(string message, string? categoryCode = null, string? categoryDescription = null)
+        internal TikTrapSentenceResult(string message, string? categoryCode = null, string? categoryDescription = null,
+            System.Exception? cause = null)
         {
             Message = message;
             CategoryCode = categoryCode ?? NoCategoryCode;
             CategoryDescription = categoryDescription ?? NoCategoryDescription;
+            Cause = cause;
         }
+
+        /// <summary>
+        /// The exception this trap was built from (<see cref="FromException"/>), or <c>null</c> for a trap the router
+        /// sent. A callback run reports it as itself rather than as a trap restating it.
+        /// </summary>
+        internal System.Exception? Cause { get; }
 
         /// <summary>
         /// Builds the trap a background monitor/async worker reports when its poll threw. The exception object
@@ -188,12 +196,12 @@ namespace tik4net.Connection
             // A trap exception's message IS the router's own wording (TikNoSuchItemException and friends all
             // derive from it) — prefixing it with a CLR type name would only obscure it.
             if (ex is TikCommandTrapException)
-                return new TikTrapSentenceResult(ex.Message);
+                return new TikTrapSentenceResult(ex.Message, cause: ex);
 
             string text = ex.GetType().Name + ": " + ex.Message;
             for (var inner = ex.InnerException; inner != null; inner = inner.InnerException)
                 text += " -> " + inner.GetType().Name + ": " + inner.Message;
-            return new TikTrapSentenceResult(text);
+            return new TikTrapSentenceResult(text, cause: ex);
         }
 
         /// <inheritdoc/>

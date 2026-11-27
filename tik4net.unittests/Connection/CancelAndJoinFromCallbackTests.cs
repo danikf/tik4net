@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -5,22 +7,20 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Api;
+using tik4net.Connection;
 using tik4net.Testing;
 using tik4net.unittests.Api;
-using tik4net.unittests.Winbox;
-using tik4net.Winbox;
 
 namespace tik4net.unittests.Connection
 {
     /// <summary>
-    /// <c>CancelAndJoin()</c> called from the command's own callback cancels and returns; it does not join its own thread.
+    /// A run stopped from its own row callback ("stop after the first N rows"): the callback cancels the caller's token,
+    /// returns at once, and the run ends as a cancelled one.
     /// </summary>
     /// <remarks>
-    /// Every callback of <c>ExecuteWithCallback</c> runs on the command's worker, and <c>CancelAndJoin</c> waits for that
-    /// worker to end. Called from the callback, that is a thread waiting for itself, which never returns: "stop after the
-    /// first N rows" with a <c>CancelAndJoin()</c> in the row callback, or a cleanup in <c>onDone</c>, hung the worker for
-    /// good and left the command running. Now the call from the worker cancels without joining and returns as if joined
-    /// (<c>true</c> from the bounded overload): the join the caller asked for completes the moment the callback returns.
+    /// The row callback runs on the command's worker. The stop it asks for must neither wait for that worker (a thread
+    /// waiting for itself never returns, which once hung the worker for good) nor need anything the call returns (the
+    /// first row can arrive before the caller has stored it): the token is the caller's own, created before the call.
     /// The same on the binary API, on the polled transports (here WinBox native) and on <see cref="TikFakeConnection"/>.
     /// </remarks>
     [TestClass]
@@ -56,96 +56,92 @@ namespace tik4net.unittests.Connection
             return server;
         }
 
-        [DataTestMethod]
-        [DataRow(false)]
-        [DataRow(true)]
-        public void Api_CancelAndJoinFromTheRowCallback_DoesNotDeadlock(bool bounded)
+        /// <summary>Starts the run with a row callback that cancels the token on its first row, and checks how it ended.</summary>
+        private static void AssertTheRowCallbackStopsItsOwnRun(ITikCommand cmd, Action? afterEnd = null)
+        {
+            using var cts = new CancellationTokenSource();
+            var returned = new ManualResetEventSlim(false);
+            int rows = 0;
+            var run = cmd.ExecuteWithCallbackAsync(row =>
+            {
+                Interlocked.Increment(ref rows);
+                cts.Cancel();              // from the worker: asks for the stop and returns
+                returned.Set();
+            }, cts.Token);
+
+            Assert.IsTrue(returned.Wait(5000), "the cancel called from the row callback never returned");
+            Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(6)), "the run never ended after its own callback cancelled it");
+            Assert.AreEqual(TaskStatus.Canceled, run.Status, "a run its own callback stopped is cancelled: " + run.Error()?.Message);
+            Assert.AreEqual(1, Volatile.Read(ref rows), "no row reaches the callback after the cancel");
+            Assert.IsFalse(cmd.IsRunning, "the command still runs after its task ended");
+            afterEnd?.Invoke();
+        }
+
+        [TestMethod]
+        public void Api_TheRowCallbackStopsItsOwnRun()
         {
             using var server = ListenServer(out var cancelArrived);
             using var connection = new ApiConnection(false);
             connection.ReceiveTimeout = TimeSpan.FromSeconds(5);
             connection.Open("127.0.0.1", server.Port, "admin", "");
-            var cmd = connection.CreateCommand("/interface/listen");
-            var returned = new ManualResetEventSlim(false);
-            var done = new ManualResetEventSlim(false);
-            bool joined = false;
-            cmd.ExecuteWithCallback(row =>
-            {
-                if (bounded) joined = cmd.CancelAndJoin(TimeSpan.FromSeconds(3));
-                else { cmd.CancelAndJoin(); joined = true; }
-                returned.Set();
-            }, null, () => done.Set());
-
-            Assert.IsTrue(returned.Wait(5000),
-                "CancelAndJoin() called from the row callback never returned: it joined the callback's own thread");
-            Assert.IsTrue(joined, "the call from the worker returns as if joined");
-            Assert.IsTrue(cancelArrived.IsSet, "the router was asked to stop");
-            Assert.IsTrue(done.Wait(5000), "once the callback returned, the cancelled command ended in onDone");
-            Assert.IsFalse(cmd.IsRunning);
+            AssertTheRowCallbackStopsItsOwnRun(connection.CreateCommand("/interface/listen"),
+                () => Assert.IsTrue(cancelArrived.IsSet, "the router was asked to stop"));
         }
 
-        // ── A polled transport (WinBox native's monitor engine) ─────────────────
+        // ── A polled transport (the engine the CLI, REST and WinBox native share) ─
 
-        private const int StartCmd = 0xFE0012;
-        private const int CancelCmd = 0xFE0013;
-        private static readonly string TorchWindow =
-            "[{name:'Tools',c:[{name:'Torch',c:[{name:'Torch',title:'Torch',type:'query',path:[ 24,7 ],startcmd:" + StartCmd
-            + ",cancelcmd:" + CancelCmd + ",autorefresh:100,c:[" +
-            "{name:'Interface',type:'string',id:'s1',ro:1}]}]}]}]";
-
-        [DataTestMethod]
-        [DataRow(false)]
-        [DataRow(true)]
-        public void Polled_CancelAndJoinFromACallback_DoesNotDeadlock(bool bounded)
+        /// <summary>A transport whose monitor is the shared polling engine, delivering a row on every poll.</summary>
+        private sealed class PolledRows : TikCommandConnectionBase, ITikMonitorTransport, IPollingMonitorHost
         {
-            using var h = new NativeConnectionHarness(TorchWindow);
-            h.Answer = req => NativeConnectionHarness.CommandOf(req) == StartCmd
-                ? NativeConnectionHarness.ReplyTo(req, M2Message.U32Sys(WinboxM2Protocol.RecordKey.Id, 3))
-                : NativeConnectionHarness.ReplyTo(req);
-            var returned = new ManualResetEventSlim(false);
-            bool joined = false;
-            ITikCommand cmd = null;
-            cmd = h.Connection.CreateCommand("/tool/torch",
-                new tik4net.Connection.TikCommandParameter("interface", "ether1"),
-                new tik4net.Connection.TikCommandParameter("duration", "1s"));
-            cmd.ExecuteWithCallback(_ => { }, _ => { }, () =>
-            {
-                if (bounded) joined = cmd.CancelAndJoin(TimeSpan.FromSeconds(3));
-                else { cmd.CancelAndJoin(); joined = true; }
-                returned.Set();
-            });
+            public PolledRows() => SetOpened();
 
-            Assert.IsTrue(returned.Wait(6000),
-                "CancelAndJoin() called from onDone never returned: it joined the monitor's own worker thread");
-            Assert.IsTrue(joined, "the call from the worker returns as if joined");
-            Assert.IsTrue(SpinWait.SpinUntil(() => !cmd.IsRunning, 5000), "the worker never ended after its callback");
+            private static TikRecordSentence Row() => new TikRecordSentence(new Dictionary<string, string> { [".id"] = "*1" });
+
+            TikMonitorHandle ITikMonitorTransport.RunMonitorAsync(TikCommandDescriptor descriptor,
+                Action<TikRecordSentence> onRow, Action<TikTrapSentenceResult> onError, Action onDone)
+                => PollingMonitorEngine.StartWorker("test-polled", handle => PollingMonitorEngine.Run(this, handle, onError, onDone, () =>
+                {
+                    while (!handle.CancelRequested)
+                    {
+                        onRow(Row());
+                        Thread.Sleep(20);
+                    }
+                }));
+
+            bool IPollingMonitorHost.ClosedByCaller => ClosedByCaller;
+            IList<TikRecordSentence> IPollingMonitorHost.PollSnapshot(TikCommandDescriptor printDescriptor) => new List<TikRecordSentence> { Row() };
+            TikTrapSentenceResult IPollingMonitorHost.ToTrap(Exception ex) => TikTrapSentenceResult.FromException(ex);
+
+            protected override IList<TikRecordSentence> RunPrint(TikCommandDescriptor descriptor) => new List<TikRecordSentence>();
+            protected override string RunAdd(TikCommandDescriptor descriptor) => "*1";
+            protected override void RunNonQuery(TikCommandDescriptor descriptor) { }
+            public override void Open(string host, int port, string user, string password) => SetOpened();
+            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
+            {
+                SetOpened();
+                return Task.CompletedTask;
+            }
+            public override void Close() => SetClosed();
+        }
+
+        [TestMethod]
+        public void Polled_TheRowCallbackStopsItsOwnRun()
+        {
+            AssertTheRowCallbackStopsItsOwnRun(new PolledRows().CreateCommand("/interface/monitor-traffic"));
         }
 
         // ── TikFakeConnection ─────────────────────────────────────────────────
 
-        [DataTestMethod]
-        [DataRow(false)]
-        [DataRow(true)]
-        public void Fake_CancelAndJoinFromTheRowCallback_DoesNotDeadlock(bool bounded)
+        [TestMethod]
+        public void Fake_TheRowCallbackStopsItsOwnRun()
         {
-            var cmd = new TikFakeConnection()
-                .WithResponse(_ => true, new ITikSentence[] { new TikFakeReSentence(new Dictionary<string, string> { ["a"] = "1" }) })
-                .CreateCommand("/interface/listen");
-            var returned = new ManualResetEventSlim(false);
-            var done = new ManualResetEventSlim(false);
-            bool joined = false;
-            cmd.ExecuteWithCallback(row =>
-            {
-                if (bounded) joined = cmd.CancelAndJoin(TimeSpan.FromSeconds(3));
-                else { cmd.CancelAndJoin(); joined = true; }
-                returned.Set();
-            }, null, () => done.Set());
-
-            Assert.IsTrue(returned.Wait(5000),
-                "CancelAndJoin() called from the row callback never returned: it joined the callback's own thread");
-            Assert.IsTrue(joined, "the call from the worker returns as if joined");
-            Assert.IsTrue(done.Wait(5000), "once the callback returned, the cancelled command ended in onDone");
-            Assert.IsTrue(SpinWait.SpinUntil(() => !cmd.IsRunning, 5000));
+            AssertTheRowCallbackStopsItsOwnRun(new TikFakeConnection()
+                .WithResponse(_ => true, new ITikSentence[]
+                {
+                    new TikFakeReSentence(new Dictionary<string, string> { ["a"] = "1" }),
+                    new TikFakeReSentence(new Dictionary<string, string> { ["a"] = "2" }),
+                })
+                .CreateCommand("/interface/listen"));
         }
     }
 }
