@@ -28,8 +28,9 @@ namespace tik4net.Connection
     /// thread and the process with it. So <see cref="Rows"/> catches it and stops the run, and the task reports it.
     /// </para>
     /// <para>
-    /// The stop the caller's token asks for is sent on the thread pool: <see cref="CancellationTokenSource.Cancel()"/>
-    /// returns at once from any thread, the run's own callback included, and a stop that fails (a router that never
+    /// The stop the caller's token asks for is sent on a thread of its own, not the thread pool's, so that a pool with
+    /// no thread to spare (on .NET Framework it adds one only every half second or so) cannot hold a cancel back:
+    /// <see cref="CancellationTokenSource.Cancel()"/> returns at once from any thread, the run's own callback included, and a stop that fails (a router that never
     /// answers the cancel) faults the task with that failure rather than throwing out of <c>Cancel()</c>. The stop after a
     /// row callback threw is sent at once, on the transport's thread. Continuations run asynchronously, never on the
     /// transport's thread.
@@ -133,8 +134,9 @@ namespace tik4net.Connection
                 Dispatch(stop, inline);
         }
 
-        // inline: on the calling thread, which is the transport's own (a row callback that threw); otherwise on the thread
-        // pool, so the caller's Cancel() returns at once and a failing stop cannot throw out of it.
+        // inline: on the calling thread, which is the transport's own (a row callback that threw); otherwise on a thread
+        // of its own, so the caller's Cancel() returns at once, a failing stop cannot throw out of it, and a starved
+        // thread pool cannot delay it. A stop is sent once per run, so the thread is cheap.
         private void Dispatch(Action stop, bool inline)
         {
             if (Interlocked.Exchange(ref _stopDispatched, 1) != 0 || Volatile.Read(ref _ended) != 0)
@@ -142,7 +144,7 @@ namespace tik4net.Connection
             if (inline)
                 Stop(stop);
             else
-                ThreadPool.QueueUserWorkItem(_ => Stop(stop));
+                new Thread(() => Stop(stop)) { IsBackground = true, Name = "tik4net callback stop" }.Start();
         }
 
         private void Stop(Action stop)
