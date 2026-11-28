@@ -303,7 +303,7 @@ the paired `/queue/simple burst-time` is `10s/10s` on both, while the single `/q
 
 `:put [/ip dns print detail as-value]` answers `bad parameter detail (line 1 column 27)` — a singleton
 menu has no `detail` modifier. Since as-value output is `key=value;…` or nothing at all, text that parses
-to no record is not output: it is the router saying why there is none. `CliConnectionBase.ParseRecords`
+to no record is not output: it is the router saying why there is none. `CliOutputParser.ParseRecords`
 throws on it, the same positional rule monitors have always used, and with no phrase list.
 
 ### Secret fields need `show-sensitive` on RouterOS 7
@@ -1297,7 +1297,7 @@ and a monitor has no query semantics of its own for that rewrite to mean anythin
 
 No phrase classifier in `CliErrorParser` catches every rejection text a monitor can produce (e.g.
 "input does not match any value of interface"). Instead, text that parses to no record is the router's
-refusal, regardless of wording (`CliPrintDriver.ParseRecords`). Empty output on
+refusal, regardless of wording (`CliOutputParser.ParseRecords`). Empty output on
 its own is *not* an error: torch's `as-value` form legitimately prints nothing, which is exactly why it
 is excluded from this path (§1).
 

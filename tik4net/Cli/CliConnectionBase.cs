@@ -84,7 +84,7 @@ namespace tik4net.Cli
         // The flag fields on RouterOS before 7.20 (CliFlagSupplier), for the connection's lifetime.
         private readonly CliFlagSupplier _flags;
 
-        // The counted and windowed print reads (CliPagedReader).
+        // The counted and windowed print reads (CliPagedReader), and the print query that picks between them.
         private readonly CliPagedReader _pagedReader;
 
         // What a read method runs (CliPrintDriver).
@@ -97,7 +97,6 @@ namespace tik4net.Cli
 
         string? ICliCommandHost.CatalogCachePath => CatalogCachePath;
         string? ICliCommandHost.CliFieldSeparator => CliFieldSeparator;
-        int ICliCommandHost.CountedReadDepth { get => _countedReadDepth; set => _countedReadDepth = value; }
         string ICliCommandHost.Execute(string cliText) => ExecuteCliCommand(cliText);
         Task<string> ICliCommandHost.ExecuteAsync(string cliText, CancellationToken ct) => ExecuteCliCommandAsync(cliText, ct);
         Task<string> ICliCommandHost.ExecuteReadAsync(string cliText, CancellationToken ct)
@@ -114,18 +113,7 @@ namespace tik4net.Cli
         Task<string> ICliCommandHost.SendRawAndReadAsync(byte[] raw, CancellationToken ct) => SendRawAndReadAsync(raw, ct);
         CliRouterKnowledge ICliCommandHost.Knowledge => _knowledge;
         ITikCommand ICliCommandHost.CommandFor(TikCommandDescriptor descriptor) => CommandFor(descriptor);
-        Task<IList<TikRecordSentence>> ICliCommandHost.RunPrintQueryAsync(TikCommandDescriptor descriptor, bool wantJson,
-            Func<IList<ITikCommandParameter>, string?, string> buildExpression, CancellationToken cancellationToken)
-            => _printDriver.RunPrintQueryAsync(descriptor, wantJson, buildExpression, cancellationToken);
         int ICliCommandHost.CliReadPageSize => CliReadPageSize;
-        int ICliCommandHost.WindowedReadDepth { get => _windowedReadDepth; set => _windowedReadDepth = value; }
-        IList<TikRecordSentence> ICliCommandHost.ParseRecords(string output, TikCommandDescriptor descriptor)
-            => _printDriver.ParseRecords(output, descriptor);
-        void ICliCommandHost.ThrowIfSyntaxError(string? output, TikCommandDescriptor descriptor)
-            => CliErrorParser.ThrowIfSyntaxError(output, CommandFor(descriptor));
-        Task<IList<TikRecordSentence>> ICliCommandHost.RunMonitorSnapshotAsync(TikCommandDescriptor descriptor,
-            string modifier, bool includeFilters, CancellationToken cancellationToken)
-            => _printDriver.RunMonitorSnapshotAsync(descriptor, modifier, includeFilters, cancellationToken);
         bool ICliCommandHost.SupportsStreamingRead => SupportsStreamingRead;
         string ICliCommandHost.ExecuteStreaming(string cliText, Action<string> onLine, CancellationToken interrupt)
             => ExecuteCliCommandStreaming(cliText, onLine, interrupt);
@@ -343,12 +331,12 @@ namespace tik4net.Cli
         /// <param name="connectionType">The transport this is; <c>null</c> only for a test double.</param>
         private protected CliConnectionBase(TikConnectionType? connectionType = null) : base(connectionType)
         {
-            _knowledge = new CliRouterKnowledge(this);
+            _knowledge = new CliRouterKnowledge(this, _countedReads);
             _completion = new CliCompletion(this);
-            _flags = new CliFlagSupplier(this);
-            _pagedReader = new CliPagedReader(this);
+            _pagedReader = new CliPagedReader(this, _countedReads);
+            _flags = new CliFlagSupplier(this, _pagedReader);
             _monitorDriver = new CliMonitorDriver(this);
-            _printDriver = new CliPrintDriver(this, _flags, _pagedReader, _monitorDriver);
+            _printDriver = new CliPrintDriver(this, _countedReads, _flags, _pagedReader, _monitorDriver);
         }
 
         private ICliTerminal? _terminal;
@@ -459,7 +447,7 @@ namespace tik4net.Cli
             // already-cancelled token would otherwise still cost a TCP connect.
             cancellationToken.ThrowIfCancellationRequested();
             RomonConnectionInfo = null;
-            _knowledge = new CliRouterKnowledge(this);
+            _knowledge = new CliRouterKnowledge(this, _countedReads);
             _completion = new CliCompletion(this);
             var open = attempt();
             try
@@ -523,7 +511,7 @@ namespace tik4net.Cli
             var terminal = _terminal ?? throw NotOpen();
             string? endLine = null;
             if (mayMarkEnd && CliFieldSeparator == null && _knowledge.Features.Dsv == null && IsMarkableWrite(cliText))
-                await _printDriver.EnsureEndMarkerKnownAsync(ct).ConfigureAwait(false);
+                await _knowledge.EnsureEndMarkerKnownAsync(ct).ConfigureAwait(false);
             if (mayMarkEnd && TakesEndMarker(cliText))
             {
                 cliText = CliEndMarker.WithEndMarker(cliText, NewEndNonce());
@@ -616,7 +604,7 @@ namespace tik4net.Cli
         /// than the settle they save. Not on a command that may ask a question (<c>reboot</c>) — only the verbs
         /// above — and not on a raw command, which is sent as written. A connection with a separator knows from its first
         /// read, and one that only writes stays unmarked rather than pay the probe; a connection with no separator asks at
-        /// its first write (<c>CliPrintDriver.EnsureEndMarkerKnownAsync</c>).
+        /// its first write (<c>CliRouterKnowledge.EnsureEndMarkerKnownAsync</c>).
         /// </remarks>
         private bool TakesEndMarker(string cliText)
             => _knowledge.Features.Dsv == true && IsMarkableWrite(cliText);
@@ -933,10 +921,10 @@ namespace tik4net.Cli
         /// heuristic stands down for these: the count is exact and the heuristic is not, and it condemns
         /// complete answers now and then. It still covers every other command.
         /// </summary>
-        private protected bool IsCountedReadInFlight => _windowedReadDepth > 0 || _countedReadDepth > 0;
+        private protected bool IsCountedReadInFlight => _countedReads.InFlight;
 
-        private int _windowedReadDepth;
-        private int _countedReadDepth;
+        // The reads above, counted by the collaborators that send them; for the connection's lifetime.
+        private readonly CliCountedReads _countedReads = new CliCountedReads();
 
         /// <summary>
         /// Executes an <c>add</c> command and returns the new record's .id.

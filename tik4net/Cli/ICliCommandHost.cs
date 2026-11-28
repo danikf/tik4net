@@ -8,7 +8,11 @@ namespace tik4net.Cli
 {
     /// <summary>
     /// What the CLI connection's collaborators (<see cref="CliRouterKnowledge"/>, …) need from the connection that
-    /// runs them, the polling engine's host (<see cref="IPollingMonitorHost"/>) among it. <see cref="CliConnectionBase"/> implements it explicitly, so none of it shows on the connection.
+    /// runs them, the polling engine's host (<see cref="IPollingMonitorHost"/>) among it: what the connection alone
+    /// owns — the terminal and its lock, running a command, the row events, its settings and what it has learnt.
+    /// The collaborators reach each other directly, built in one direction (knowledge, the paged reader, the flag
+    /// supplier and the monitor driver, the print driver), so nothing here leads back into one of them.
+    /// <see cref="CliConnectionBase"/> implements it explicitly, so none of it shows on the connection.
     /// </summary>
     internal interface ICliCommandHost : IPollingMonitorHost
     {
@@ -17,12 +21,6 @@ namespace tik4net.Cli
 
         /// <summary>The DSV field separator (<see cref="CliConnectionBase.CliFieldSeparator"/>).</summary>
         string? CliFieldSeparator { get; }
-
-        /// <summary>
-        /// How many counted reads are on the wire: while above zero, the MAC-layer datagram-loss heuristic stands down
-        /// (<c>IsCountedReadInFlight</c>).
-        /// </summary>
-        int CountedReadDepth { get; set; }
 
         /// <summary>Runs one CLI command under the command lock and returns its cleaned answer.</summary>
         string Execute(string cliText);
@@ -72,31 +70,8 @@ namespace tik4net.Cli
         /// <summary>The command an exception carries for <paramref name="descriptor"/>.</summary>
         ITikCommand CommandFor(TikCommandDescriptor descriptor);
 
-        /// <summary>
-        /// Runs one print query — windowed where the read may be, otherwise counted — and returns its records. See
-        /// <c>CliConnectionBase.RunPrintQueryAsync</c>.
-        /// </summary>
-        Task<IList<TikRecordSentence>> RunPrintQueryAsync(TikCommandDescriptor descriptor, bool wantJson,
-            Func<IList<ITikCommandParameter>, string?, string> buildExpression, CancellationToken cancellationToken);
-
         /// <summary>Rows per window of a paged read; 0 reads a table in one command.</summary>
         int CliReadPageSize { get; }
-
-        /// <summary>How many windows of a paged read are on the wire (<c>IsCountedReadInFlight</c>).</summary>
-        int WindowedReadDepth { get; set; }
-
-        /// <summary>Parses <c>as-value</c> output; text that yields no record is the router's refusal.</summary>
-        IList<TikRecordSentence> ParseRecords(string output, TikCommandDescriptor descriptor);
-
-        /// <summary>Throws the router's complaint when a read's whole answer is one parse error.</summary>
-        void ThrowIfSyntaxError(string? output, TikCommandDescriptor descriptor);
-
-        /// <summary>
-        /// One monitor snapshot — the as-value form, or on a router that refuses it (RouterOS 6) the plain table. See
-        /// <c>CliConnectionBase.RunMonitorSnapshotAsync</c>.
-        /// </summary>
-        Task<IList<TikRecordSentence>> RunMonitorSnapshotAsync(TikCommandDescriptor descriptor, string modifier,
-            bool includeFilters, CancellationToken cancellationToken);
 
         /// <summary>Whether the terminal can report a command's output line by line as it arrives.</summary>
         bool SupportsStreamingRead { get; }

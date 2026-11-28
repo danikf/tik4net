@@ -437,20 +437,25 @@ owns the writes (`ICliTerminal.RequestInterrupt`), and then ends on the prompt a
 
 `CliConnectionBase` keeps the driver (the terminal, the guarded execute path, Safe Mode), the CRUD dispatch and
 the write path. Each other concern is an internal collaborator in `Cli/` that reaches the connection through
-`ICliCommandHost`, which the connection implements explicitly, so none of it shows on the connection:
+`ICliCommandHost`, which the connection implements explicitly, so none of it shows on the connection. The host
+carries only what the connection owns (the terminal and its lock, running a command, the row events, the settings,
+the knowledge); the collaborators reach each other directly and are built in one direction — knowledge, the paged
+reader, the flag supplier and the monitor driver, then the print driver — so none calls back into another through
+the host. The reads that carry their own length are counted in one `CliCountedReads`, which the MAC-layer loss
+heuristic consults:
 
 - `CliRouterKnowledge` — what the connection has learnt about its router (`RouterFeatureSet`, `RouterMenuFacts`)
-  and the per-build `CliSchemaStore` that keeps it across connections; replaced on every open.
+  and the per-build `CliSchemaStore` that keeps it across connections, and the DSV probe; replaced on every open.
 - `CliCompletion` — Tab completion and the help key (`ITikCliCompletion`, which the connection forwards to it),
   with the settle window it learns from the link.
 - `CliFlagSupplier` — the flag fields on RouterOS before 7.20, whose `print as-value` leaves them out: a second
   print by name where `proplist=` exists, the id list of each flag (`find`) on RouterOS 6.
 - `CliPrintDriver` — what a read method runs: the verb's shape (`CliVerbs.ReadShapeOf`), a table read with `detail` and
-  its stats and flags, the monitor snapshots, `get`, the argument reads.
+  its stats and flags, `get`, the argument reads.
 - `CliPagedReader` — the counted and windowed print reads: a window of rows at a time where the read may be
-  windowed, else one counted command, each answer held to the router's own count; `RunPrintQueryAsync` picks.
+  windowed, else one counted command, each answer held to the router's own count; its `RunPrintQueryAsync` picks.
 - `CliMonitorDriver` — the monitor loops: a snapshot polled on a timer, a self-terminating monitor streamed once,
-  torch frame by frame. The connection stays `PollingMonitorEngine`'s host for the table shapes.
+  torch frame by frame, and the monitor snapshot a one-shot read takes too. The connection stays `PollingMonitorEngine`'s host for the table shapes.
 
 `WinboxNativeConnection` keeps the session (open, the idle-drop reopen, the command gate), the read dispatch and the
 menu schema. Its collaborators in `WinboxNative/` reach it through `IWinboxNativeHost`, implemented explicitly the

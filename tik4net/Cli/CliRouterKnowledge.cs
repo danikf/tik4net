@@ -16,10 +16,12 @@ namespace tik4net.Cli
     internal sealed class CliRouterKnowledge
     {
         private readonly ICliCommandHost _host;
+        private readonly CliCountedReads _countedReads;
 
-        internal CliRouterKnowledge(ICliCommandHost host)
+        internal CliRouterKnowledge(ICliCommandHost host, CliCountedReads countedReads)
         {
             _host = host;
+            _countedReads = countedReads;
         }
 
         // What this connection has learnt about its router (RouterFeatureSet.cs).
@@ -50,18 +52,16 @@ namespace tik4net.Cli
             _schemaStoreAsked = true;
             if (string.IsNullOrWhiteSpace(_host.CatalogCachePath))
                 return null;
-            _host.CountedReadDepth++;   // the answer carries its own length (CliSchemaStore.KeyCommand)
-            try
+            using (_countedReads.Enter())   // the answer carries its own length (CliSchemaStore.KeyCommand)
             {
-                return AdoptSchemaStore(_host.Execute(CliSchemaStore.KeyCommand));
-            }
-            catch (Exception ex) when (IsCacheProblem(ex))
-            {
-                return SchemaStoreOff(ex);
-            }
-            finally
-            {
-                _host.CountedReadDepth--;
+                try
+                {
+                    return AdoptSchemaStore(_host.Execute(CliSchemaStore.KeyCommand));
+                }
+                catch (Exception ex) when (IsCacheProblem(ex))
+                {
+                    return SchemaStoreOff(ex);
+                }
             }
         }
 
@@ -72,18 +72,16 @@ namespace tik4net.Cli
             _schemaStoreAsked = true;
             if (string.IsNullOrWhiteSpace(_host.CatalogCachePath))
                 return;
-            _host.CountedReadDepth++;   // the answer carries its own length (CliSchemaStore.KeyCommand)
-            try
+            using (_countedReads.Enter())   // the answer carries its own length (CliSchemaStore.KeyCommand)
             {
-                AdoptSchemaStore(await _host.ExecuteAsync(CliSchemaStore.KeyCommand, cancellationToken).ConfigureAwait(false));
-            }
-            catch (Exception ex) when (IsCacheProblem(ex))
-            {
-                SchemaStoreOff(ex);
-            }
-            finally
-            {
-                _host.CountedReadDepth--;
+                try
+                {
+                    AdoptSchemaStore(await _host.ExecuteAsync(CliSchemaStore.KeyCommand, cancellationToken).ConfigureAwait(false));
+                }
+                catch (Exception ex) when (IsCacheProblem(ex))
+                {
+                    SchemaStoreOff(ex);
+                }
             }
         }
 
@@ -230,5 +228,56 @@ namespace tik4net.Cli
         private const string SchemaListReadable = "readable";
         private const string SchemaListUnset = "unset";
         private const string SchemaListArgs = "args:";
+
+        /// <summary>
+        /// Asks the router, once per connection and separator, whether it serializes DSV — with a command of ~50
+        /// characters rather than by trying the first read.
+        /// </summary>
+        /// <remarks>
+        /// Trying the read itself cost too much where it fails. RouterOS 6 answers <c>bad command name serialize</c>,
+        /// but only after echoing the whole typed line, and it repaints that line after every character: over the
+        /// RoMON relay the ~300-character DSV read left its echo behind and spoiled the as-value read that followed
+        /// (RomonRelayTest, 6.49.13 target, every leg). RouterOS 7 answers <c>str</c>, and a separator it refuses
+        /// ("invalid delimiter") reads as unsupported too, so the connection falls back to as-value instead of failing
+        /// every read.
+        /// </remarks>
+        internal async Task EnsureDsvSupportKnownAsync(CancellationToken cancellationToken)
+        {
+            // Every read passes here first, so this is where a connection meets its build's stored facts.
+            await EnsureSchemaStoreAsync(cancellationToken).ConfigureAwait(false);
+            await ProbeDsvAsync(_host.CliFieldSeparator, cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// The same question for a connection with no separator, asked by its first write: its reads stay as-value, and
+        /// the answer decides whether a write takes the end marker. Asked of the default separator.
+        /// </summary>
+        internal async Task EnsureEndMarkerKnownAsync(CancellationToken cancellationToken)
+        {
+            await EnsureSchemaStoreAsync(cancellationToken).ConfigureAwait(false);
+            await ProbeDsvAsync(TikConnectionSetup.DefaultCliFieldSeparator, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task ProbeDsvAsync(string? separator, CancellationToken cancellationToken)
+        {
+            if (separator == null || (Features.Dsv != null && Features.DsvProbedSeparator == separator))
+                return;
+            if (Store != null && Store.TryGetFeature(CliRouterKnowledge.FeatureDsv + separator, out bool stored))
+            {
+                Features.DsvProbedSeparator = separator;
+                Features.Dsv = stored;
+                return;
+            }
+
+            string answer = await _host.ExecuteReadAsync(
+                CliCommandBuilder.BuildDsvProbe(separator), cancellationToken).ConfigureAwait(false);
+            Features.DsvProbedSeparator = separator;
+            Features.Dsv = CliCommandBuilder.IsDsvProbeAccepted(answer);
+            StoreFeature(CliRouterKnowledge.FeatureDsv + separator, Features.Dsv.Value);
+            if (Features.Dsv == false)
+                TikWireTrace.Emit("cli.dsv", TikWireDir.Note,
+                    "':serialize to=dsv' not available (" + answer.Trim() + ") — reading as-value on this connection; "
+                        + "a value holding ';' (a comment) is not read intact on this router");
+        }
     }
 }

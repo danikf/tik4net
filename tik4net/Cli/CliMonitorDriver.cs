@@ -68,7 +68,7 @@ namespace tik4net.Cli
                     // monitors — is polled through the plain table too. A rejected monitor (bad interface name)
                     // throws out of it rather than being shrugged off, so the loop reports the error once
                     // instead of spinning with nothing to deliver.
-                    var rows = _host.RunMonitorSnapshotAsync(descriptor, snapshotModifier, includeFilters: false,
+                    var rows = RunMonitorSnapshotAsync(descriptor, snapshotModifier, includeFilters: false,
                         CancellationToken.None).GetAwaiter().GetResult();
                     PollingMonitorEngine.Emit(rows, handle, onRow);
                     PollingMonitorEngine.SleepInterruptible(MonitorPollIntervalMs, handle);
@@ -126,7 +126,7 @@ namespace tik4net.Cli
 
                 output = _host.Execute(CliCommandBuilder.BuildMonitorSnapshot(
                     descriptor.CommandText, descriptor.Parameters, snapshotModifier));
-                PollingMonitorEngine.Emit(_host.ParseRecords(output, descriptor), handle, onRow);
+                PollingMonitorEngine.Emit(CliOutputParser.ParseRecords(output, _host.CommandFor(descriptor)), handle, onRow);
             });
 
         // torch: driven by freeze-frame-interval + an explicit proplist (see CliMonitorVerbs/
@@ -217,5 +217,45 @@ namespace tik4net.Cli
         private static bool IsTorchFrame(string output)
             => output.IndexOf("-- [Q quit", StringComparison.Ordinal) >= 0
                || output.IndexOf("Columns:", StringComparison.Ordinal) >= 0;
+
+        /// <summary>
+        /// One monitor snapshot — the as-value form, or on a router that refuses it (RouterOS 6) the plain table —
+        /// for a one-shot read and for each round of a polled stream alike.
+        /// </summary>
+        internal async Task<IList<TikRecordSentence>> RunMonitorSnapshotAsync(TikCommandDescriptor descriptor,
+            string modifier, bool includeFilters, CancellationToken cancellationToken)
+        {
+            await _host.Knowledge.EnsureSchemaStoreAsync(cancellationToken).ConfigureAwait(false);
+            if (!_host.Knowledge.MenuFacts.MonitorWithoutAsValue.Contains(descriptor.CommandText))
+            {
+                string cliText = CliCommandBuilder.BuildMonitorSnapshot(
+                    descriptor.CommandText, descriptor.Parameters, modifier, includeFilters);
+
+                string output = await _host.ExecuteReadAsync(cliText, cancellationToken).ConfigureAwait(false);
+                if (!CliErrorParser.IsSyntaxErrorOnly(output))
+                    return CliOutputParser.ParseRecords(output, _host.CommandFor(descriptor));
+            }
+
+            // RouterOS 6 has no as-value on its monitors: 6.49.13 answers ':put [/ping address=… count=2 as-value]'
+            // with "expected end of command (line 1 column 43)" — column 43 is as-value — and traceroute the same.
+            // The plain command prints its table, read by column like a streaming monitor. Remembered per command
+            // once the plain form has answered with its table, so a syntax error the inputs caused is not.
+            string plainText = CliCommandBuilder.BuildInteractiveMonitor(
+                descriptor.CommandText, descriptor.Parameters, modifier, includeFilters);
+            string plain = await _host.ExecuteReadAsync(plainText, cancellationToken).ConfigureAwait(false);
+
+            var table = new CliTableParser();
+            var rows = table.ReadAll(plain);
+            // The header is the acceptance signal, as on the streaming path: text that never produced one is the
+            // router's refusal.
+            if (!table.HasHeader && !string.IsNullOrWhiteSpace(plain))
+            {
+                CliErrorParser.ThrowIfError(plain, _host.CommandFor(descriptor));
+                throw new TikCommandTrapException(_host.CommandFor(descriptor),
+                    new TikTrapSentenceResult(CliErrorParser.ExtractErrorLine(plain)));
+            }
+            _host.Knowledge.LearnFact(_host.Knowledge.MenuFacts.MonitorWithoutAsValue, CliRouterKnowledge.FactMonitorWithoutAsValue, descriptor.CommandText);
+            return rows;
+        }
     }
 }

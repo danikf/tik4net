@@ -12,16 +12,18 @@ namespace tik4net.Cli
     /// <summary>
     /// The counted and windowed print reads: a table read one window of rows at a time where the read may be
     /// windowed, otherwise as one counted command, each answer checked against the router's own count of it, as
-    /// JSON, DSV or as-value. <see cref="CliConnectionBase"/>'s <c>RunPrintQueryAsync</c> picks between the two. One
+    /// JSON, DSV or as-value. <see cref="RunPrintQueryAsync"/> picks between the two. One
     /// per connection; what it learns about the router lives in <see cref="CliRouterKnowledge"/>.
     /// </summary>
     internal sealed class CliPagedReader
     {
         private readonly ICliCommandHost _host;
+        private readonly CliCountedReads _countedReads;
 
-        internal CliPagedReader(ICliCommandHost host)
+        internal CliPagedReader(ICliCommandHost host, CliCountedReads countedReads)
         {
             _host = host;
+            _countedReads = countedReads;
         }
 
         // Whether this read is written as DSV: a separator is set, the router takes it, the read is not on the JSON
@@ -93,7 +95,7 @@ namespace tik4net.Cli
                 cancellationToken.ThrowIfCancellationRequested();
 
                 PagedWindow window;
-                _host.WindowedReadDepth++;
+                var counted = _countedReads.Enter();
                 try
                 {
                     window = await RunOneWindowAsync(descriptor, tryJson, buildExpression, offset, pageSize,
@@ -122,7 +124,7 @@ namespace tik4net.Cli
                 }
                 finally
                 {
-                    _host.WindowedReadDepth--;
+                    counted.Dispose();
                 }
 
                 if (window.Interrupted)
@@ -308,7 +310,7 @@ namespace tik4net.Cli
             // A bad filter is the caller's error, not a menu that cannot be windowed — unless what the router
             // refused is the window's own 'from=', which a print such as '/log print' does not take.
             if (windowSize < 0 && !CliErrorParser.IsPrintWithoutFrom(output))
-                _host.ThrowIfSyntaxError(output, descriptor);
+                CliErrorParser.ThrowIfSyntaxError(output, _host.CommandFor(descriptor));
             if (windowSize < 0)   // caller decides: take it again if interrupted, otherwise fall back
                 return new PagedWindow(new List<TikRecordSentence>(), -1, output, CliErrorParser.IsInterruptedAnswer(output));
 
@@ -329,7 +331,7 @@ namespace tik4net.Cli
                 ? CliJsonParser.ParseJson(body)
                 : asDsv
                     ? CliDsvParser.Parse(body, _host.CliFieldSeparator!)
-                    : _host.ParseRecords(body, descriptor);
+                    : CliOutputParser.ParseRecords(body, _host.CommandFor(descriptor));
             if (idPerRow)
                 parsed = parsed.Select(WithoutNextId).ToList();
             // Only a window that held ids ran its print — the print sits inside ':if ([:len $w] > 0) do={ … }' —
@@ -440,7 +442,7 @@ namespace tik4net.Cli
                         + "rest of this connection; fields holding free-form text may parse incorrectly");
             }
 
-            return EnsureCounted(_host.ParseRecords(body, descriptor), expected, descriptor, body);
+            return EnsureCounted(CliOutputParser.ParseRecords(body, _host.CommandFor(descriptor)), expected, descriptor, body);
         }
 
         /// <summary>
@@ -466,7 +468,7 @@ namespace tik4net.Cli
             if (expected < 0)
             {
                 CliErrorParser.ThrowIfError(text, _host.CommandFor(descriptor));
-                _host.ThrowIfSyntaxError(text, descriptor);
+                CliErrorParser.ThrowIfSyntaxError(text, _host.CommandFor(descriptor));
             }
             if (expected < 0)
                 throw new TikConnectionResponseIncompleteException(
@@ -503,6 +505,62 @@ namespace tik4net.Cli
                     + lines + " non-empty line(s), " + body.Length + " character(s). The answer is not the table, "
                     + "so it is refused rather than returned. Retry the read.",
                 0, response);
+        }
+
+        /// <summary>
+        /// Runs one print query, in JSON form when <paramref name="wantJson"/> is set and this router has
+        /// not already refused <c>:serialize</c>.
+        /// <para>
+        /// The fallback is deliberately driven by evidence rather than by phrase-matching the refusal (the
+        /// wording differs by RouterOS version, so a phrase list silently stops matching): if the wrapped form
+        /// is rejected while support is still unknown, the plain form is run, and only its SUCCESS
+        /// downgrades this connection. When both fail, the plain form's error is what the caller sees —
+        /// i.e. exactly today's behaviour — and nothing is concluded about <c>:serialize</c>. Once support
+        /// is known either way, no retry happens again on this connection.
+        /// </para>
+        /// <para>
+        /// <b>Either way the answer is counted.</b> A window states how many ids it held, and a whole-table
+        /// read states how many records it produced (<see cref="CliCommandBuilder.BuildCountedRead"/>); the
+        /// records parsed must match, or the read is refused with
+        /// <see cref="TikConnectionResponseIncompleteException"/>. That turns "the answer ended at a prompt, so
+        /// it is probably whole" into a statement by the router of what "whole" is.
+        /// </para>
+        /// </summary>
+        /// <param name="descriptor">The read being run.</param>
+        /// <param name="wantJson">Whether the caller asked for the JSON form.</param>
+        /// <param name="buildExpression">
+        /// The bare print expression (no <c>:put</c>) for a given parameter list and <c>from=</c> selector
+        /// (<c>null</c> for the whole table) — wrapped here, differently for a window and for a counted
+        /// whole-table read. The parameters are passed in rather than closed over because a window's print
+        /// is built without the caller's filters: they go into the window's own <c>find</c> instead
+        /// (<c>CliPagedReader.RunOneWindowAsync</c>).
+        /// </param>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        internal async Task<IList<TikRecordSentence>> RunPrintQueryAsync(
+            TikCommandDescriptor descriptor, bool wantJson,
+            Func<IList<ITikCommandParameter>, string?, string> buildExpression,
+            CancellationToken cancellationToken)
+        {
+            await _host.Knowledge.EnsureDsvSupportKnownAsync(cancellationToken).ConfigureAwait(false);
+
+            bool windowRefused = false;
+            if (CanPage(descriptor, wantJson))
+            {
+                var paged = await RunPagedPrintQueryAsync(descriptor, wantJson, buildExpression,
+                    _host.CliReadPageSize, () => windowRefused = true, cancellationToken).ConfigureAwait(false);
+                if (paged != null)
+                    return paged;
+            }
+
+            using (_countedReads.Enter())
+            {
+                var rows = await RunOnePrintQueryAsync(descriptor, wantJson,
+                        buildExpression(descriptor.Parameters, null), cancellationToken)
+                    .ConfigureAwait(false);
+                if (windowRefused)
+                    NoteWindowRefused(descriptor);
+                return rows;
+            }
         }
     }
 }

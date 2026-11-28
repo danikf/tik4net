@@ -234,5 +234,44 @@ namespace tik4net.Cli
             if (sb.Length != prev.Value.Length)
                 pairs[pairs.Count - 1] = new KeyValuePair<string, string>(prev.Key, sb.ToString());
         }
+
+        /// <summary>
+        /// Parses <c>as-value</c> output, treating text that yields no record as the router's refusal
+        /// rather than as an empty result, classified as the router's error is everywhere.
+        /// </summary>
+        /// <remarks>
+        /// The positional rule in its general form, and it needs no phrase list: as-value output is
+        /// <c>key=value;…</c> or nothing at all, so text that parses to no record is not as-value output —
+        /// it is the router saying why there is none. An EMPTY table is empty output, and stays a legitimate
+        /// empty result.
+        /// <para>This covers ordinary reads as well as monitors, which is not where it started. A print that
+        /// the router refuses answers with its complaint and no records: asking <c>/ip/dns</c> for
+        /// <c>detail</c> — a modifier a singleton menu does not have — answers
+        /// <c>bad parameter detail (line 1 column 27)</c>, and with that swallowed the caller was told the
+        /// singleton simply had no rows. Every menu the transport audit compared this way looked like a
+        /// transport that could not read singletons at all.</para>
+        /// <para>Measured on 7.23.2:
+        /// <c>:put [/interface monitor-traffic interface=kjdshfkjdhf once as-value]</c> answers
+        /// <c>input does not match any value of interface</c> — a phrase no classifier in
+        /// <see cref="CliErrorParser"/> matches, so the call returned "no rows" and the O/R layer reported
+        /// success for a command the router had rejected. Unlike
+        /// <see cref="CliErrorParser.IsSilentOnSuccessVerb"/> this needs no phrase list and no verb whitelist:
+        /// output-with-no-record is the signal.</para>
+        /// <para>
+        /// Empty output is deliberately NOT an error — <c>/tool torch … as-value</c> legitimately prints
+        /// nothing at all (see <see cref="CliMonitorVerbs"/>), and "nothing happened" is not a refusal.
+        /// </para>
+        /// </remarks>
+        internal static IList<TikRecordSentence> ParseRecords(string output, ITikCommand command)
+        {
+            if (string.IsNullOrWhiteSpace(output))
+                return new List<TikRecordSentence>();
+            IList<TikRecordSentence> rows = ParseAsValue(output);
+            if (AreRecords(rows))
+                return rows;
+            CliErrorParser.ThrowIfError(output, command);
+            throw new TikCommandTrapException(command,
+                new TikTrapSentenceResult(CliErrorParser.ExtractErrorLine(output)));
+        }
     }
 }

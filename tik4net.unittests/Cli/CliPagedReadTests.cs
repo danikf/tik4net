@@ -107,6 +107,28 @@ namespace tik4net.unittests.Cli
             Assert.IsFalse(cli.Contains("mangle print find"), cli);
         }
 
+        // ── The MAC-layer loss heuristic stands down for a counted read ─────────
+
+        [TestMethod]
+        public void EveryWindowAndTheSingleCommandRead_AreCountedReads_AndNothingAfterThem()
+        {
+            using (var conn = new PagingCliConnection(rowCount: 5))
+            {
+                conn.OpenScripted();
+                conn.CliReadPageSize = 2;
+                conn.LoadList<PagedProbe>().ToList();
+                CollectionAssert.AreEqual(new[] { true, true, true }, conn.CountedAtSend,
+                    "each window carries its own count: " + string.Join(" | ", conn.Sent));
+
+                conn.CliReadPageSize = 0;
+                conn.LoadList<PagedProbe>().ToList();
+                Assert.AreEqual(4, conn.CountedAtSend.Count, string.Join(" | ", conn.Sent));
+                Assert.IsTrue(conn.CountedAtSend[3], "the single-command read is counted too");
+
+                Assert.IsFalse(conn.CountedReadInFlight, "the heuristic is back once the reads are done");
+            }
+        }
+
         // ── The loop ──────────────────────────────────────────────────────────
 
         [TestMethod]
@@ -651,6 +673,11 @@ namespace tik4net.unittests.Cli
         {
             private readonly int _rowCount;
             public readonly List<string> Sent = new List<string>();
+
+            /// <summary>Per request in <see cref="Sent"/>: whether the MAC-layer loss heuristic stood down for it.</summary>
+            public readonly List<bool> CountedAtSend = new List<bool>();
+
+            public bool CountedReadInFlight => IsCountedReadInFlight;
             public bool OmitMarker;
 
             /// <summary>When set, the whole answer to every window request, as the router refuses one.</summary>
@@ -691,6 +718,7 @@ namespace tik4net.unittests.Cli
                 if (cliText.Contains("/console inspect"))
                     return Task.FromResult(string.Empty);
                 Sent.Add(cliText);
+                CountedAtSend.Add(IsCountedReadInFlight);
 
                 // The clause is optional and lives INSIDE the find's parentheses, exactly as a filtered
                 // window spells it — 'find (name=r3)'. The double honours it, so a filtered read's window

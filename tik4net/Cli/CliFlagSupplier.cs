@@ -16,10 +16,12 @@ namespace tik4net.Cli
     internal sealed class CliFlagSupplier
     {
         private readonly ICliCommandHost _host;
+        private readonly CliPagedReader _pagedReader;
 
-        internal CliFlagSupplier(ICliCommandHost host)
+        internal CliFlagSupplier(ICliCommandHost host, CliPagedReader pagedReader)
         {
             _host = host;
+            _pagedReader = pagedReader;
         }
 
         /// <summary>The flag names each menu knows, per requested list — see <see cref="KnownFlagFieldsAsync"/>.</summary>
@@ -71,7 +73,7 @@ namespace tik4net.Cli
                 return records;
 
             string proplist = string.Join(",", known);
-            IList<TikRecordSentence> flagRecords = await _host.RunPrintQueryAsync(descriptor, false,
+            IList<TikRecordSentence> flagRecords = await _pagedReader.RunPrintQueryAsync(descriptor, false,
                 (pars, from) => CliCommandBuilder.BuildPrintExpression(descriptor.CommandText, pars, from, proplist,
                     descriptor.Hints.ShowSensitive),
                 cancellationToken).ConfigureAwait(false);
