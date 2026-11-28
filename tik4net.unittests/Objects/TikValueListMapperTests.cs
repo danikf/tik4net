@@ -282,7 +282,7 @@ namespace tik4net.unittests.Objects
         public void OverStructuredWrites_TheOneKindSetIsSent()
         {
             var connection = Router(("tcp-flags", "!,syn,!ack"));
-            connection.WithCapabilities(connection.Capabilities, TikConnectionCapability.StructuredWrites);
+            connection.WithCapabilitiesOf(TikConnectionType.WinboxNative);
             var rule = connection.LoadAll<Rule>().Single();
 
             rule.TcpFlags = new TikValueList<TikNegatableValue<Flag>>(Flag.Rst);

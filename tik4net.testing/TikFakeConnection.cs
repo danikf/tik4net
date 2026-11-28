@@ -40,6 +40,15 @@ namespace tik4net.Testing
     /// timeouts and their validation, the row events and the factories are the transports' own. What is the fake's is
     /// the script, the record of what was sent, the Safe Mode counters and the capability set.
     /// </para>
+    /// <para>
+    /// It stands in for the binary API: its commands are API sentences, raw ones included, and its
+    /// <see cref="Capabilities"/> are the binary API's by default. It implements every typed connection interface, so a
+    /// method taking <see cref="ITikCliConnection"/> or <see cref="ITikRestConnection"/> can be given it; what it does is
+    /// the capability set's to say. <see cref="WithCapabilitiesOf"/> gives it another transport's, and a member behind a
+    /// flag the set lacks (Safe Mode, the raw calls) throws <see cref="TikConnectionCapabilityNotSupportedException"/>, so
+    /// code that reaches a feature by casting rather than by <c>Supports</c> fails here as it would on that router. It
+    /// has no menu grammar, so a filter on a field the menu does not have is not refused as a transport refuses it.
+    /// </para>
     /// </remarks>
     /// <example>
     /// <code>
@@ -63,10 +72,20 @@ namespace tik4net.Testing
         private readonly List<string[]> _sentCommands = new List<string[]>();
         private readonly HashSet<string> _cancelledTags = new HashSet<string>();
         private readonly HashSet<string> _runningTags = new HashSet<string>();   // guarded by _cancelledTags
-        private TikConnectionCapability _capabilities =
-            TikConnectionCapability.Crud | TikConnectionCapability.Listen
-            | TikConnectionCapability.AsyncCommands | TikConnectionCapability.SafeMode
-            | TikConnectionCapability.Tagging | TikConnectionCapability.RawCommand;
+        private TikConnectionCapability _capabilities = DefaultCapabilities.Value;
+
+        // The binary API's flags, read from the transport itself so the two cannot drift apart.
+        private static readonly Lazy<TikConnectionCapability> DefaultCapabilities
+            = new Lazy<TikConnectionCapability>(() => CapabilitiesOf(TikConnectionType.Api));
+
+        // What no transport's flags may bring in, because the fake cannot back it: it describes no menu, has no command in
+        // flight to cancel, and streams only on the net8.0 build.
+        private const TikConnectionCapability NotBacked = TikConnectionCapability.MenuSchema
+            | TikConnectionCapability.CancelInFlight
+#if !NET8_0_OR_GREATER
+            | TikConnectionCapability.Streaming
+#endif
+            ;
 
         /// <summary>A fake connection, open from creation; it reaches no router.</summary>
         public TikFakeConnection()
@@ -279,40 +298,28 @@ namespace tik4net.Testing
         // ── Capabilities ───────────────────────────────────────────────────────
 
         /// <summary>
-        /// What this fake claims to support (<see cref="WithCapabilities"/> sets it); by default what it actually
-        /// implements (<see cref="TikConnectionCapability.Crud"/>,
-        /// <see cref="TikConnectionCapability.Listen"/>, <see cref="TikConnectionCapability.AsyncCommands"/>,
-        /// <see cref="TikConnectionCapability.SafeMode"/>, <see cref="TikConnectionCapability.Tagging"/> and
-        /// <see cref="TikConnectionCapability.RawCommand"/>).
+        /// What this fake supports (<see cref="WithCapabilities"/> and <see cref="WithCapabilitiesOf"/> set it); by default
+        /// the binary API's flags, as <see cref="WithCapabilitiesOf"/> gives them for <see cref="TikConnectionType.Api"/>.
         /// </summary>
         /// <remarks>
         /// <para>
         /// In the default set, <see cref="TikConnectionCapability.Listen"/> is the callback
         /// <c>ExecuteWithCallback</c>/<c>LoadWithCallback</c> pattern, <see cref="TikConnectionCapability.AsyncCommands"/>
-        /// the <c>Execute*Async</c> surface, completing synchronously (see <see cref="TikFakeCommand"/>), and
-        /// <see cref="TikConnectionCapability.SafeMode"/> is recorded, not performed (the counters below).
+        /// the <c>Execute*Async</c> surface, completing synchronously (see <see cref="TikFakeCommand"/>),
+        /// <see cref="TikConnectionCapability.SafeMode"/> is recorded, not performed (the counters below), and
+        /// <see cref="TikConnectionCapability.Streaming"/>, on the net8.0 build, yields the scripted rows and then ends as
+        /// the binary API's stream does. <see cref="TikConnectionCapability.Tagging"/> is the
+        /// <see cref="SendTagWithSyncCommand"/> setting, which the fake records.
         /// </para>
         /// <para>
-        /// Set it with <see cref="WithCapabilities"/> to test how your code behaves against a transport that lacks
-        /// something — clearing
+        /// Set it with <see cref="WithCapabilitiesOf"/> to stand in for another transport, or with
+        /// <see cref="WithCapabilities"/> to test how your code behaves against one that lacks something — clearing
         /// <see cref="TikConnectionCapability.AsyncCommands"/>, for instance, makes <c>ExecuteListAsync</c> throw
         /// <see cref="TikConnectionCapabilityNotSupportedException"/> here exactly as it would over a CLI
-        /// transport. It is deliberately <b>not</b> the full flag set: a fake that claims everything cannot be
-        /// used to test the fail-closed branches.
-        /// </para>
-        /// <para>
-        /// <see cref="TikConnectionCapability.SafeMode"/>, <see cref="TikConnectionCapability.Tagging"/> and
-        /// <see cref="TikConnectionCapability.RawCommand"/> are in the default set because this fake implements
-        /// <see cref="ITikSafeModeConnection"/>, <see cref="ITikTaggedConnection"/> and
-        /// <see cref="ITikRawSentenceConnection"/> functionally (its <c>CallCommandSync</c> and <c>CreateRawCommand</c>
-        /// answer from the registered handlers like any other command), and a connection whose flags disagreed with
-        /// the interfaces it implements would answer the same question two ways. Clear a flag to test the branch
-        /// where a transport lacks that feature.
-        /// </para>
-        /// <para>
-        /// <see cref="TikConnectionCapability.Streaming"/> is not in the default set. Add it on the net8.0 build, where the
-        /// fake's commands implement <c>ITikStreamingCommand</c>: the stream yields the scripted rows, then ends as the binary
-        /// API's does.
+        /// transport. A member behind a cleared flag throws the same: <see cref="SafeModeTake"/>,
+        /// <see cref="SafeModeRelease"/> and <see cref="SafeModeUnroll"/> without
+        /// <see cref="TikConnectionCapability.SafeMode"/>, <c>CallCommandSync</c>, <c>CallCommandAsync</c> and
+        /// <c>CreateRawCommand</c> without <see cref="TikConnectionCapability.RawCommand"/>.
         /// </para>
         /// </remarks>
         public override TikConnectionCapability Capabilities => _capabilities;
@@ -324,6 +331,7 @@ namespace tik4net.Testing
         /// left — <c>fake.WithCapabilities(fake.Capabilities &amp; ~TikConnectionCapability.AsyncCommands)</c>.
         /// </summary>
         /// <returns>This fake, for chaining.</returns>
+        /// <seealso cref="WithCapabilitiesOf"/>
         /// <exception cref="ArgumentNullException"><paramref name="capabilities"/> is null.</exception>
         /// <exception cref="ArgumentException">The union holds <see cref="TikConnectionCapability.MenuSchema"/>: the fake
         /// cannot describe a menu, and a flag it could not back would fail later with an exception no transport throws.
@@ -339,6 +347,35 @@ namespace tik4net.Testing
                     + "TikConnectionCapability.MenuSchema.", nameof(capabilities));
             _capabilities = value;
             return this;
+        }
+
+        /// <summary>
+        /// Sets <see cref="Capabilities"/> to the flags <paramref name="connectionType"/> declares, read from that transport
+        /// (no router is reached), less what the fake cannot back: <see cref="TikConnectionCapability.MenuSchema"/>,
+        /// <see cref="TikConnectionCapability.CancelInFlight"/>, and <see cref="TikConnectionCapability.Streaming"/> on the
+        /// netstandard2.0 build.
+        /// </summary>
+        /// <remarks>
+        /// The interfaces the fake implements stay the same; what changes is what it does behind them. With
+        /// <see cref="TikConnectionType.Rest"/>, for instance, <c>Supports(TikConnectionCapability.SafeMode)</c> is false and
+        /// <see cref="SafeModeTake"/> throws <see cref="TikConnectionCapabilityNotSupportedException"/>. The commands are
+        /// still binary-API sentences: this sets what the fake does, not the language it is scripted in.
+        /// </remarks>
+        /// <param name="connectionType">The transport to stand in for.</param>
+        /// <returns>This fake, for chaining.</returns>
+        /// <exception cref="InvalidOperationException"><paramref name="connectionType"/> is
+        /// <see cref="TikConnectionType.Ssh"/> and the <c>tik4net.ssh</c> package cannot be loaded, or the value is not a
+        /// declared <see cref="TikConnectionType"/>. Nothing is changed.</exception>
+        public TikFakeConnection WithCapabilitiesOf(TikConnectionType connectionType)
+        {
+            _capabilities = CapabilitiesOf(connectionType);
+            return this;
+        }
+
+        private static TikConnectionCapability CapabilitiesOf(TikConnectionType connectionType)
+        {
+            using (var transport = TikConnectionRegistry.Create(connectionType))
+                return ((ITikConnectionCapabilities)transport).Capabilities & ~NotBacked;
         }
 
         // ── ITikConnection ─────────────────────────────────────────────────────
@@ -399,13 +436,34 @@ namespace tik4net.Testing
         public bool IsSafeModeHeld => SafeModeHeld;
 
         /// <summary>Records a safe-mode take. No router involved — just bookkeeping for tests.</summary>
-        public void SafeModeTake() { SafeModeTakeCount++; SafeModeHeld = true; }
+        /// <exception cref="TikConnectionCapabilityNotSupportedException"><see cref="Capabilities"/> lacks
+        /// <see cref="TikConnectionCapability.SafeMode"/>.</exception>
+        public void SafeModeTake()
+        {
+            this.Require(TikConnectionCapability.SafeMode, nameof(SafeModeTake));
+            SafeModeTakeCount++;
+            SafeModeHeld = true;
+        }
 
         /// <summary>Records a safe-mode release (commit).</summary>
-        public void SafeModeRelease() { SafeModeReleaseCount++; SafeModeHeld = false; }
+        /// <exception cref="TikConnectionCapabilityNotSupportedException"><see cref="Capabilities"/> lacks
+        /// <see cref="TikConnectionCapability.SafeMode"/>.</exception>
+        public void SafeModeRelease()
+        {
+            this.Require(TikConnectionCapability.SafeMode, nameof(SafeModeRelease));
+            SafeModeReleaseCount++;
+            SafeModeHeld = false;
+        }
 
         /// <summary>Records a safe-mode unroll (rollback).</summary>
-        public void SafeModeUnroll() { SafeModeUnrollCount++; SafeModeHeld = false; }
+        /// <exception cref="TikConnectionCapabilityNotSupportedException"><see cref="Capabilities"/> lacks
+        /// <see cref="TikConnectionCapability.SafeMode"/>.</exception>
+        public void SafeModeUnroll()
+        {
+            this.Require(TikConnectionCapability.SafeMode, nameof(SafeModeUnroll));
+            SafeModeUnrollCount++;
+            SafeModeHeld = false;
+        }
 
         // The factories are TikConnectionBase's: each builds the fake's command here, with the core parameter class.
         private protected override ITikCommand CreateCommandInternal(string? commandText,
@@ -422,8 +480,13 @@ namespace tik4net.Testing
         /// unregistered commands early in tests.
         /// </summary>
         /// <exception cref="TikConnectionNotOpenException">The fake was closed.</exception>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException"><see cref="Capabilities"/> lacks
+        /// <see cref="TikConnectionCapability.RawCommand"/>.</exception>
         public IEnumerable<ITikSentence> CallCommandSync(IEnumerable<string> commandRows)
-            => Dispatch(commandRows.ToArray());
+        {
+            this.Require(TikConnectionCapability.RawCommand, nameof(CallCommandSync));
+            return Dispatch(commandRows.ToArray());
+        }
 
         // Every command goes through here, the commands' own and the raw ones: the open check, the record, the row events,
         // and the first handler that matches.
@@ -476,8 +539,9 @@ namespace tik4net.Testing
         public Task<IList<ITikSentence>> CallCommandAsync(IEnumerable<string> commandRows,
             CancellationToken cancellationToken = default(CancellationToken))
         {
+            this.Require(TikConnectionCapability.RawCommand, nameof(CallCommandAsync));
             cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult<IList<ITikSentence>>(CallCommandSync(commandRows).ToList());
+            return Task.FromResult<IList<ITikSentence>>(Dispatch(commandRows.ToArray()));
         }
 
         // The callback form: the answer is delivered on a background thread, one sentence at a time. A command that has not
@@ -531,7 +595,9 @@ namespace tik4net.Testing
         // feature into a compile error. A method taking ITikApiConnection or ITikCliConnection needs a double
         // it can be given, so the fake implements every facet and every composite. It is not claiming to BE an
         // API or a CLI connection - a double stands in for whatever the code under test asked for, and the
-        // capability set (Capabilities, set per test with WithCapabilities) is still the thing that answers "can it".
+        // capability set (Capabilities, set per test with WithCapabilitiesOf or WithCapabilities) is still the thing
+        // that answers "can it". The settings below are recorded whatever the flags say: TikConnectionSetup writes them
+        // on every open, and a setting is not a use of the feature.
 
         /// <summary>Per-command tagging. Settable; the fake does not act on it.</summary>
         public bool SendTagWithSyncCommand { get; set; } = true;

@@ -322,8 +322,10 @@ the seven public command-factory overloads, each a forward to the one primitive 
 is the one name/value pairing of `CreateCommandAndParameters` and `AddParameterAndValues`). It knows nothing about how a
 command travels, and its constructor is `private protected`, so it is derived only here and in tik4net's friends:
 `ApiConnection` (its own tagged sentence protocol and `ApiCommand`), `TikCommandConnectionBase`, and
-`tik4net.testing`'s `TikFakeConnection`, which overrides only what is fake: the script, `Capabilities` (set by
-`WithCapabilities`), `Open` and `Close`.
+`tik4net.testing`'s `TikFakeConnection`, which overrides only what is fake: the script, `Capabilities` (the binary
+API's by default, read from the API transport; another transport's with `WithCapabilitiesOf`, or set by
+`WithCapabilities`), `OpenInternal` and `Close`. It implements every typed interface so it can be given to any method,
+and each member behind a capability flag (Safe Mode, the raw calls) refuses when the set lacks it.
 
 Every non-API transport derives from `TikCommandConnectionBase`. It supplies the factory primitives with
 `TikGenericCommand` and factors real work down to three `protected abstract` hooks:

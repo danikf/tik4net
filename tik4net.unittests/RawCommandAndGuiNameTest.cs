@@ -20,23 +20,24 @@ namespace tik4net.unittests
     [TestClass]
     public class RawCommandAndGuiNameTest
     {
-        // ── A. Raw command pass-through — the facet is the promise ─────────────
+        // ── A. Raw command pass-through — the facet is the shape, the flag the feature ─────
 
         [TestMethod]
-        public void CreateRawCommand_TrustsTheFacetLikeCallCommandSync()
+        public void CreateRawCommand_AsksTheFlag_LikeCallCommandSync()
         {
-            // TikFakeConnection implements ITikRawSentenceConnection and declares RawCommand by default; with the flag
-            // cleared, its CallCommandSync still answers without asking the flag, and so does CreateRawCommand: one
-            // promise, one type.
+            // TikFakeConnection implements ITikRawSentenceConnection, so code taking the facet can be given it, and
+            // declares RawCommand by default. With the flag cleared, CallCommandSync and CreateRawCommand both refuse,
+            // as a transport without the feature does: the fake cannot act on a feature its flags deny (CC25).
             var fake = new TikFakeConnection()
                 .WithScalarResponse(cmd => cmd.FirstOrDefault() == "/export", "# export");
-            Assert.IsTrue(fake.Supports(TikConnectionCapability.RawCommand), "the fake's flags agree with its facets");
-            fake.WithCapabilities(fake.Capabilities & ~TikConnectionCapability.RawCommand);
             ITikRawSentenceConnection conn = fake;
-
-            Assert.IsFalse(fake.Supports(TikConnectionCapability.RawCommand));
-            Assert.AreEqual(1, conn.CallCommandSync("/export").Count());
+            Assert.IsTrue(fake.Supports(TikConnectionCapability.RawCommand), "the default is the binary API's");
             Assert.AreEqual("# export", conn.CreateRawCommand("/export").ExecuteScalar());
+
+            fake.WithCapabilities(fake.Capabilities & ~TikConnectionCapability.RawCommand);
+
+            Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(() => conn.CallCommandSync("/export"));
+            Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(() => conn.CreateRawCommand("/export"));
         }
 
         [TestMethod]

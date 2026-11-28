@@ -50,6 +50,9 @@ namespace tik4net
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> or <paramref name="raw"/> is null.</exception>
         /// <exception cref="System.ArgumentException"><paramref name="raw"/> is empty, or <paramref name="connection"/> is not
         ///   an <see cref="ITikConnection"/>.</exception>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The connection does not declare
+        ///   <see cref="TikConnectionCapability.RawCommand"/>. Every transport that implements the facet declares it; a
+        ///   test double can clear it (<c>TikFakeConnection.WithCapabilities</c>).</exception>
         public static ITikCommand CreateRawCommand(this ITikRawSentenceConnection connection, string raw,
             bool wrapAsValue = false)
         {
@@ -59,6 +62,7 @@ namespace tik4net
                 ?? throw new System.ArgumentException(
                     "The connection must also be an ITikConnection: CreateRawCommand creates the command with "
                     + "ITikConnection.CreateCommand.", nameof(connection));
+            tikConnection.Require(TikConnectionCapability.RawCommand, nameof(CreateRawCommand));
 
             var cmd = tikConnection.CreateCommand(raw);
             // CLI commands are TikGenericCommand (ITikRawCommand) — flag them raw so the transport sends verbatim.

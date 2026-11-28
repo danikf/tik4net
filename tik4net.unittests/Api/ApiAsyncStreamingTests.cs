@@ -239,7 +239,7 @@ namespace tik4net.unittests.Api
         {
             // Fail-closed, like every other capability-gated surface: the CLI family has no way to deliver
             // several rows inside one command exchange, so a duration read is an error rather than an empty read.
-            using var fake = new tik4net.Testing.TikFakeConnection();
+            using var fake = new tik4net.Testing.TikFakeConnection().WithCapabilitiesOf(TikConnectionType.Telnet);
             var command = fake.CreateCommand("/tool/torch");
 
             var ex = await Assert.ThrowsExceptionAsync<TikConnectionCapabilityNotSupportedException>(async () =>
@@ -254,9 +254,9 @@ namespace tik4net.unittests.Api
         [TestMethod]
         public async Task UntilDoneOffTheStreamingTransportIsTheAwaitedList()
         {
-            // ExecuteListUntilDoneAsync needs AsyncCommands, not Streaming (D17): the fake declares the former, so the
-            // read runs as its awaited ExecuteListAsync, and without it the refusal names AsyncCommands.
-            using var fake = new tik4net.Testing.TikFakeConnection()
+            // ExecuteListUntilDoneAsync needs AsyncCommands, not Streaming (D17): a CLI transport declares the former, so
+            // the read runs as its awaited ExecuteListAsync, and without it the refusal names AsyncCommands.
+            using var fake = new tik4net.Testing.TikFakeConnection().WithCapabilitiesOf(TikConnectionType.Telnet)
                 .WithResponse(rows => rows.First() == "/ping", _ => new ITikSentence[]
                 {
                     new tik4net.Testing.TikFakeReSentence(new Dictionary<string, string> { ["seq"] = "0" }),

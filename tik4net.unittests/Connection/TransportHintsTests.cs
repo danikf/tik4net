@@ -76,7 +76,7 @@ namespace tik4net.unittests.Connection
         [TestMethod]
         public void NoMapperReadOrWrite_PutsAHintIntoTheParameters()
         {
-            var connection = new TikFakeConnection().WithCapabilities(new TikFakeConnection().Capabilities, TikConnectionCapability.FieldLabels)
+            var connection = new TikFakeConnection().WithCapabilitiesOf(TikConnectionType.WinboxNative)
                 .WithResponse(cmd => cmd.First() == "/hinted/print", _ => new ITikSentence[]
                 {
                     new TikFakeReSentence(new Dictionary<string, string> { [".id"] = "*1", ["name"] = "a", ["script"] = "x" }),

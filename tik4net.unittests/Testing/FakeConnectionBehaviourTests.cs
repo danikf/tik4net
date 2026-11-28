@@ -253,6 +253,87 @@ namespace tik4net.unittests.Testing
 
         // ── Capability flags (X7) ─────────────────────────────────────────────
 
+        // The fake implements every interface, so a method typed ITikCliConnection can be given it; its flags say what it
+        // does. A member behind a cleared flag refuses as a transport without the feature would, rather than act on a
+        // feature no real connection with those flags has (CC25).
+
+        [TestMethod]
+        public void SafeMode_WithTheFlagCleared_IsRefused_AndNothingIsRecorded()
+        {
+            var conn = new TikFakeConnection();
+            conn.WithCapabilities(conn.Capabilities & ~TikConnectionCapability.SafeMode);
+
+            Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(() => conn.SafeModeTake());
+            Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(() => conn.SafeModeRelease());
+            Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(() => conn.SafeModeUnroll());
+            Assert.AreEqual(0, conn.SafeModeTakeCount + conn.SafeModeReleaseCount + conn.SafeModeUnrollCount);
+            Assert.IsFalse(conn.IsSafeModeHeld);
+        }
+
+        [TestMethod]
+        public void TheRawCalls_WithTheFlagCleared_AreRefused_AndNothingIsSent()
+        {
+            var conn = new TikFakeConnection().WithNonQuery(_ => true);
+            conn.WithCapabilities(conn.Capabilities & ~TikConnectionCapability.RawCommand);
+            ITikRawSentenceConnection raw = conn;
+
+            Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(() => raw.CallCommandSync("/system/reboot"));
+            Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(
+                () => raw.CallCommandAsync(new[] { "/system/reboot" }).GetAwaiter().GetResult());
+            Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(() => raw.CreateRawCommand("/system/reboot"));
+            Assert.AreEqual(0, conn.SentCommands.Count);
+        }
+
+        // ── WithCapabilitiesOf: another transport's flags, read from the transport ──
+
+        // What the fake cannot back, on this build.
+        private const TikConnectionCapability NotBacked = TikConnectionCapability.MenuSchema
+            | TikConnectionCapability.CancelInFlight
+#if !NET8_0_OR_GREATER
+            | TikConnectionCapability.Streaming
+#endif
+            ;
+
+        private static TikConnectionCapability DeclaredBy(TikConnectionType type)
+        {
+            using (var transport = tik4net.Connection.TikConnectionRegistry.Create(type))
+                return ((ITikConnectionCapabilities)transport).Capabilities;
+        }
+
+        [TestMethod]
+        public void WithCapabilitiesOf_EveryTransport_GivesItsFlags_LessWhatTheFakeCannotBack()
+        {
+            foreach (TikConnectionType type in Enum.GetValues(typeof(TikConnectionType)))
+                Assert.AreEqual(DeclaredBy(type) & ~NotBacked, new TikFakeConnection().WithCapabilitiesOf(type).Capabilities,
+                    type.ToString());
+        }
+
+        [TestMethod]
+        public void TheDefault_IsTheBinaryApisFlags()
+        {
+            Assert.AreEqual(DeclaredBy(TikConnectionType.Api) & ~NotBacked, new TikFakeConnection().Capabilities);
+        }
+
+        [TestMethod]
+        public void StandingInForRest_SafeModeAndTheRawCalls_AreRefused_AsRestHasNeither()
+        {
+            var conn = new TikFakeConnection().WithCapabilitiesOf(TikConnectionType.Rest).WithNonQuery(_ => true);
+
+            Assert.IsFalse(conn.Supports(TikConnectionCapability.SafeMode));
+            Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(() => conn.SafeModeTake());
+            Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(
+                () => ((ITikRawSentenceConnection)conn).CallCommandSync("/system/reboot"));
+        }
+
+        [TestMethod]
+        public void TheOrdinaryCommands_DoNotNeedTheRawFlag()
+        {
+            var conn = new TikFakeConnection().WithEntities(new IpAddress { Address = "10.0.0.1/24" }.WithId("*1"));
+            conn.WithCapabilities(conn.Capabilities & ~TikConnectionCapability.RawCommand);
+
+            Assert.AreEqual(1, conn.LoadAll<IpAddress>().Count());
+        }
+
         [TestMethod]
         public void TheMenuSchemaFlag_IsRefused()
         {

@@ -155,8 +155,9 @@ namespace tik4net.unittests.Objects
             var fake = new TikFakeConnection().WithEntities(
                 new IpAddress { Address = "192.0.2.1/24", Interface = "ether1" }.WithId("*1"),
                 new IpAddress { Address = "192.0.2.2/24", Interface = "ether2" }.WithId("*2"));
-            if (streaming)
-                fake.WithCapabilities(fake.Capabilities, TikConnectionCapability.Streaming);
+            // The default is the binary API's flags, which stream; a CLI transport does not.
+            if (!streaming)
+                fake.WithCapabilitiesOf(TikConnectionType.Telnet);
             return fake;
         }
 
