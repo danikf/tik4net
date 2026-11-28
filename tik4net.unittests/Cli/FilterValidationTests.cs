@@ -56,10 +56,10 @@ namespace tik4net.unittests.Cli
                     ".id=*1;dst-address=0.0.0.0/0;routing-table=main;.id=*2;dst-address=192.168.4.0/24;routing-table=main"));
             }
 
-            public override void Open(string host, string user, string password) => OpenScripted();
-            public override void Open(string host, int port, string user, string password) => OpenScripted();
-            public override Task OpenAsync(string host, string user, string password, CancellationToken cancellationToken = default) { OpenScripted(); return Task.FromResult(0); }
-            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) { OpenScripted(); return Task.FromResult(0); }
+            protected override void OpenInternal(string host, string user, string password) => OpenScripted();
+            protected override void OpenInternal(string host, int port, string user, string password) => OpenScripted();
+            protected override Task OpenInternalAsync(string host, string user, string password, CancellationToken cancellationToken = default) { OpenScripted(); return Task.FromResult(0); }
+            protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) { OpenScripted(); return Task.FromResult(0); }
         }
 
         private static InspectRouter Open(bool hasInspect = true, bool menuHasGet = true)

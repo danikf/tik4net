@@ -52,17 +52,15 @@ namespace tik4net.WinboxCli
         // ── Open (Close and the terminal plumbing live in CliConnectionBase) ──
 
         /// <inheritdoc/>
-        public override void Open(string host, int port, string user, string password)
+        protected override void OpenInternal(string host, int port, string user, string password)
         {
-            password = TikPassword.ResolveCredential(password, nameof(password));
             OpenTerminal(() => Attempt(host, port, user, password), retryRefusedLogin: true);
         }
 
         /// <inheritdoc/>
-        public override Task OpenAsync(string host, int port, string user, string password,
-            CancellationToken cancellationToken = default)
+        protected override Task OpenInternalAsync(string host, int port, string user, string password,
+            CancellationToken cancellationToken)
         {
-            password = TikPassword.ResolveCredential(password, nameof(password));
             return OpenTerminalAsync(() => Attempt(host, port, user, password), retryRefusedLogin: true, cancellationToken);
         }
 

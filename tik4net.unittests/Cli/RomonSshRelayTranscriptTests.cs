@@ -278,15 +278,15 @@ namespace tik4net.unittests.Cli
         {
             public bool Closed;
 
-            public override void Open(string host, string user, string password)
+            protected override void OpenInternal(string host, string user, string password)
                 => OpenScripted(_ => throw new TikRomonRelayException(TikRomonRelayFailure.TargetUnreachable, "unreachable"),
                     (text, ct) => Task.FromResult(string.Empty), (raw, ct) => Task.FromResult(string.Empty),
                     () => Closed = true);
 
-            public override void Open(string host, int port, string user, string password) => Open(host, user, password);
-            public override Task OpenAsync(string host, string user, string password, CancellationToken cancellationToken = default)
+            protected override void OpenInternal(string host, int port, string user, string password) => Open(host, user, password);
+            protected override Task OpenInternalAsync(string host, string user, string password, CancellationToken cancellationToken = default)
                 => throw new NotSupportedException();
-            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
+            protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
                 => throw new NotSupportedException();
         }
 

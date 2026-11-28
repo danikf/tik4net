@@ -421,6 +421,16 @@ namespace tik4net
         /// </para>
         /// </remarks>
         public TikConnectionSetup(TikRouterAddress address, string user, string password)
+            : this(address, user, password, passwordRead: false)
+        {
+        }
+
+        /// <param name="address">As the public constructor's.</param>
+        /// <param name="user">As the public constructor's.</param>
+        /// <param name="password">The password, or with <paramref name="passwordRead"/> the password itself.</param>
+        /// <param name="passwordRead"><c>true</c> when the caller has already read the prefix (a connection string),
+        /// so that <paramref name="password"/> is taken as it is.</param>
+        internal TikConnectionSetup(TikRouterAddress address, string user, string password, bool passwordRead)
         {
             if (address.IsEmpty)
                 throw new ArgumentException(
@@ -430,7 +440,7 @@ namespace tik4net
             Guard.ArgumentNotNull(password, nameof(password));
             Address = address;
             User = user;
-            Password = TikPassword.ResolveCredential(password, nameof(password));
+            Password = passwordRead ? password : TikPassword.ResolveCredential(password, nameof(password));
         }
 
         // ── The connection string ─────────────────────────────────────────────
@@ -790,8 +800,8 @@ namespace tik4net
         // separately (ApplyTo → ITikRomonConnection) and are used from the agent's shell.
         private int? PortArgument => RomonAgentSetup != null ? RomonAgentSetup.Port : Port;
         private string UserArgument => RomonAgentSetup?.User ?? User;
-        // Escaped so that Open takes the password as it is: the constructor has already read its prefix.
-        private string PasswordArgument => TikPassword.Escape(RomonAgentSetup?.Password ?? Password);
+        // The password itself: the constructor has already read its prefix.
+        private string PasswordArgument => RomonAgentSetup?.Password ?? Password;
 
         /// <summary>
         /// Opens a connection this setup has already configured, using its address, port and credentials.
@@ -821,23 +831,30 @@ namespace tik4net
             await OpenCoreAsync(connection, ct).ConfigureAwait(false);
         }
 
+        // A tik4net connection is handed the password as it is, past the prefix reading its public Open does. Any other
+        // ITikConnection gets it through Open, escaped only when it begins with a prefix: one that reads prefixes reads
+        // it back, and one that knows nothing of them still receives the password itself in every other case.
         private void OpenSync(ITikConnection conn)
         {
             int? port = PortArgument;
-            if (port.HasValue)
-                conn.Open(HostArgument, port.Value, UserArgument, PasswordArgument);
+            if (conn is TikConnectionBase tikConnection)
+                tikConnection.OpenWithPasswordRead(HostArgument, port, UserArgument, PasswordArgument);
+            else if (port.HasValue)
+                conn.Open(HostArgument, port.Value, UserArgument, TikPassword.Escape(PasswordArgument));
             else
-                conn.Open(HostArgument, UserArgument, PasswordArgument);
+                conn.Open(HostArgument, UserArgument, TikPassword.Escape(PasswordArgument));
         }
 
         private async Task<ITikConnection> OpenCoreAsync(ITikConnection conn, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             int? port = PortArgument;
-            if (port.HasValue)
-                await conn.OpenAsync(HostArgument, port.Value, UserArgument, PasswordArgument, ct).ConfigureAwait(false);
+            if (conn is TikConnectionBase tikConnection)
+                await tikConnection.OpenWithPasswordReadAsync(HostArgument, port, UserArgument, PasswordArgument, ct).ConfigureAwait(false);
+            else if (port.HasValue)
+                await conn.OpenAsync(HostArgument, port.Value, UserArgument, TikPassword.Escape(PasswordArgument), ct).ConfigureAwait(false);
             else
-                await conn.OpenAsync(HostArgument, UserArgument, PasswordArgument, ct).ConfigureAwait(false);
+                await conn.OpenAsync(HostArgument, UserArgument, TikPassword.Escape(PasswordArgument), ct).ConfigureAwait(false);
             return conn;
         }
     }

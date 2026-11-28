@@ -82,10 +82,10 @@ namespace tik4net.unittests.Cli
                 => OpenScripted(_ => Task.FromResult(0), (cliText, ct) => Task.FromResult(_reply),
                     (raw, ct) => Task.FromResult(string.Empty), () => { });
 
-            public override void Open(string host, string user, string password) => OpenScripted();
-            public override void Open(string host, int port, string user, string password) => OpenScripted();
-            public override Task OpenAsync(string host, string user, string password, CancellationToken cancellationToken = default) { OpenScripted(); return Task.FromResult(0); }
-            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) { OpenScripted(); return Task.FromResult(0); }
+            protected override void OpenInternal(string host, string user, string password) => OpenScripted();
+            protected override void OpenInternal(string host, int port, string user, string password) => OpenScripted();
+            protected override Task OpenInternalAsync(string host, string user, string password, CancellationToken cancellationToken = default) { OpenScripted(); return Task.FromResult(0); }
+            protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) { OpenScripted(); return Task.FromResult(0); }
         }
     }
 }

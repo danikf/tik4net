@@ -115,8 +115,8 @@ namespace tik4net.unittests.Connection
             protected override IList<TikRecordSentence> RunPrint(TikCommandDescriptor descriptor) => new List<TikRecordSentence>();
             protected override string RunAdd(TikCommandDescriptor descriptor) => "*1";
             protected override void RunNonQuery(TikCommandDescriptor descriptor) { }
-            public override void Open(string host, int port, string user, string password) => SetOpened();
-            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
+            protected override void OpenInternal(string host, int port, string user, string password) => SetOpened();
+            protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
             {
                 SetOpened();
                 return Task.CompletedTask;

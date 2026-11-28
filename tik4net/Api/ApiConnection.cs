@@ -222,15 +222,14 @@ namespace tik4net.Api
         // negotiation and the translation of a handshake failure into TikConnectionSSLErrorException cannot
         // differ between the two. Every await below carries ConfigureAwait(false), which is what keeps the blocking entry point
         // safe under a UI / ASP.NET-classic SynchronizationContext.
-        public override void Open(string host, int port, string user, string password)
-            => OpenAsync(host, port, user, password).GetAwaiter().GetResult();
+        protected override void OpenInternal(string host, int port, string user, string password)
+            => OpenInternalAsync(host, port, user, password, CancellationToken.None).GetAwaiter().GetResult();
 
         // A login the router resets mid-handshake is opened again, on a new socket, up to TikOpenRetry.MaxAttempts
         // times in all (TikOpenRetry.IsApiLoginReset); every failed attempt has already disposed its resources.
-        public override Task OpenAsync(string host, int port, string user, string password,
-            CancellationToken cancellationToken = default)
+        protected override Task OpenInternalAsync(string host, int port, string user, string password,
+            CancellationToken cancellationToken)
         {
-            password = TikPassword.ResolveCredential(password, nameof(password));
             // A pin no certificate could match is the caller's mistake, reported before anything connects.
             if (_isSsl)
                 TikTlsValidation.PinnedFingerprint(this);

@@ -64,11 +64,11 @@ namespace tik4net.unittests.Connection
                     (raw, ct) => Task.FromResult(string.Empty),
                     () => Closed++);
 
-            public override void Open(string host, string user, string password) => OpenFailing();
-            public override void Open(string host, int port, string user, string password) => OpenFailing();
-            public override Task OpenAsync(string host, string user, string password,
+            protected override void OpenInternal(string host, string user, string password) => OpenFailing();
+            protected override void OpenInternal(string host, int port, string user, string password) => OpenFailing();
+            protected override Task OpenInternalAsync(string host, string user, string password,
                 CancellationToken cancellationToken = default) { OpenFailing(); return Task.FromResult(0); }
-            public override Task OpenAsync(string host, int port, string user, string password,
+            protected override Task OpenInternalAsync(string host, int port, string user, string password,
                 CancellationToken cancellationToken = default) { OpenFailing(); return Task.FromResult(0); }
         }
 

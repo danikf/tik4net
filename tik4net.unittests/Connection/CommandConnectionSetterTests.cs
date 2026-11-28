@@ -14,8 +14,8 @@ namespace tik4net.unittests.Connection
     {
         private sealed class MinimalTransport : TikCommandConnectionBase
         {
-            public override void Open(string host, int port, string user, string password) => SetOpened();
-            public override System.Threading.Tasks.Task OpenAsync(string host, int port, string user, string password,
+            protected override void OpenInternal(string host, int port, string user, string password) => SetOpened();
+            protected override System.Threading.Tasks.Task OpenInternalAsync(string host, int port, string user, string password,
                 System.Threading.CancellationToken cancellationToken = default)
             {
                 SetOpened();

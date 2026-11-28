@@ -23,9 +23,10 @@ namespace tik4net.Connection
     /// Concrete subclasses provide the transport (CLI terminal, native WinBox M2, …) by implementing:
     /// </para>
     /// <list type="bullet">
-    ///   <item><see cref="TikConnectionBase.Open(string, string, string)"/> / <see cref="TikConnectionBase.Open(string, int, string, string)"/></item>
-    ///   <item><see cref="TikConnectionBase.OpenAsync(string, string, string, CancellationToken)"/> /
-    ///       <see cref="TikConnectionBase.OpenAsync(string, int, string, string, CancellationToken)"/></item>
+    ///   <item><see cref="TikConnectionBase.OpenInternal(string, int, string, string)"/> and
+    ///       <see cref="TikConnectionBase.OpenInternalAsync(string, int, string, string, CancellationToken)"/> — the
+    ///       public <c>Open</c> calls them with the password itself, its prefix already read (<see cref="TikPassword"/>);
+    ///       the overloads without a port are optional</item>
     ///   <item><see cref="TikConnectionBase.Close"/></item>
     ///   <item>the three CRUD hooks <see cref="RunPrint"/>, <see cref="RunAdd"/>, <see cref="RunNonQuery"/>.</item>
     /// </list>

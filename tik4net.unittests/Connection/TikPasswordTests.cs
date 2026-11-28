@@ -331,18 +331,89 @@ namespace tik4net.unittests.Connection
         // ── the setup hands Open the password itself ─────────────────────────
 
         [TestMethod]
-        public void TheSetupHandsOpen_ThePasswordItself_EscapedOnlyWhenItLooksLikeAPrefix()
+        public void AForeignTransport_IsHandedThePasswordItself_BySetupOpen()
         {
-            var plain = new RecordingConnection();
-            new TikConnectionSetup("192.0.2.1", "u", "secret").Open(plain);
-            Assert.AreEqual("secret", plain.OpenPassword, "a connection that knows nothing of prefixes sees the password");
-
-            var prefixed = new RecordingConnection();
-            var setup = new TikConnectionSetup("192.0.2.1", "u", "plain:env:X");
-            setup.Open(prefixed);
-            Assert.AreEqual("plain:env:X", prefixed.OpenPassword);
-            Assert.AreEqual("env:X", TikPassword.Resolve(prefixed.OpenPassword!), "and Open reads it back as the password");
+            foreach (bool async in new[] { false, true })
+            {
+                foreach (bool withPort in new[] { false, true })
+                {
+                    var conn = new RecordingConnection();
+                    var setup = new TikConnectionSetup("192.0.2.1", "u", "plain:env:X");
+                    if (withPort)
+                        setup.Port = 1;
+                    if (async)
+                        setup.OpenAsync(conn).GetAwaiter().GetResult();
+                    else
+                        setup.Open(conn);
+                    Assert.AreEqual("env:X", conn.OpenPassword, $"async={async} port={withPort}");
+                }
+            }
         }
+
+        [TestMethod]
+        public void AForeignTransport_IsHandedThePasswordItself_FromAConnectionString()
+        {
+            // The variable holds what looks like a prefix: it is read once, and the transport sees the value.
+            Environment.SetEnvironmentVariable(EnvName, "dpapi:not-a-blob");
+            var conn = new RecordingConnection();
+            TikConnectionSetup.FromConnectionString($"host=192.0.2.1;user=u;password=env:{EnvName}").Open(conn);
+            Assert.AreEqual("dpapi:not-a-blob", conn.OpenPassword);
+        }
+
+        [TestMethod]
+        public void AForeignTransportsOpen_ReadsPlainAndRefusesEnvAndFile()
+        {
+            var conn = new RecordingConnection();
+            conn.Open("192.0.2.1", 1, "u", "plain:env:X");
+            Assert.AreEqual("env:X", conn.OpenPassword);
+            conn.Open("192.0.2.1", "u", "plain:p");
+            Assert.AreEqual("p", conn.OpenPassword, "the portless overload too");
+            conn.OpenAsync("192.0.2.1", 1, "u", "plain:q").GetAwaiter().GetResult();
+            Assert.AreEqual("q", conn.OpenPassword);
+            conn.OpenAsync("192.0.2.1", "u", "plain:r").GetAwaiter().GetResult();
+            Assert.AreEqual("r", conn.OpenPassword);
+
+            var ex = Assert.ThrowsException<ArgumentException>(() => conn.Open("192.0.2.1", 1, "u", "env:" + EnvName));
+            Assert.AreEqual("password", ex.ParamName);
+            Assert.ThrowsException<ArgumentException>(() => conn.Open("192.0.2.1", "u", "file:/etc/passwd"));
+            AssertThrowsAsync<ArgumentException>(() => conn.OpenAsync("192.0.2.1", 1, "u", "env:" + EnvName));
+            AssertThrowsAsync<ArgumentException>(() => conn.OpenAsync("192.0.2.1", "u", "file:/etc/passwd"));
+            Assert.AreEqual("r", conn.OpenPassword, "a refused password never reaches the transport");
+        }
+
+#if NET // DispatchProxy is not in .NET Framework
+        [TestMethod]
+        public void AConnectionOutsideTheBase_IsHandedThePasswordEscapedOnlyWhenItLooksLikeAPrefix()
+        {
+            var plain = OpenRecorder.Create();
+            new TikConnectionSetup("192.0.2.1", "u", "secret").Open(plain);
+            Assert.AreEqual("secret", ((OpenRecorder)(object)plain).OpenPassword, "a connection that knows nothing of prefixes sees the password");
+
+            var prefixed = OpenRecorder.Create();
+            new TikConnectionSetup("192.0.2.1", "u", "plain:env:X").Open(prefixed);
+            string sent = ((OpenRecorder)(object)prefixed).OpenPassword!;
+            Assert.AreEqual("plain:env:X", sent);
+            Assert.AreEqual("env:X", TikPassword.Resolve(sent), "and a reader of prefixes reads it back as the password");
+        }
+
+        // An ITikConnection that does not derive from TikConnectionBase, recording the password Open receives.
+        public class OpenRecorder : System.Reflection.DispatchProxy
+        {
+            public string? OpenPassword;
+
+            public static ITikConnection Create() => Create<ITikConnection, OpenRecorder>();
+
+            protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+            {
+                if (targetMethod!.Name == nameof(ITikConnection.Open) || targetMethod.Name == nameof(ITikConnection.OpenAsync))
+                {
+                    OpenPassword = (string?)args![targetMethod.GetParameters().Single(p => p.Name == "password").Position];
+                    return targetMethod.ReturnType == typeof(Task) ? Task.CompletedTask : null;
+                }
+                throw new NotSupportedException(targetMethod.Name);
+            }
+        }
+#endif
 
         private sealed class RecordingConnection : tik4net.Connection.TikCommandConnectionBase
         {
@@ -353,11 +424,11 @@ namespace tik4net.unittests.Connection
             protected override void RunNonQuery(tik4net.Connection.TikCommandDescriptor descriptor) => throw new NotSupportedException();
             protected override string RunRawText(tik4net.Connection.TikCommandDescriptor descriptor) => throw new NotSupportedException();
             public override void Close() { }
-            public override void Open(string host, int port, string user, string password) => OpenPassword = password;
-            public override void Open(string host, string user, string password) => OpenPassword = password;
-            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
+            protected override void OpenInternal(string host, int port, string user, string password) => OpenPassword = password;
+            protected override void OpenInternal(string host, string user, string password) => OpenPassword = password;
+            protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
             { OpenPassword = password; return Task.CompletedTask; }
-            public override Task OpenAsync(string host, string user, string password, CancellationToken cancellationToken = default)
+            protected override Task OpenInternalAsync(string host, string user, string password, CancellationToken cancellationToken = default)
             { OpenPassword = password; return Task.CompletedTask; }
         }
     }

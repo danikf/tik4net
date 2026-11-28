@@ -311,9 +311,8 @@ namespace tik4net.WinboxNative
         TikRomonConnectionInfo? ITikRomonConnection.RomonConnectionInfo => RomonConnectionInfo;
 
         /// <inheritdoc/>
-        public override void Open(string host, int port, string user, string password)
+        protected override void OpenInternal(string host, int port, string user, string password)
         {
-            password = TikPassword.ResolveCredential(password, nameof(password));
             _host = host;
             _port = port;
             _user = user;
@@ -368,8 +367,8 @@ namespace tik4net.WinboxNative
         }
 
         /// <inheritdoc/>
-        public override Task OpenAsync(string host, int port, string user, string password,
-            CancellationToken cancellationToken = default)
+        protected override Task OpenInternalAsync(string host, int port, string user, string password,
+            CancellationToken cancellationToken)
         {
             // Checked here and nowhere after, and that is the whole truth of it: everything below is
             // synchronous (see the note under this line), so there is no await for a token to interrupt.
@@ -390,7 +389,7 @@ namespace tik4net.WinboxNative
             // the one part of this transport that has no deterministic coverage, for a thread held once.
             // MAC-Telnet and WinBox CLI open the same way and for the same reason; the capability's own
             // documentation says opening is excluded rather than leaving each site to explain itself.
-            return Task.Run(() => Open(host, port, user, password), cancellationToken);
+            return Task.Run(() => OpenInternal(host, port, user, password), cancellationToken);
         }
 
         private void InitAfterAuth(IWinboxM2Channel session, string routerKey)

@@ -345,10 +345,10 @@ namespace tik4net.Testing
         // The state, the timeouts, Encoding, DebugEnabled and the row events are TikConnectionBase's.
 
         /// <summary>Opens the fake again after <see cref="Close"/>; it reaches no router.</summary>
-        public override void Open(string host, string user, string password) => SetOpened();
+        protected override void OpenInternal(string host, string user, string password) => SetOpened();
 
         /// <summary>Opens the fake again after <see cref="Close"/>; it reaches no router.</summary>
-        public override void Open(string host, int port, string user, string password) => SetOpened();
+        protected override void OpenInternal(string host, int port, string user, string password) => SetOpened();
 
         /// <summary>Opens the fake again after <see cref="Close"/> — and an already-cancelled token throws.</summary>
         /// <remarks>
@@ -356,16 +356,16 @@ namespace tik4net.Testing
         /// "cancel the open" pass while the real connection throws, which is the one thing a test double must
         /// never do.
         /// </remarks>
-        public override Task OpenAsync(string host, string user, string password,
-            CancellationToken cancellationToken = default)
-            => OpenInternalAsync(cancellationToken);
+        protected override Task OpenInternalAsync(string host, string user, string password,
+            CancellationToken cancellationToken)
+            => OpenFakeAsync(cancellationToken);
 
-        /// <inheritdoc cref="OpenAsync(string, string, string, CancellationToken)"/>
-        public override Task OpenAsync(string host, int port, string user, string password,
-            CancellationToken cancellationToken = default)
-            => OpenInternalAsync(cancellationToken);
+        /// <inheritdoc cref="OpenInternalAsync(string, string, string, CancellationToken)"/>
+        protected override Task OpenInternalAsync(string host, int port, string user, string password,
+            CancellationToken cancellationToken)
+            => OpenFakeAsync(cancellationToken);
 
-        private Task OpenInternalAsync(CancellationToken cancellationToken)
+        private Task OpenFakeAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             SetOpened();

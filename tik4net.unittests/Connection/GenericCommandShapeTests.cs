@@ -91,10 +91,10 @@ namespace tik4net.unittests.Connection
                 return new TikMonitorHandle();   // no worker thread: Join returns at once
             }
 
-            public override void Open(string host, string user, string password) { }
-            public override void Open(string host, int port, string user, string password) { }
-            public override Task OpenAsync(string host, string user, string password, CancellationToken cancellationToken = default) => Task.CompletedTask;
-            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) => Task.CompletedTask;
+            protected override void OpenInternal(string host, string user, string password) { }
+            protected override void OpenInternal(string host, int port, string user, string password) { }
+            protected override Task OpenInternalAsync(string host, string user, string password, CancellationToken cancellationToken = default) => Task.CompletedTask;
+            protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) => Task.CompletedTask;
             public override void Close() { }
         }
 

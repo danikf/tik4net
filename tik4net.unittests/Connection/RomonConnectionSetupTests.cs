@@ -336,11 +336,11 @@ namespace tik4net.unittests.Connection
                     () => { });
             }
 
-            public override void Open(string host, string user, string password) => OpenRecorded(host, null, user, password);
-            public override void Open(string host, int port, string user, string password) => OpenRecorded(host, port, user, password);
-            public override Task OpenAsync(string host, string user, string password, CancellationToken cancellationToken = default)
+            protected override void OpenInternal(string host, string user, string password) => OpenRecorded(host, null, user, password);
+            protected override void OpenInternal(string host, int port, string user, string password) => OpenRecorded(host, port, user, password);
+            protected override Task OpenInternalAsync(string host, string user, string password, CancellationToken cancellationToken = default)
             { OpenRecorded(host, null, user, password); return Task.FromResult(0); }
-            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
+            protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
             { OpenRecorded(host, port, user, password); return Task.FromResult(0); }
         }
 
@@ -357,11 +357,11 @@ namespace tik4net.unittests.Connection
                     (raw, ct) => Task.FromResult(string.Empty),
                     () => Ended = true);
 
-            public override void Open(string host, string user, string password) => OpenAgentOnly();
-            public override void Open(string host, int port, string user, string password) => OpenAgentOnly();
-            public override Task OpenAsync(string host, string user, string password, CancellationToken cancellationToken = default)
+            protected override void OpenInternal(string host, string user, string password) => OpenAgentOnly();
+            protected override void OpenInternal(string host, int port, string user, string password) => OpenAgentOnly();
+            protected override Task OpenInternalAsync(string host, string user, string password, CancellationToken cancellationToken = default)
             { OpenAgentOnly(); return Task.FromResult(0); }
-            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
+            protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
             { OpenAgentOnly(); return Task.FromResult(0); }
         }
     }

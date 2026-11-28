@@ -59,6 +59,16 @@ namespace tik4net
         /// <c>env:</c> or <c>file:</c>, or a <c>dpapi:</c> blob that does not decrypt.</exception>
         /// <exception cref="PlatformNotSupportedException"><paramref name="password"/> is <c>dpapi:</c> off Windows.</exception>
         public TikRomonAgentSetup(TikRouterAddress address, string user, string password)
+            : this(address, user, password, passwordRead: false)
+        {
+        }
+
+        /// <param name="address">As the public constructor's.</param>
+        /// <param name="user">As the public constructor's.</param>
+        /// <param name="password">The password, or with <paramref name="passwordRead"/> the password itself.</param>
+        /// <param name="passwordRead"><c>true</c> when the caller has already read the prefix (a connection string),
+        /// so that <paramref name="password"/> is taken as it is.</param>
+        internal TikRomonAgentSetup(TikRouterAddress address, string user, string password, bool passwordRead)
         {
             if (address.IsEmpty)
                 throw new ArgumentException("The agent's address must carry a host name / IP address or a MAC address.",
@@ -72,7 +82,7 @@ namespace tik4net
             Guard.ArgumentNotNull(password, nameof(password));
             Address = address;
             User = user;
-            Password = TikPassword.ResolveCredential(password, nameof(password));
+            Password = passwordRead ? password : TikPassword.ResolveCredential(password, nameof(password));
         }
 
         /// <summary>The agent's address and user, for diagnostics — never the password.</summary>

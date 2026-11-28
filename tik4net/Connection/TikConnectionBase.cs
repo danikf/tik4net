@@ -86,25 +86,73 @@ namespace tik4net.Connection
 
         // ── Transport ─────────────────────────────────────────────────────────
 
-        /// <inheritdoc/>
-        /// <remarks>Opens on the transport's default port. A transport written outside tik4net has none: override this
-        /// and <see cref="OpenAsync(string, string, string, CancellationToken)"/>, or the default throws
-        /// <see cref="NotSupportedException"/>.</remarks>
-        public virtual void Open(string host, string user, string password)
-            => Open(host, DefaultPortOrThrow(), user, password);
+        // Every Open reads the password's prefix here, once (TikPassword: plain: and dpapi: are read, env: and file:
+        // refused), and hands the transport the password itself through OpenInternal.
 
         /// <inheritdoc/>
-        public abstract void Open(string host, int port, string user, string password);
+        /// <remarks>Opens on the transport's default port; a transport written outside tik4net has none — see
+        /// <see cref="OpenInternal(string, string, string)"/>.</remarks>
+        public void Open(string host, string user, string password)
+            => OpenInternal(host, user, TikPassword.ResolveCredential(password, nameof(password)));
+
+        /// <inheritdoc/>
+        public void Open(string host, int port, string user, string password)
+            => OpenInternal(host, port, user, TikPassword.ResolveCredential(password, nameof(password)));
 
         /// <inheritdoc/>
         /// <remarks>Opens on the transport's default port; see <see cref="Open(string, string, string)"/>.</remarks>
-        public virtual Task OpenAsync(string host, string user, string password,
+        public Task OpenAsync(string host, string user, string password,
             CancellationToken cancellationToken = default)
-            => OpenAsync(host, DefaultPortOrThrow(), user, password, cancellationToken);
+            => OpenInternalAsync(host, user, TikPassword.ResolveCredential(password, nameof(password)), cancellationToken);
 
         /// <inheritdoc/>
-        public abstract Task OpenAsync(string host, int port, string user, string password,
-            CancellationToken cancellationToken = default);
+        public Task OpenAsync(string host, int port, string user, string password,
+            CancellationToken cancellationToken = default)
+            => OpenInternalAsync(host, port, user, TikPassword.ResolveCredential(password, nameof(password)), cancellationToken);
+
+        /// <summary>
+        /// Opens the connection on the transport's default port. <paramref name="password"/> is the password itself: the
+        /// public <see cref="Open(string, string, string)"/> has already read its prefix.
+        /// </summary>
+        /// <remarks>A transport written outside tik4net has no default port: override this and
+        /// <see cref="OpenInternalAsync(string, string, string, CancellationToken)"/>, or the default throws
+        /// <see cref="NotSupportedException"/>.</remarks>
+        protected virtual void OpenInternal(string host, string user, string password)
+            => OpenInternal(host, DefaultPortOrThrow(), user, password);
+
+        /// <summary>
+        /// Opens the connection. <paramref name="password"/> is the password itself: the public
+        /// <see cref="Open(string, int, string, string)"/> has already read its prefix (see <see cref="TikPassword"/>).
+        /// </summary>
+        protected abstract void OpenInternal(string host, int port, string user, string password);
+
+        /// <summary>Async version of <see cref="OpenInternal(string, string, string)"/>.</summary>
+        protected virtual Task OpenInternalAsync(string host, string user, string password,
+            CancellationToken cancellationToken)
+            => OpenInternalAsync(host, DefaultPortOrThrow(), user, password, cancellationToken);
+
+        /// <summary>Async version of <see cref="OpenInternal(string, int, string, string)"/>.</summary>
+        protected abstract Task OpenInternalAsync(string host, int port, string user, string password,
+            CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Opens with a password already read — the setup's, whose constructor read its prefix — so that it is not
+        /// escaped only to be read again. A <c>null</c> port is the transport's default.
+        /// </summary>
+        internal void OpenWithPasswordRead(string host, int? port, string user, string password)
+        {
+            if (port is int p)
+                OpenInternal(host, p, user, password);
+            else
+                OpenInternal(host, user, password);
+        }
+
+        /// <summary>Async version of <see cref="OpenWithPasswordRead"/>.</summary>
+        internal Task OpenWithPasswordReadAsync(string host, int? port, string user, string password,
+            CancellationToken cancellationToken)
+            => port is int p
+                ? OpenInternalAsync(host, p, user, password, cancellationToken)
+                : OpenInternalAsync(host, user, password, cancellationToken);
 
         /// <inheritdoc/>
         public abstract void Close();
@@ -113,8 +161,9 @@ namespace tik4net.Connection
         private int DefaultPortOrThrow()
             => ConnectionType is TikConnectionType type
                 ? TikTransportInfo.Of(type).DefaultPort
-                : throw new NotSupportedException(GetType().Name + " has no default port: override Open(host, user, "
-                    + "password) and OpenAsync(host, user, password, cancellationToken), or call the overload that takes a port.");
+                : throw new NotSupportedException(GetType().Name + " has no default port: override OpenInternal(host, "
+                    + "user, password) and OpenInternalAsync(host, user, password, cancellationToken), or call the overload "
+                    + "that takes a port.");
 
         // ── Command factory ───────────────────────────────────────────────────
 

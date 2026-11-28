@@ -303,10 +303,10 @@ namespace tik4net.unittests.Cli
                 return Task.FromResult(body + "\r\n" + (windowed ? "#w=2" : CountMarker ?? "#n=2/num"));
             }
 
-            public override void Open(string host, string user, string password) => OpenScripted();
-            public override void Open(string host, int port, string user, string password) => OpenScripted();
-            public override Task OpenAsync(string host, string user, string password, CancellationToken cancellationToken = default) { OpenScripted(); return Task.FromResult(0); }
-            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) { OpenScripted(); return Task.FromResult(0); }
+            protected override void OpenInternal(string host, string user, string password) => OpenScripted();
+            protected override void OpenInternal(string host, int port, string user, string password) => OpenScripted();
+            protected override Task OpenInternalAsync(string host, string user, string password, CancellationToken cancellationToken = default) { OpenScripted(); return Task.FromResult(0); }
+            protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) { OpenScripted(); return Task.FromResult(0); }
         }
     }
 }

@@ -40,8 +40,8 @@ namespace tik4net.unittests.Connection
                     new TikRecordSentence(new Dictionary<string, string> { ["seq"] = "1", ["host"] = "192.168.4.1" }),
                 };
 
-            public override void Open(string host, int port, string user, string password) => SetOpened();
-            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
+            protected override void OpenInternal(string host, int port, string user, string password) => SetOpened();
+            protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)
             {
                 SetOpened();
                 return Task.CompletedTask;

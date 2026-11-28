@@ -70,18 +70,17 @@ namespace tik4net.Connection
             string? Take(string key) => values.TryGetValue(key, out var v) ? v : null;
 
             string user = Take("user") ?? throw new ArgumentException("The connection string has no 'user'.", nameof(connectionString));
-            var setup = new TikConnectionSetup(ReadAddress(Take), user, ReadPassword(Take, "password", sources));
+            var setup = new TikConnectionSetup(ReadAddress(Take), user, ReadPassword(Take, "password", sources), passwordRead: true);
             foreach (var kv in values)
                 ApplyOption(setup, kv.Key, kv.Value);
             ApplyRomonAgent(setup, Take, sources);
             return setup;
         }
 
-        // A password key read through its prefix (TikPassword), and handed on escaped so that the setup's constructor
-        // takes the result as it is rather than reading a prefix in it a second time.
+        // A password key read through its prefix (TikPassword), once: the setup's constructor is told it has been read.
         private static string ReadPassword(Func<string, string?> take, string key, TikPasswordSources sources)
             => take(key) is string value
-                ? TikPassword.Escape(TikPassword.Resolve(value, sources, key, "connectionString", credentialEntry: false))
+                ? TikPassword.Resolve(value, sources, key, "connectionString", credentialEntry: false)
                 : string.Empty;
 
         // Every key under its canonical spelling; a key named twice (under two of its names) is refused.
@@ -151,7 +150,7 @@ namespace tik4net.Connection
             {
                 setup.RomonAgentSetup = new TikRomonAgentSetup(romonHost,
                     take("romon.user") ?? throw new ArgumentException("A RoMON connection string needs 'romon.user'.", "connectionString"),
-                    ReadPassword(take, "romon.password", sources));
+                    ReadPassword(take, "romon.password", sources), passwordRead: true);
                 if (take("romon.port") is string romonPort)
                     setup.RomonAgentSetup.Port = ParseInt("romon.port", romonPort);
             }

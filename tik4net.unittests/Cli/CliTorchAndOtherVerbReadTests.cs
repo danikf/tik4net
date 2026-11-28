@@ -37,10 +37,10 @@ namespace tik4net.unittests.Cli
                     (raw, ct) => Task.FromResult(string.Empty), () => { });
             }
 
-            public override void Open(string host, string user, string password) { }
-            public override void Open(string host, int port, string user, string password) { }
-            public override Task OpenAsync(string host, string user, string password, CancellationToken cancellationToken = default) => Task.FromResult(0);
-            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) => Task.FromResult(0);
+            protected override void OpenInternal(string host, string user, string password) { }
+            protected override void OpenInternal(string host, int port, string user, string password) { }
+            protected override Task OpenInternalAsync(string host, string user, string password, CancellationToken cancellationToken = default) => Task.FromResult(0);
+            protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) => Task.FromResult(0);
         }
 
         private static ITikCommand Torch(ITikConnection connection, TikCommandParameterFormat format = TikCommandParameterFormat.NameValue)
@@ -355,10 +355,10 @@ namespace tik4net.unittests.Cli
                 OpenScripted(Terminal);
             }
 
-            public override void Open(string host, string user, string password) { }
-            public override void Open(string host, int port, string user, string password) { }
-            public override Task OpenAsync(string host, string user, string password, CancellationToken cancellationToken = default) => Task.FromResult(0);
-            public override Task OpenAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) => Task.FromResult(0);
+            protected override void OpenInternal(string host, string user, string password) { }
+            protected override void OpenInternal(string host, int port, string user, string password) { }
+            protected override Task OpenInternalAsync(string host, string user, string password, CancellationToken cancellationToken = default) => Task.FromResult(0);
+            protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) => Task.FromResult(0);
 
             internal void Finish() => _answer.TrySetResult(string.Empty);
         }

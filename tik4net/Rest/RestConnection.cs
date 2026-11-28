@@ -167,19 +167,14 @@ namespace tik4net.Rest
         // AsyncCommands capability exists to rule out.
 
         /// <inheritdoc/>
-        public override void Open(string host, int port, string user, string password)
+        protected override void OpenInternal(string host, int port, string user, string password)
             => OpenInternalAsync(host, port, user, password, CancellationToken.None)
                 .GetAwaiter().GetResult();
 
         /// <inheritdoc/>
-        public override Task OpenAsync(string host, int port, string user, string password,
-            CancellationToken cancellationToken = default)
-            => OpenInternalAsync(host, port, user, password, cancellationToken);
-
-        private async Task OpenInternalAsync(string host, int port, string user, string password,
+        protected override async Task OpenInternalAsync(string host, int port, string user, string password,
             CancellationToken cancellationToken)
         {
-            password = TikPassword.ResolveCredential(password, nameof(password));
             cancellationToken.ThrowIfCancellationRequested();
             string scheme = _useSsl ? "https" : "http";
             _baseUrl = $"{scheme}://{host}:{port}/rest";

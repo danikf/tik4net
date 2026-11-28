@@ -348,8 +348,8 @@ namespace tik4net.unittests.Connection
 
             public override TikConnectionCapability Capabilities
                 => TikConnectionCapability.Crud | TikConnectionCapability.AsyncCommands | TikConnectionCapability.Listen;
-            public override void Open(string host, int port, string user, string password) => SetOpened();
-            public override Task OpenAsync(string host, int port, string user, string password,
+            protected override void OpenInternal(string host, int port, string user, string password) => SetOpened();
+            protected override Task OpenInternalAsync(string host, int port, string user, string password,
                 CancellationToken cancellationToken = default)
             {
                 SetOpened();

@@ -168,14 +168,18 @@ namespace tik4net.unittests.Connection
         [TestMethod]
         public void TheParameterlessOpenIsOptional_AndWithoutAPortItSaysWhatToOverride()
         {
-            foreach (var open in typeof(TikConnectionBase).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
-                         .Where(m => (m.Name == "Open" || m.Name == "OpenAsync") && m.GetParameters().All(p => p.ParameterType != typeof(int))))
+            foreach (var open in typeof(TikConnectionBase).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                         .Where(m => (m.Name == "OpenInternal" || m.Name == "OpenInternalAsync") && m.GetParameters().All(p => p.ParameterType != typeof(int))))
                 Assert.IsTrue(open.IsVirtual && !open.IsAbstract, open + " should be virtual with a default, not abstract");
+            // The public Open reads the password's prefix for every transport; a transport overrides OpenInternal.
+            foreach (var open in typeof(TikConnectionBase).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+                         .Where(m => m.Name == "Open" || m.Name == "OpenAsync"))
+                Assert.IsFalse(open.IsVirtual && !open.IsFinal, open + " should not be overridable");
 
             using (var foreign = new PortlessTransport())
             {
                 var ex = Assert.ThrowsException<NotSupportedException>(() => foreign.Open("192.0.2.1", "u", "p"));
-                StringAssert.Contains(ex.Message, "Open(host, user, password)");
+                StringAssert.Contains(ex.Message, "OpenInternal(host, user, password)");
                 Assert.ThrowsException<NotSupportedException>(() => foreign.OpenAsync("192.0.2.1", "u", "p").GetAwaiter().GetResult());
             }
         }
@@ -239,8 +243,8 @@ namespace tik4net.unittests.Connection
             public List<TikCommandDescriptor> Seen { get; } = new List<TikCommandDescriptor>();
             public override TikConnectionCapability Capabilities
                 => TikConnectionCapability.Crud | TikConnectionCapability.AsyncCommands;
-            public override void Open(string host, int port, string user, string password) => SetOpened();
-            public override System.Threading.Tasks.Task OpenAsync(string host, int port, string user, string password,
+            protected override void OpenInternal(string host, int port, string user, string password) => SetOpened();
+            protected override System.Threading.Tasks.Task OpenInternalAsync(string host, int port, string user, string password,
                 System.Threading.CancellationToken cancellationToken = default)
             {
                 SetOpened();
@@ -262,8 +266,8 @@ namespace tik4net.unittests.Connection
         // A foreign transport that writes only what is abstract: no parameterless Open.
         private sealed class PortlessTransport : TikCommandConnectionBase
         {
-            public override void Open(string host, int port, string user, string password) => SetOpened();
-            public override System.Threading.Tasks.Task OpenAsync(string host, int port, string user, string password,
+            protected override void OpenInternal(string host, int port, string user, string password) => SetOpened();
+            protected override System.Threading.Tasks.Task OpenInternalAsync(string host, int port, string user, string password,
                 System.Threading.CancellationToken cancellationToken = default)
             {
                 SetOpened();
