@@ -724,6 +724,14 @@ midnight — the text the API takes (`2026-11-21`, `nov/21/2026`) on a u32 key i
 (`/system/scheduler` `start-date`, 7.24.5 and 6.49.13). `timezone` is a signed second offset rendered `±HH:MM` — the wire carries it unsigned, so a
 negative offset arrives wrapped and must be unwrapped before the sign is taken.
 
+**An absolute `dateandtime` at the epoch is "never", and it arrives as the router's timezone offset.** An
+unsigned certificate template sends `invalid-before` and `invalid-after` as `3600` on a router at +01:00
+(7.21.5 and 7.25.3), where the API prints neither field. webfig has no special case and would show 1970. The
+decoder drops a non-`relative` `dateandtime` / `date` whose value is a possible offset — within ±14 h, a whole
+number of quarter hours, a negative one wrapped below 2^32 — so the field reads absent, as over the API
+(`WinboxRecordCodec.IsNeverMoment`). A `clockdate` is not dropped: a router whose clock was never set reads
+`1970-01-01` as its date.
+
 **A declaration carrying `relative:1` is a third time shape, and the wire type does not say so.** Such a
 field is an absolute moment measured on the router's UPTIME clock, in `scale` units — not on the epoch —
 so reading it as epoch seconds lands it in 1970. webfig `types.dateandtime.tostr` spells the arithmetic

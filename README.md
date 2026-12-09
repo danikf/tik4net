@@ -7,7 +7,7 @@ layer — so you use whatever the router already has enabled, and switching tran
 you work at the level that suits the task — raw sentences, an ADO.NET-like command API, or a typed O/R mapper over
 170+ RouterOS menus — on the same connection. The first working program is five lines.
 
-Tested on RouterOS **7.25.2** on every transport, and on 7.21.5 and 6.49.21
+Tested on RouterOS **7.25.3** on every transport, and on 7.21.5 and 6.49.21
 ([RouterOS versions](https://github.com/danikf/tik4net/wiki/RouterOS-versions)).
 
 ## Install
@@ -52,7 +52,7 @@ Step by step: [Getting started](https://github.com/danikf/tik4net/wiki/Getting-s
 
 ## What's new
 
-**5.0** — prerelease, `5.0.0-alpha7` on NuGet ([Upgrading from 4.x](https://github.com/danikf/tik4net/wiki/Upgrading-from-4.x-to-5.0)):
+**5.0** — the current release ([Upgrading from 4.x](https://github.com/danikf/tik4net/wiki/Upgrading-from-4.x-to-5.0)):
 * [RoMON](https://github.com/danikf/tik4net/wiki/RoMON-connection) — reach a router through a neighbouring one, over any CLI or WinBox transport
 * One codebase from RouterOS 6.49 to 7.25 — [RouterOS versions](https://github.com/danikf/tik4net/wiki/RouterOS-versions)
 * [TikField](https://github.com/danikf/tik4net/wiki/TikField) — a property knows whether the router printed the field, and never invents a default
@@ -66,7 +66,7 @@ Step by step: [Getting started](https://github.com/danikf/tik4net/wiki/Getting-s
 * [Filtered CLI reads run on the router](https://github.com/danikf/tik4net/wiki/CLI-transports#same-code-as-over-the-api)
 * [Upgrade with an AI agent](https://github.com/danikf/tik4net/wiki/Upgrading-from-4.x-to-5.0-with-an-AI-agent) — a ready-to-paste migration prompt
 
-**4.0** — the current release:
+**4.0** — the previous release, still serviced as 4.0.x:
 * [Eleven transports, one contract](https://github.com/danikf/tik4net/wiki/Connection-types-and-capabilities), including the MAC-layer ones found by [MNDP](https://github.com/danikf/tik4net/wiki/MNDP)
 * [Safe Mode](https://github.com/danikf/tik4net/wiki/Safe-Mode) with automatic rollback · [Change tracking](https://github.com/danikf/tik4net/wiki/Change-tracking) — `Save` sends only what changed
 * [Typed per-transport interfaces and fail-closed capabilities](https://github.com/danikf/tik4net/wiki/Connection-types-and-capabilities#the-typed-connection-interfaces--ask-the-compiler-first)

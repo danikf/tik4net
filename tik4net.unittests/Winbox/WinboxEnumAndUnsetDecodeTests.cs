@@ -652,6 +652,30 @@ namespace tik4net.unittests.Winbox
         }
 
         [TestMethod]
+        public void ADateAndTimeAtTheEpochInTheRoutersZoneIsNever()
+        {
+            // Measured on 7.21.5 and 7.25.3 at +01:00: an unsigned certificate template sends invalid-before 3600,
+            // and the API prints no invalid-before at all. It was read as 1970-01-01 01:00:00.
+            var catalog = Parse(ClockWindow);
+            foreach (uint never in new[] { 0u, 3600u, 19800u /* +05:30 */, 50400u /* +14:00 */,
+                         unchecked((uint)(-16200)) /* -04:30, wrapped */, unchecked((uint)(-43200)) /* -12:00 */ })
+                Assert.IsFalse(Decode(catalog, new[] { 24, 1 }, Rec((0x88, M2Type.U32, never))).ContainsKey("invalid-before"),
+                    "never as " + never);
+
+            // Not a timezone offset: a whole quarter hour past 14 h, and a value off the quarter-hour grid.
+            Assert.AreEqual("1970-01-01 14:15:00",
+                Decode(catalog, new[] { 24, 1 }, Rec((0x88, M2Type.U32, 51300u)))["invalid-before"]);
+            Assert.AreEqual("1970-01-01 01:00:01",
+                Decode(catalog, new[] { 24, 1 }, Rec((0x88, M2Type.U32, 3601u)))["invalid-before"]);
+            // A certificate valid past 2038 is a large u32, not a wrapped negative offset.
+            Assert.AreEqual("2036-09-25 17:29:43",
+                Decode(catalog, new[] { 24, 1 }, Rec((0x88, M2Type.U32, 2105976583u)))["invalid-before"]);
+            // A clockdate is the clock's own date: an unset clock reads 1970-01-01, and that is a value.
+            Assert.AreEqual("1970-01-01",
+                Decode(catalog, new[] { 24, 1 }, Rec((0x1F, M2Type.U32, 0u)))["date"]);
+        }
+
+        [TestMethod]
         public void AGmtOffsetIsSecondsRenderedAsHoursAndMinutes()
         {
             var catalog = Parse(ClockWindow);

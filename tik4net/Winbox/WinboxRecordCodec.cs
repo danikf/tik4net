@@ -425,8 +425,36 @@ namespace tik4net.Winbox
                 if (TrySentinelWord(jf, value, out _)) return false;
                 if (jf.Def.HasValue && jf.IsUnsetValue(n)) return true;
                 if (jf.IsUnmappedOptionalEnum(n)) return true;
+                if (IsNeverMoment(jf, n)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Whether an absolute <c>dateandtime</c> value is the router's "never": the epoch zero, carried in the
+        /// router's own timezone like every absolute moment on the wire, so it arrives as the timezone's offset.
+        /// </summary>
+        /// <remarks>
+        /// An unsigned certificate template sends <c>invalid-before</c> and <c>invalid-after</c> as <c>3600</c> on a
+        /// router at +01:00 (7.21.5 and 7.25.3), where the API prints neither field. Read as a moment it reported
+        /// <c>1970-01-01 01:00:00</c>. A timezone offset lies within ±14 h and is a whole number of quarter hours,
+        /// which is what is matched, without a round trip for the router's own offset. A negative offset arrives
+        /// wrapped, the wire being unsigned (as <c>gmt-offset</c> does), so it is matched just below 2^32 too: a
+        /// real moment there would be in February 2106. <c>clockdate</c> is left
+        /// alone: a router whose clock was never set reads 1970-01-01 as its date, and that is a value. So is a
+        /// <c>relative</c> moment, which counts from boot rather than from 1970.
+        /// </remarks>
+        internal static bool IsNeverMoment(WinboxJgField jf, long n)
+        {
+            if (jf.Relative) return false;
+            if (!string.Equals(jf.UiType, "dateandtime", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(jf.UiType, "date", StringComparison.OrdinalIgnoreCase))
+                return false;
+            const long MaxOffsetSeconds = 14 * 3600;
+            const long QuarterHour = 15 * 60;
+            const long U32Wrap = 0x1_0000_0000L;
+            if (n >= U32Wrap - MaxOffsetSeconds && n < U32Wrap) n -= U32Wrap;
+            return n >= -MaxOffsetSeconds && n <= MaxOffsetSeconds && n % QuarterHour == 0;
         }
 
         /// <summary>
