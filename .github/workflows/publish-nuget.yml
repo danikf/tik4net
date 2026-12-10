@@ -133,12 +133,12 @@ jobs:
             ### What's new in 5.0
 
             - **RoMON** — reach a router you have no IP route to, through a neighbouring MikroTik, over Telnet, SSH, MAC-Telnet or any WinBox transport; RoMON discover and ping included
-            - **One codebase from RouterOS 6.49 to 7.25** — the same entities read and write correctly on each version, tested on 7.25.2, 7.21.5 and 6.49.21
+            - **One codebase from RouterOS 6.49 to 7.25** — the same entities read and write correctly on each version, tested on 7.25.3, 7.21.5 and 6.49.21
             - **`TikField<T>`** — a property knows whether the router printed the field; it never invents a default, and a value from a newer RouterOS does not break the read
             - **`DescribeMenu`** — ask the router what a menu takes: sub-menus, commands, arguments, readable and clearable fields, accepted words, from the router's own grammar
             - **Connection string** — `TikConnectionSetup.FromConnectionString`: router, credentials and transport come from config
             - **Negated matchers and value lists** — `src-address=!10.0.0.0/8` is a negated address; `dst-port=22,8291`, `tcp-flags=syn,!ack` are typed, immutable `TikValueList<T>`
-            - **Analyzers TIK001 / TIK002 / TIK003** — compile-time warnings for `TikField` comparisons that can never be true and for a list item containing `,`, each with a code fix
+            - **Analyzers TIK001–TIK004** — compile-time warnings for `TikField` comparisons that can never be true, for a list item containing `,`, and for a mapper call on a type that is not a `[TikEntity]`
             - **SSH private-key login**, **list sync with the fewest moves**, and **filtered CLI reads that run on the router**
 
             ### Breaking changes (from 4.x)
@@ -149,7 +149,7 @@ jobs:
 
             - **Every entity property except `.id` is a `TikField<T?>`** — the compiler finds most of it; read *What compiles but changed meaning* in the guide, above all if you merge or diff entity lists
             - **Adds and singleton saves send only what you assigned** — a property's `DefaultValue` documents the router's default without acting on it
-            - **Multi-value fields are `TikValueList<T>`**; timeouts and command durations are `TimeSpan`; dates are `DateTime`
+            - **Multi-value fields are `TikValueList<T>`**; duration fields are `TikField<TikDuration?>`; timeouts and the duration arguments of commands are `TimeSpan`; dates are `DateTime`
             - **A filter on a field the menu does not have throws**, and a CLI read the router refuses with a parse error throws `TikCommandTrapException`
             - A refused or unreachable port throws `SocketException`; `Guard` and `LinqEx` are internal; a few entities changed shape (see the guide)
 
