@@ -337,6 +337,7 @@ namespace tik4net.unittests.Cli
             internal readonly ScriptedCliTerminal Terminal;
             private readonly TaskCompletionSource<string> _answer = new TaskCompletionSource<string>();
             internal readonly List<string> Sent = new List<string>();
+            internal readonly TaskCompletionSource<bool> WriteSent = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
             internal CancellableRouter(TikCancellationMode mode)
             {
@@ -346,6 +347,8 @@ namespace tik4net.unittests.Cli
                     (line, ct) =>
                     {
                         Sent.Add(line);
+                        if (line.Contains("/ip address set"))
+                            WriteSent.TrySetResult(true);
                         return line.StartsWith("/ping") || line.Contains("/ip address")
                             ? _answer.Task
                             : Task.FromResult(".id=*1;disabled=false");
@@ -379,10 +382,14 @@ namespace tik4net.unittests.Cli
         public async Task AWriteIsNeverInterrupted()
         {
             using var router = new CancellableRouter(TikCancellationMode.Cooperative);
-            using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+            using var cancel = new CancellationTokenSource();
             var command = (ITikCommandAsync)router.CreateCommandAndParameters("/ip/address/set", TikCommandParameterFormat.NameValue, ".id", "*1", "comment", "x");
 
             var write = command.ExecuteNonQueryAsync(cancel.Token);
+            // Cancel by hand once the write is on the wire: a timed CancellationTokenSource is cancelled by a thread-pool
+            // callback, which a busy pool can run after the delay below, and the write then ends uncancelled.
+            Assert.AreSame(router.WriteSent.Task, await Task.WhenAny(router.WriteSent.Task, Task.Delay(TimeSpan.FromSeconds(10))), "the write was sent");
+            cancel.Cancel();
             await Task.Delay(200);
             Assert.IsFalse(write.IsCompleted, "the write reads to its end");
             router.Finish();
