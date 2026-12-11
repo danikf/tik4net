@@ -12,7 +12,7 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <Nullable>enable</Nullable>
-    <LangVersion>latest</LangVersion>
+    <LangVersion>14</LangVersion>
     <AssemblyName>tik4net.analyzers</AssemblyName>
     <RootNamespace>tik4net.Analyzers</RootNamespace>
     <IsPackable>false</IsPackable>

@@ -9,7 +9,7 @@
     -->
     <TargetFrameworks>net8.0</TargetFrameworks>
     <TargetFrameworks Condition=" '$(OS)' == 'Windows_NT' ">net8.0;net48</TargetFrameworks>
-    <LangVersion>latest</LangVersion>
+    <LangVersion>14</LangVersion>
     <AssemblyName>tik4net.unittests</AssemblyName>
     <RootNamespace>tik4net.unittests</RootNamespace>
     <IsPackable>false</IsPackable>
@@ -55,11 +55,12 @@
     <!--
       Roslyn, for WikiSampleCompilationTests: it compiles the C# blocks out of the wiki and the repository
       README, so a sample that names a member the library does not have fails here instead of in a
-      reader's editor. Test-only - nothing shipping references it.
+      reader's editor. Test-only - nothing shipping references it. 5.0 is the C# 14 compiler, the language
+      the shipping projects pin, so a sample that uses the TikLink extension members parses.
     -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <!-- Workspaces, for the TIK001 code-fix tests (TikFieldObjectEqualityAnalyzerTests): a fix edits a document. -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.11.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.0.0" />
   </ItemGroup>
 
   <!--

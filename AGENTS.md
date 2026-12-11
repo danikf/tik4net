@@ -49,7 +49,10 @@ That includes **CA1502 at cyclomatic complexity 40** in the shipping projects (`
 at the method, with the reason. **CA2007 is on there too: every `await` in a shipping project carries
 `ConfigureAwait(false)`**, because each synchronous entry point blocks on its async implementation.
 
-**Nullable reference types are on** (`<Nullable>enable</Nullable>`, `<LangVersion>latest</LangVersion>`)
+**The language is pinned to C# 14** (`<LangVersion>14</LangVersion>`, not `latest`, which is C# 15 on SDK 11), so a
+local build on a newer SDK compiles the same language as CI, which builds on SDK 10.
+
+**Nullable reference types are on** (`<Nullable>enable</Nullable>`)
 in all four shipping projects — `tik4net`, `tik4net.objects`, `tik4net.ssh`, `tik4net.testing`. Every
 mapped `[TikEntity]` property except `.id` is a `TikField<T?>` (`.id` is `string?`; see
 [Adding an entity](#adding-an-entity) below); write new code nullable-clean rather than adding `#nullable

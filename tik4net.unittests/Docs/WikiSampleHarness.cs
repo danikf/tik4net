@@ -110,8 +110,9 @@ namespace tik4net.unittests.Docs
         private static readonly Regex UsingLine =
             new Regex(@"^\s*using\s+(?:static\s+)?[A-Za-z0-9_.]+\s*;\s*(//.*)?$", RegexOptions.Compiled);
 
+        /// <summary>C# 14: the language the shipping projects pin and a TikLink sample needs (extension members).</summary>
         private static readonly CSharpParseOptions ParseOptions =
-            new CSharpParseOptions(LanguageVersion.Latest, DocumentationMode.None, SourceCodeKind.Regular);
+            new CSharpParseOptions(LanguageVersion.CSharp14, DocumentationMode.None, SourceCodeKind.Regular);
 
         /// <summary>Wraps <paramref name="sample"/> and parses it, trying each harness shape in turn.</summary>
         /// <returns>

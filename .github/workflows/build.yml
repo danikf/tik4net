@@ -22,10 +22,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # SDK 10 compiles (C# 14 extension members, LangVersion 14 in the shipping projects); the 8.x runtime
+      # runs the net8.0 unit tests, which the SDK 10 install alone cannot.
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.x'
+          dotnet-version: |
+            8.x
+            10.x
 
       - name: Restore
         run: dotnet restore tik4net.sln
@@ -55,10 +59,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # SDK 10 compiles (C# 14 extension members, LangVersion 14 in the shipping projects); the 8.x runtime
+      # runs the net8.0 unit tests, which the SDK 10 install alone cannot.
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.x'
+          dotnet-version: |
+            8.x
+            10.x
 
       # These six are warning-clean and must stay that way — no exclusions here.
       - name: Build shipping packages
@@ -89,10 +97,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # SDK 10: the shipping projects pin LangVersion 14 (C# 14 extension members).
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.x'
+          dotnet-version: '10.x'
 
       # tik4net.package is what produces the `tik4net` package (tik4net/ and tik4net.objects/ are
       # IsPackable=false and pack nothing) - packing those two validated nothing at all.
