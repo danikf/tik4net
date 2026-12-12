@@ -2,7 +2,7 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <LangVersion>14</LangVersion>
-    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
     <AssemblyName>tik4net.ssh</AssemblyName>
     <RootNamespace>tik4net.Ssh</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -39,6 +39,16 @@
 
   <ItemGroup>
     <PackageReference Include="SSH.NET" Version="2026.0.0" />
+  </ItemGroup>
+
+  <!--
+    SSH.NET's .NET Framework leg depends on Microsoft.Bcl.Cryptography 10.0.15, which is affected by
+    CVE-2026-128145 (GHSA-jhxf-6qff-p2jg, fixed in 10.0.16). A .NET Framework application resolves this
+    package's netstandard2.0 asset, so the pin rides on that leg to lift the transitive version for it.
+    Drop it once SSH.NET itself depends on 10.0.16 or later.
+  -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <!--
