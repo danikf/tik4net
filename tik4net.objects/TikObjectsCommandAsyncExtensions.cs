@@ -34,8 +34,13 @@ namespace tik4net.Objects
         /// <param name="command">Command to execute.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>List (or empty list) of loaded entities.</returns>
-        public static async Task<IList<TEntity>> LoadListAsync<TEntity>(this ITikCommand command,
+        public static Task<IList<TEntity>> LoadListAsync<TEntity>(this ITikCommand command,
             CancellationToken cancellationToken = default(CancellationToken))
+            where TEntity : new()
+            => LoadListInternalAsync<TEntity>(command, cancellationToken);
+
+        // The argument check is inside the async body, so a null command faults the task, as it always has.
+        internal static async Task<IList<TEntity>> LoadListInternalAsync<TEntity>(ITikCommand command, CancellationToken cancellationToken)
             where TEntity : new()
         {
             Guard.ArgumentNotNull(command, nameof(command));
@@ -59,7 +64,7 @@ namespace tik4net.Objects
             CancellationToken cancellationToken = default(CancellationToken))
             where TEntity : new()
         {
-            var entities = await command.LoadListAsync<TEntity>(cancellationToken).ConfigureAwait(false);
+            var entities = await LoadListInternalAsync<TEntity>(command, cancellationToken).ConfigureAwait(false);
             return TikCommandExtensions.ExactlyOneRow(command, entities);
         }
 
@@ -76,7 +81,7 @@ namespace tik4net.Objects
             CancellationToken cancellationToken = default(CancellationToken))
             where TEntity : new()
         {
-            var entities = await command.LoadListAsync<TEntity>(cancellationToken).ConfigureAwait(false);
+            var entities = await LoadListInternalAsync<TEntity>(command, cancellationToken).ConfigureAwait(false);
             return TikCommandExtensions.AtMostOneRow(command, entities);
         }
 

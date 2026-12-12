@@ -22,10 +22,15 @@ namespace tik4net.Objects
         /// <param name="usedFieldsFilter">List of field names (on mikrotik) which should be modified. If not null, only listed fields are modified.</param>
         /// <param name="saveMode">Controls which fields are sent — see <see cref="TikSaveMode"/>.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
-        public static async Task SaveAsync<TEntity>(this ITikConnection connection, TEntity entity,
+        public static Task SaveAsync<TEntity>(this ITikConnection connection, TEntity entity,
             IEnumerable<string>? usedFieldsFilter = null,
             TikSaveMode saveMode = TikSaveMode.Default,
             CancellationToken cancellationToken = default(CancellationToken))
+            where TEntity : new()
+            => SaveInternalAsync(connection, entity, usedFieldsFilter, saveMode, cancellationToken);
+
+        internal static async Task SaveInternalAsync<TEntity>(ITikConnection connection, TEntity entity,
+            IEnumerable<string>? usedFieldsFilter, TikSaveMode saveMode, CancellationToken cancellationToken)
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
@@ -54,8 +59,8 @@ namespace tik4net.Objects
                 {
                     // id: non-null for a non-singleton here, same reasoning as the sync Save (see its note).
                     var unmodifiedEntity = metadata.IsSingleton
-                        ? await connection.LoadSingleAsync<TEntity>(cancellationToken).ConfigureAwait(false)
-                        : await connection.LoadByIdAsync<TEntity>(id!, cancellationToken).ConfigureAwait(false);
+                        ? await LoadSingleInternalAsync<TEntity>(connection, cancellationToken, Array.Empty<ITikCommandParameter>()).ConfigureAwait(false)
+                        : await LoadByIdInternalAsync<TEntity>(connection, id!, cancellationToken).ConfigureAwait(false);
                     usedFieldsFilter = TikConnectionExtensions.FullUpdateFields(connection, entity, metadata, unmodifiedEntity);
                 }
                 else
@@ -83,10 +88,11 @@ namespace tik4net.Objects
             CancellationToken cancellationToken = default(CancellationToken))
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
-
-            return TikConnectionExtensions.BuildDeleteCommand(connection, entity)
-                .ExecuteNonQueryAsync(cancellationToken);
+            return DeleteInternalAsync(connection, entity, cancellationToken);
         }
+
+        internal static Task DeleteInternalAsync<TEntity>(ITikConnection connection, TEntity entity, CancellationToken cancellationToken)
+            => TikConnectionExtensions.BuildDeleteCommand(connection, entity).ExecuteNonQueryAsync(cancellationToken);
 
         /// <summary>
         /// Deletes the row with the given <c>.id</c>, without loading it first. Async counterpart of

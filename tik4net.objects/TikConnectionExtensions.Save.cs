@@ -94,6 +94,13 @@ namespace tik4net.Objects
             where TEntity:new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
+            SaveInternal(connection, entity, usedFieldsFilter, saveMode);
+        }
+
+        internal static void SaveInternal<TEntity>(ITikConnection connection, TEntity entity,
+            IEnumerable<string>? usedFieldsFilter, TikSaveMode saveMode)
+            where TEntity : new()
+        {
             var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
             string? id = ResolveSaveId(entity, metadata);
 
@@ -119,8 +126,8 @@ namespace tik4net.Objects
                 // A singleton has no id and is read back as the one row it is.
                 usedFieldsFilter = resolution.Kind == UpdateFilterKind.NeedsUnmodifiedEntity
                     ? FullUpdateFields(connection, entity, metadata, metadata.IsSingleton
-                        ? connection.LoadSingle<TEntity>()
-                        : connection.LoadById<TEntity>(id!))
+                        ? LoadSingleInternal<TEntity>(connection, Array.Empty<ITikCommandParameter>())
+                        : LoadByIdInternal<TEntity>(connection, id!))
                     : resolution.Filter;
             }
 

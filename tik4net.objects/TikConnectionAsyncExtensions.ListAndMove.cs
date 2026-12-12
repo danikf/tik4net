@@ -23,9 +23,14 @@ namespace tik4net.Objects
         /// <param name="modifiedList">List with modifications. Its order is applied when the entity is ordered.</param>
         /// <param name="unmodifiedList">Original (cloned) unmodified list.</param>
         /// <param name="cancellationToken">Cancellation token — checked before each command.</param>
-        public static async Task SaveListDifferencesAsync<TEntity>(this ITikConnection connection,
+        public static Task SaveListDifferencesAsync<TEntity>(this ITikConnection connection,
             IEnumerable<TEntity> modifiedList, IEnumerable<TEntity> unmodifiedList,
             CancellationToken cancellationToken = default(CancellationToken))
+            where TEntity : new()
+            => SaveListDifferencesInternalAsync(connection, modifiedList, unmodifiedList, cancellationToken);
+
+        internal static async Task SaveListDifferencesInternalAsync<TEntity>(ITikConnection connection,
+            IEnumerable<TEntity> modifiedList, IEnumerable<TEntity> unmodifiedList, CancellationToken cancellationToken)
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
@@ -36,12 +41,12 @@ namespace tik4net.Objects
             foreach (var entity in plan.Deletes)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await DeleteAsync(connection, entity, cancellationToken).ConfigureAwait(false);
+                await DeleteInternalAsync(connection, entity, cancellationToken).ConfigureAwait(false);
             }
             foreach (var entity in plan.Updates)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await SaveAsync(connection, entity, cancellationToken: cancellationToken).ConfigureAwait(false);
+                await SaveInternalAsync(connection, entity, null, TikSaveMode.Default, cancellationToken).ConfigureAwait(false);
             }
             if (plan.OrderSteps != null)
                 await TikListSync.ApplyOrderAsync(connection, plan.Metadata, plan.Desired, plan.OrderSteps, null, null,
@@ -50,7 +55,7 @@ namespace tik4net.Objects
                 foreach (var entity in plan.Creates)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    await SaveAsync(connection, entity, cancellationToken: cancellationToken).ConfigureAwait(false);
+                    await SaveInternalAsync(connection, entity, null, TikSaveMode.Default, cancellationToken).ConfigureAwait(false);
                 }
         }
 
@@ -67,8 +72,8 @@ namespace tik4net.Objects
             CancellationToken cancellationToken = default(CancellationToken))
             where TEntity : new()
         {
-            var list = await LoadAllAsync<TEntity>(connection, cancellationToken).ConfigureAwait(false);
-            await SaveListDifferencesAsync(connection, new List<TEntity>(), list, cancellationToken).ConfigureAwait(false);
+            var list = await LoadListInternalAsync<TEntity>(connection, cancellationToken, Array.Empty<ITikCommandParameter>()).ConfigureAwait(false);
+            await SaveListDifferencesInternalAsync(connection, new List<TEntity>(), list, cancellationToken).ConfigureAwait(false);
             return list.Count;
         }
 

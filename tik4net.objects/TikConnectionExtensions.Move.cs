@@ -52,7 +52,7 @@ namespace tik4net.Objects
         public static void MoveToEnd<TEntity>(this ITikConnection connection, TEntity entityToMove)
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
-            Move(connection, entityToMove, default(TEntity));
+            BuildMoveCommand(connection, entityToMove, default(TEntity)).ExecuteNonQuery();
         }
     }
 }

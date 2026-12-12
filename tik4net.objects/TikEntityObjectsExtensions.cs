@@ -25,7 +25,7 @@ namespace tik4net.Objects
         public static IEnumerable<TEntity> CloneEntityList<TEntity>(this IEnumerable<TEntity> originalList)
             where TEntity: new()
         {
-            List<TEntity> result = originalList.Select(entity => CloneEntity(entity)).ToList();            
+            List<TEntity> result = originalList.Select(entity => CloneEntityInternal(entity)).ToList();
 
             return result;
         }
@@ -37,7 +37,11 @@ namespace tik4net.Objects
         /// <param name="entity">Entity to be cloned.</param>
         /// <returns>Cloned instance of entity.</returns>
         /// <remarks>Clones only fields marked with <see cref="TikPropertyAttribute"/>.</remarks>
-        public static TEntity CloneEntity<TEntity>(this TEntity entity) 
+        public static TEntity CloneEntity<TEntity>(this TEntity entity)
+            where TEntity : new()
+            => CloneEntityInternal(entity);
+
+        private static TEntity CloneEntityInternal<TEntity>(TEntity entity)
             where TEntity : new()
         {
             var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
@@ -69,7 +73,7 @@ namespace tik4net.Objects
         /// <remarks>Compares only fields marked with <see cref="TikPropertyAttribute"/>.</remarks>
         public static bool EntityEquals<TEntity>(this TEntity entity1, TEntity entity2, bool skipIdCompare = false)
         {
-            return !GetDifferentFields(entity1, entity2, skipIdCompare).Any();
+            return !GetDifferentFieldsInternal(entity1, entity2, skipIdCompare).Any();
         }
 
         /// <summary>
@@ -82,6 +86,9 @@ namespace tik4net.Objects
         /// <returns>List of different fields.</returns>
         /// <remarks>Compares only fields marked with <see cref="TikPropertyAttribute"/>.</remarks>
         public static IEnumerable<string> GetDifferentFields<TEntity>(this TEntity entity1, TEntity entity2, bool skipIdCompare = false)
+            => GetDifferentFieldsInternal(entity1, entity2, skipIdCompare);
+
+        private static IEnumerable<string> GetDifferentFieldsInternal<TEntity>(TEntity entity1, TEntity entity2, bool skipIdCompare)
         {
             var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
 

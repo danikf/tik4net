@@ -70,18 +70,24 @@ namespace tik4net.Objects
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
+            SaveListDifferencesInternal(connection, modifiedList, unmodifiedList);
+        }
+
+        internal static void SaveListDifferencesInternal<TEntity>(ITikConnection connection, IEnumerable<TEntity> modifiedList, IEnumerable<TEntity> unmodifiedList)
+            where TEntity : new()
+        {
             var plan = PlanListDifferences(modifiedList, unmodifiedList);
             ValidateListDifferences(connection, plan);
 
             foreach (var entity in plan.Deletes)
-                Delete(connection, entity);
+                DeleteInternal(connection, entity);
             foreach (var entity in plan.Updates)
-                Save(connection, entity);
+                SaveInternal(connection, entity, null, TikSaveMode.Default);
             if (plan.OrderSteps != null)
                 TikListSync.ApplyOrder(connection, plan.Metadata, plan.Desired, plan.OrderSteps, null, null);
             else
                 foreach (var entity in plan.Creates)
-                    Save(connection, entity);
+                    SaveInternal(connection, entity, null, TikSaveMode.Default);
         }
 
         /// <summary>

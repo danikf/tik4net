@@ -70,7 +70,8 @@ namespace tik4net.Objects
         public static IList<TEntity> LoadAll<TEntity>(this ITikConnection connection)
             where TEntity : new()
         {
-            return LoadList<TEntity>(connection);
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadListInternal<TEntity>(connection, Array.Empty<ITikCommandParameter>());
         }
 
         /// <summary>
@@ -91,6 +92,12 @@ namespace tik4net.Objects
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadSingleInternal<TEntity>(connection, filterParameters);
+        }
+
+        internal static TEntity LoadSingleInternal<TEntity>(ITikConnection connection, ITikCommandParameter[] filterParameters)
+            where TEntity : new()
+        {
             var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
             var command = CreateLoadCommandWithFilter<TEntity>(connection, filterParameters);
             var entities = command.LoadList<TEntity>();
@@ -111,6 +118,12 @@ namespace tik4net.Objects
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadSingleOrDefaultInternal<TEntity>(connection, filterParameters);
+        }
+
+        internal static TEntity? LoadSingleOrDefaultInternal<TEntity>(ITikConnection connection, ITikCommandParameter[] filterParameters)
+            where TEntity : new()
+        {
             var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
             var command = CreateLoadCommandWithFilter<TEntity>(connection, filterParameters);
             var entities = command.LoadList<TEntity>();
@@ -130,6 +143,12 @@ namespace tik4net.Objects
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadByIdInternal<TEntity>(connection, id);
+        }
+
+        internal static TEntity LoadByIdInternal<TEntity>(ITikConnection connection, string id)
+            where TEntity : new()
+        {
             var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
             var command = CreateLoadCommandWithFilter<TEntity>(connection, connection.CreateParameter(TikSpecialProperties.Id, id));
             var candidates = command.LoadList<TEntity>();
@@ -175,6 +194,12 @@ namespace tik4net.Objects
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadListInternal<TEntity>(connection, filterParameters);
+        }
+
+        internal static IList<TEntity> LoadListInternal<TEntity>(ITikConnection connection, ITikCommandParameter[] filterParameters)
+            where TEntity : new()
+        {
             var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
             var command = CreateLoadCommandWithFilter<TEntity>(connection, filterParameters);
             var entities = command.LoadList<TEntity>();
@@ -217,7 +242,7 @@ namespace tik4net.Objects
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
-            return LoadList<TEntity>(connection, TikFilterTranslator.Translate(connection, filter));
+            return LoadListInternal<TEntity>(connection, TikFilterTranslator.Translate(connection, filter));
         }
 
         /// <summary>
@@ -236,7 +261,7 @@ namespace tik4net.Objects
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
-            return LoadSingle<TEntity>(connection, TikFilterTranslator.Translate(connection, filter));
+            return LoadSingleInternal<TEntity>(connection, TikFilterTranslator.Translate(connection, filter));
         }
 
         /// <summary>
@@ -254,7 +279,7 @@ namespace tik4net.Objects
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
-            return LoadSingleOrDefault<TEntity>(connection, TikFilterTranslator.Translate(connection, filter));
+            return LoadSingleOrDefaultInternal<TEntity>(connection, TikFilterTranslator.Translate(connection, filter));
         }
 
         /// <summary>

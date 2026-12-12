@@ -24,6 +24,11 @@ namespace tik4net.Objects.Tool
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
             Guard.ArgumentNotNull(macAddress, nameof(macAddress));
+            ExecuteWolInternal(connection, macAddress, iface);
+        }
+
+        private static void ExecuteWolInternal(ITikConnection connection, MacAddress macAddress, string? iface)
+        {
             var command = connection.CreateCommandAndParameters("/tool/wol", TikCommandParameterFormat.NameValue, "mac", macAddress.Address);
             if (!string.IsNullOrEmpty(iface))
                 command.AddParameterAndValues("interface", iface!); // IsNullOrEmpty isn't NotNullWhen-annotated on netstandard2.0
@@ -47,10 +52,11 @@ namespace tik4net.Objects.Tool
         /// <exception cref="ArgumentException"><paramref name="macAddress"/> is empty or not a MAC address; nothing is sent.</exception>
         public static void ExecuteWol(this ITikConnection connection, string macAddress, string? iface = null)
         {
+            Guard.ArgumentNotNull(connection, nameof(connection));
             Guard.ArgumentNotNull(macAddress, nameof(macAddress));
             var mac = new MacAddress(macAddress);
 
-            ExecuteWol(connection, mac, iface);
+            ExecuteWolInternal(connection, mac, iface);
         }
     }
 }

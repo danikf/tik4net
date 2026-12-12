@@ -142,8 +142,11 @@ namespace tik4net.Objects
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
             Guard.ArgumentNotNull(diagnostics, nameof(diagnostics));
-            _perConnection.GetOrCreateValue(connection).Sink = diagnostics;
+            SetEntityDiagnosticsInternal(connection, diagnostics);
         }
+
+        private static void SetEntityDiagnosticsInternal(ITikConnection connection, ITikEntityDiagnostics diagnostics)
+            => _perConnection.GetOrCreateValue(connection).Sink = diagnostics;
 
         /// <summary>Stops reporting the reads of <paramref name="connection"/>.</summary>
         public static void ClearEntityDiagnostics(this ITikConnection connection)
@@ -156,8 +159,9 @@ namespace tik4net.Objects
         /// <inheritdoc cref="SetEntityDiagnostics(ITikConnection, ITikEntityDiagnostics)"/>
         public static void SetEntityDiagnostics(this ITikConnection connection, Action<TikEntityReadReport> onEntityRead)
         {
+            Guard.ArgumentNotNull(connection, nameof(connection));
             Guard.ArgumentNotNull(onEntityRead, nameof(onEntityRead));
-            connection.SetEntityDiagnostics(new ActionSink(onEntityRead));
+            SetEntityDiagnosticsInternal(connection, new ActionSink(onEntityRead));
         }
 
         /// <summary>The sink attached to <paramref name="connection"/>, or <c>null</c>.</summary>

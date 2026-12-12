@@ -112,9 +112,7 @@ namespace tik4net.Objects
         public static TEntity EnsureStrict<TEntity>(this TEntity entity, TikStrictness strictness = TikStrictness.Unparsed,
             params string[] allowAbsent)
         {
-            var offenders = Offenders(entity, strictness, allowAbsent);
-            if (offenders.Count > 0)
-                throw new TikStrictValueException(typeof(TEntity).Name, offenders);
+            EnsureStrictInternal(entity, strictness, allowAbsent);
             return entity;
         }
 
@@ -127,8 +125,15 @@ namespace tik4net.Objects
         {
             var list = entities as IList<TEntity> ?? entities.ToList();
             foreach (var entity in list)
-                entity.EnsureStrict(strictness, allowAbsent);
+                EnsureStrictInternal(entity, strictness, allowAbsent);
             return list;
+        }
+
+        private static void EnsureStrictInternal<TEntity>(TEntity entity, TikStrictness strictness, string[] allowAbsent)
+        {
+            var offenders = Offenders(entity, strictness, allowAbsent);
+            if (offenders.Count > 0)
+                throw new TikStrictValueException(typeof(TEntity).Name, offenders);
         }
 
         private static List<TikFieldReportItem> Offenders<TEntity>(TEntity entity, TikStrictness strictness, string[] allowAbsent)

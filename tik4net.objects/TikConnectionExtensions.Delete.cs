@@ -22,8 +22,11 @@ namespace tik4net.Objects
         public static void Delete<TEntity>(this ITikConnection connection, TEntity entity)
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
-            BuildDeleteCommand(connection, entity).ExecuteNonQuery();
+            DeleteInternal(connection, entity);
         }
+
+        internal static void DeleteInternal<TEntity>(ITikConnection connection, TEntity entity)
+            => BuildDeleteCommand(connection, entity).ExecuteNonQuery();
 
         /// <summary>
         /// Deletes the row with the given <c>.id</c> on the router, without loading it first. Sends the same
@@ -88,10 +91,11 @@ namespace tik4net.Objects
         public static int DeleteAll<TEntity>(this ITikConnection connection)
             where TEntity : new()
         {
-            var list = connection.LoadAll<TEntity>();
-            int result = list.Count();
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            var list = LoadListInternal<TEntity>(connection, Array.Empty<ITikCommandParameter>());
+            int result = list.Count;
 
-            connection.SaveListDifferences(new List<TEntity>() /*empty list as expected => delete all*/, list);
+            SaveListDifferencesInternal(connection, new List<TEntity>() /*empty list as expected => delete all*/, list);
 
             return result;
         }

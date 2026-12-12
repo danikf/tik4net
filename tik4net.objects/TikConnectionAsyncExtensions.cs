@@ -69,7 +69,7 @@ namespace tik4net.Objects
         public static Task<IList<TEntity>> LoadAllAsync<TEntity>(this ITikConnection connection,
             CancellationToken cancellationToken = default(CancellationToken))
             where TEntity : new()
-            => LoadListAsync<TEntity>(connection, cancellationToken);
+            => LoadListInternalAsync<TEntity>(connection, cancellationToken, Array.Empty<ITikCommandParameter>());
 
         /// <summary>
         /// Loads an entity list, optionally filtered. Async counterpart of
@@ -86,9 +86,15 @@ namespace tik4net.Objects
         /// <c>LoadListAsync&lt;T&gt;(filterParameters: new[] { filter1, filter2 })</c>. <c>LoadListAsync&lt;T&gt;(filter)</c> does not
         /// compile, since the first argument after the connection is the token.
         /// </remarks>
-        public static async Task<IList<TEntity>> LoadListAsync<TEntity>(this ITikConnection connection,
+        public static Task<IList<TEntity>> LoadListAsync<TEntity>(this ITikConnection connection,
             CancellationToken cancellationToken = default(CancellationToken),
             params ITikCommandParameter[] filterParameters)
+            where TEntity : new()
+            => LoadListInternalAsync<TEntity>(connection, cancellationToken, filterParameters);
+
+        // The argument check is inside the async body, so a null connection faults the task, as it always has.
+        internal static async Task<IList<TEntity>> LoadListInternalAsync<TEntity>(ITikConnection connection,
+            CancellationToken cancellationToken, ITikCommandParameter[] filterParameters)
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
@@ -118,9 +124,14 @@ namespace tik4net.Objects
         /// <c>LoadSingleAsync&lt;T&gt;(filterParameters: new[] { filter1, filter2 })</c>. <c>LoadSingleAsync&lt;T&gt;(filter)</c> does not
         /// compile, since the first argument after the connection is the token.
         /// </remarks>
-        public static async Task<TEntity> LoadSingleAsync<TEntity>(this ITikConnection connection,
+        public static Task<TEntity> LoadSingleAsync<TEntity>(this ITikConnection connection,
             CancellationToken cancellationToken = default(CancellationToken),
             params ITikCommandParameter[] filterParameters)
+            where TEntity : new()
+            => LoadSingleInternalAsync<TEntity>(connection, cancellationToken, filterParameters);
+
+        internal static async Task<TEntity> LoadSingleInternalAsync<TEntity>(ITikConnection connection,
+            CancellationToken cancellationToken, ITikCommandParameter[] filterParameters)
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
@@ -148,9 +159,14 @@ namespace tik4net.Objects
         /// <c>LoadSingleOrDefaultAsync&lt;T&gt;(filterParameters: new[] { filter1, filter2 })</c>. <c>LoadSingleOrDefaultAsync&lt;T&gt;(filter)</c> does not
         /// compile, since the first argument after the connection is the token.
         /// </remarks>
-        public static async Task<TEntity?> LoadSingleOrDefaultAsync<TEntity>(this ITikConnection connection,
+        public static Task<TEntity?> LoadSingleOrDefaultAsync<TEntity>(this ITikConnection connection,
             CancellationToken cancellationToken = default(CancellationToken),
             params ITikCommandParameter[] filterParameters)
+            where TEntity : new()
+            => LoadSingleOrDefaultInternalAsync<TEntity>(connection, cancellationToken, filterParameters);
+
+        internal static async Task<TEntity?> LoadSingleOrDefaultInternalAsync<TEntity>(ITikConnection connection,
+            CancellationToken cancellationToken, ITikCommandParameter[] filterParameters)
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
@@ -179,7 +195,7 @@ namespace tik4net.Objects
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
-            return LoadListAsync<TEntity>(connection, cancellationToken, TikFilterTranslator.Translate(connection, filter));
+            return LoadListInternalAsync<TEntity>(connection, cancellationToken, TikFilterTranslator.Translate(connection, filter));
         }
 
         /// <summary>
@@ -200,7 +216,7 @@ namespace tik4net.Objects
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
-            return LoadSingleAsync<TEntity>(connection, cancellationToken, TikFilterTranslator.Translate(connection, filter));
+            return LoadSingleInternalAsync<TEntity>(connection, cancellationToken, TikFilterTranslator.Translate(connection, filter));
         }
 
         /// <summary>
@@ -221,7 +237,7 @@ namespace tik4net.Objects
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
-            return LoadSingleOrDefaultAsync<TEntity>(connection, cancellationToken, TikFilterTranslator.Translate(connection, filter));
+            return LoadSingleOrDefaultInternalAsync<TEntity>(connection, cancellationToken, TikFilterTranslator.Translate(connection, filter));
         }
 
         /// <summary>
@@ -234,8 +250,13 @@ namespace tik4net.Objects
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>The loaded entity.</returns>
         /// <exception cref="TikNoSuchItemException">No entity with that id.</exception>
-        public static async Task<TEntity> LoadByIdAsync<TEntity>(this ITikConnection connection, string id,
+        public static Task<TEntity> LoadByIdAsync<TEntity>(this ITikConnection connection, string id,
             CancellationToken cancellationToken = default(CancellationToken))
+            where TEntity : new()
+            => LoadByIdInternalAsync<TEntity>(connection, id, cancellationToken);
+
+        internal static async Task<TEntity> LoadByIdInternalAsync<TEntity>(ITikConnection connection, string id,
+            CancellationToken cancellationToken)
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));

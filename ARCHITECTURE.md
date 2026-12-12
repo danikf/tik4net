@@ -618,7 +618,10 @@ so.
 
 CRUD via `TikConnectionExtensions`, one partial class in files by concern (`TikConnectionExtensions.cs` for
 the loads and the change tracker, then `.Save`, `.ListSync`, `.Delete`, `.Move`, `.Merge`, `.Execute`); the async
-twin is split the same way (`.Save`, `.ListAndMove`, `.Streaming`):
+twin is split the same way (`.Save`, `.ListAndMove`, `.Streaming`). As on the command classes, no public member calls
+a public sibling. Overloads and composed verbs (`LoadAll`, `Save`'s re-read, `SaveListDifferences`, `DeleteAll`)
+forward to one internal `*Internal` / `*InternalAsync`. An async twin keeps its argument check inside the async body,
+so a bad argument faults the task. `PublicForwardsToInternalTests` holds every extension class of the mapper to it.
 
 - Load: `LoadAll<T>`, `LoadList<T>`, `LoadSingle<T>`, `LoadSingleOrDefault<T>`, `LoadById<T>`,
   `LoadByName<T>`, `LoadWithDuration<T>`
