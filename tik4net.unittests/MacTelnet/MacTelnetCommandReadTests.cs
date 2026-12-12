@@ -79,6 +79,43 @@ namespace tik4net.unittests.MacTelnet
             }
         }
 
+        /// <summary>
+        /// An end the pump takes between the write and the read's start is the read's: the command loop starts its read
+        /// after the send's <c>await</c>, and on a loaded machine the pump takes the router's immediate answer and
+        /// <c>PKT_END</c> first. Taken as an end from before the read, it was never reported and the uncounted prompt
+        /// settled into an answer (<see cref="TerminalReadTableTests.X5_ACloseWithAnUncountedPrompt_IsReportedAsClosed"/>,
+        /// MacTelnet, red once in CI). The test plays that order: send, let the pump take both, then begin the read.
+        /// </summary>
+        [TestMethod]
+        public void AnEndThePumpTakesBeforeTheReadStarts_IsTheReadsEnd()
+        {
+            using (var f = Fixture(RouterScript.Answer((0, First + "\r\nCHR2\r\n" + Prompt)).EndingWithTheLastChunk(), 10000))
+            {
+                var carrier = (tik4net.Cli.ICliConsoleCarrier)f.Client;
+                carrier.DiscardResidue(beforeCommand: true);
+                carrier.ThrowIfEnded(First);
+                carrier.SendAsync(carrier.Encoding.GetBytes(First + carrier.Enter), CancellationToken.None).GetAwaiter().GetResult();
+
+                // The end goes out ahead of its chunk, so once the prompt is in the buffer the pump has taken the end too.
+                var sw = Stopwatch.StartNew();
+                while (!carrier.PeekResidue().Contains(Prompt) && sw.ElapsedMilliseconds < 5000)
+                    Thread.Sleep(5);
+                Assert.IsTrue(carrier.PeekResidue().Contains(Prompt), "the router's answer never reached the pump");
+
+                var read = carrier.BeginRead(tik4net.Cli.CliReadKind.Command);
+                bool endSeen = false, ended = false;
+                for (int look = 0; look < 3 && !ended; look++)
+                {
+                    var poll = read.PollAsync(false, 0, CancellationToken.None).GetAwaiter().GetResult();
+                    endSeen |= poll.EndSeen;
+                    ended |= poll.Ended;
+                }
+
+                Assert.IsTrue(endSeen, "the end was taken as one from before the read");
+                Assert.IsTrue(ended, "the end was never reported");
+            }
+        }
+
         // ── A RoMON relay whose agent session the router ends (PKT_END) ──────
 
         private static void RelayTo(TerminalReadFixture.MacTelnetFixture f, string target)
