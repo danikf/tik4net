@@ -1235,9 +1235,11 @@ column 54)`; the same command without `once` returns its hop rows), and `profile
 
 Without a count RouterOS 7 runs `ping` and `traceroute` until they are stopped (7.25, Telnet). The bare `/ping
 address=…` prints a row per echo, and after every twentieth the summary (wrapped across two lines at the terminal's
-width) and the header again; a bare `/tool traceroute address=…` repaints its whole hop table every round, closed by
-`-- [Q quit|D dump|C-z pause]`. So the async monitor sends a countless ping as given and streams it until it is
-cancelled, and keeps `count=1` on a countless traceroute, whose rounds the table parser cannot follow.
+width) and the header again. A bare `/tool traceroute address=…` appends a frame per round — `Columns: ADDRESS, LOSS,
+…`, the header, every hop with its running counters (`SENT` is the round), `-- [Q quit|D dump|C-z pause]` — with no
+cursor movement, as the binary API sends every hop again each round (`.section=N`). `CliTableParser` reads a frame as
+a repeated header and its rows, and the `Columns:` and `-- [Q quit…]` lines as no row. So the async monitor sends
+either without a count as given and streams it until it is cancelled.
 
 ### A read method runs each verb in its own shape
 

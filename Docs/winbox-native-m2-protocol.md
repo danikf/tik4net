@@ -256,6 +256,18 @@ aliases. Only stable text/keys are shipped — types still come live from `.jg`.
 - the address rides as the `addr` composite described in §23.1 (nested message under key `0x16`,
   IPv4 on sub-key `0xFEFF20`). Request fields go through even for `ro:1` (`allowReadOnly`).
 
+**Traceroute** (`/tool/traceroute`→[26], query, the same command triple): the window's output columns reuse the ids
+of its request inputs — `Sent` is `uf` (`Count`), `Avg.` `u10` (`Max Hops`), `Last` `u3` (`Timeout`), and `Std. Dev.`
+`u13` sits on the key of `Traceroute To` (`m13`) — so a hop is decoded through `KeyToApi` + synthetic fields to the
+API's `sent`, `last`, `avg`, `std-dev`; the request still encodes `count`, `max-hops`, `timeout`. The readings are
+tenths of a millisecond (`fixedpoint scale:10`), which the API prints as a bare decimal (`last=0.1`); `Last` is an
+`enm` (`4294967295` = `timeout`) over that fixedpoint, `Avg.`–`Std. Dev.` sit under an `opt` flag at `0x14` (7.25).
+The hop's row index (`0xFE0001`) is not printed. Not decoded yet: the API's `error` (`Too many hops`) arrives on two
+keys the window does not name, `0x17` (the statusbar's `s17`) and `0x16`, and the API's `.section` (the round) has no
+key. The window holds the latest round of each hop, so a monitor that polls it once per autorefresh sees a round only
+if a poll falls inside it: over MAC a round is now and then never sampled (`sent` 1, 2, 3, 5), where the API sends
+every round.
+
 **Interface `type` label**: `.jg` type is a number (`0x10001`); the API string ("ether"/"loopback")
 lives in the record at **`0x1001E`** (verified live + cross-checked against the API). `/interface`
 alias: `0x1001E`→`type`, `0x10001`→`type-id`. On an enslaved interface `0x1001E` holds the master's id instead,

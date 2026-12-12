@@ -365,9 +365,10 @@ namespace tik4net.Rest
         /// command line — unless the caller supplied that parameter themselves.
         /// </para>
         /// <para>
-        /// The one monitor no bound can stand in for is a <c>/ping</c> with no <c>count</c>: it runs until it is
-        /// stopped, a row per echo, and the binary API, WinBox native and the CLI transports stream it until
-        /// cancelled. One echo would be a different answer, so it is refused here with
+        /// The monitors no bound can stand in for are a <c>/ping</c> and a <c>/tool/traceroute</c> with no <c>count</c>:
+        /// they run until they are stopped, an echo or a round of hops at a time, and the binary API and the CLI
+        /// transports stream them until cancelled. One echo or one round would be a different answer, so they are
+        /// refused here with
         /// <see cref="TikConnectionCapabilityNotSupportedException"/> (<see cref="TikConnectionCapability.Streaming"/>)
         /// before anything is sent (<see cref="TikMonitorVerbs.StreamsWithoutBound"/>).
         /// </para>

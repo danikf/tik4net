@@ -502,14 +502,19 @@ namespace tik4net.unittests.Rest
         // (0 bytes in 8 s for POST /rest/ping {address}, 7.23.2): there is no stream to carry. Bounded to count=1 it
         // ended after its first echo, where the binary API and WinBox native stream every echo until cancelled.
         [TestMethod]
-        public async System.Threading.Tasks.Task APingMonitorWithoutACount_IsRefused_NotEndedAfterOneEcho()
+        // A countless traceroute the same: it repeats its rounds until stopped (the API sends every hop again each
+        // round, .section=N), and bounded to count=1 it ended after one.
+        [DataTestMethod]
+        [DataRow("/ping")]
+        [DataRow("/tool/traceroute")]
+        public async System.Threading.Tasks.Task AMonitorWithoutACount_IsRefused_NotEndedAfterOneReading(string path)
         {
-            using (var server = Server(Ok("[{\"seq\":\"0\",\"host\":\"127.0.0.1\"}]")))
+            using (var server = Server(Ok("[]"), Ok("[{\"seq\":\"0\",\"host\":\"127.0.0.1\"}]")))
             using (var conn = Open(server))
             {
                 var rows = 0;
                 var ex = await Assert.ThrowsExceptionAsync<TikConnectionCapabilityNotSupportedException>(
-                    async () => await Command(conn, "/ping", ("address", "127.0.0.1"))
+                    async () => await Command(conn, path, ("address", "127.0.0.1"))
                         .ExecuteWithCallbackAsync(_ => rows++).ConfigureAwait(false)).ConfigureAwait(false);
 
                 Assert.AreEqual(TikConnectionCapability.Streaming, ex.Capability);

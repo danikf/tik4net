@@ -186,6 +186,22 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public Task<IList<ToolTraceroute>> ExecuteAsync(string address, CancellationToken cancellationToken = default(CancellationToken))
                 => traceroute.InnerConnection.TracerouteAsync(address, cancellationToken);
+
+#if NET8_0_OR_GREATER
+            /// <summary>Traceroutes <paramref name="address"/> until it is stopped: every hop again each round (about a second),
+            /// with its running counters (<see cref="ToolTraceroute.Sent"/> is the round), as the router sends them.</summary>
+            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router. REST
+            /// refuses it with <see cref="TikConnectionCapabilityNotSupportedException"/>: it answers a command only once it has
+            /// ended, and this one does not end.</remarks>
+            /// <param name="address">Address to trace.</param>
+            /// <param name="cancellationToken">Stops the traceroute.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<ToolTraceroute> StreamAsync(string address, CancellationToken cancellationToken = default(CancellationToken))
+                => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolTraceroute>(traceroute.InnerConnection, cancellationToken,
+                    traceroute.InnerConnection.CreateParameter("address", address, TikCommandParameterFormat.NameValue));
+#endif
         }
 
         /// <summary>The verbs of the <c>/tool/torch</c> command.</summary>

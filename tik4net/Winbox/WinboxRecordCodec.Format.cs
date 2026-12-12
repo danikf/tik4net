@@ -204,6 +204,12 @@ namespace tik4net.Winbox
                         return TikDurationText.Format(ev, (jf.IsMillisecondsPostfix ? 1000 : 1) * jf.ElementScale,
                             jf.DurationZeroUnit);
                     if (jf.IsSecondsPostfix) return TikDurationText.Format(ev, jf.Scale);
+                    // …or a unitless fixedpoint ELEMENT: /tool/traceroute's Last is
+                    // {enm,map:{4294967295:'timeout'},c:[{fixedpoint,postfix:'ms',scale:10}]}, tenths of a millisecond on
+                    // the wire, which the API prints as a bare decimal (last=0.1, 7.25). Read bare, it was 1.
+                    if (!jf.IsTimePostfix && jf.ElementScale > 1
+                        && string.Equals(jf.ElementUiType, "fixedpoint", StringComparison.OrdinalIgnoreCase))
+                        return FormatScaledDecimal(NumToInt(ev), jf.ElementScale);
                     // …or the ELEMENT says what kind: /system/scheduler start-time is
                     // {enm,map:{4294967295:'startup'},c:[{type:'clocktime'}]}, and a time of day read as
                     // 84032 where the API prints 23:20:32 (7.24.2).
@@ -374,7 +380,13 @@ namespace tik4net.Winbox
             // the router says which spelling is its own.
             if (jf.IsSecondsPostfix || jf.IsMillisecondsPostfix)
                 return TikDurationText.Format(v, jf.TicksPerSecond, jf.DurationZeroUnit);
-            int scale = jf.Scale < 1 ? 1 : jf.Scale;
+            return FormatScaledDecimal(v, jf.Scale);
+        }
+
+        // fraction2string, trailing zeros trimmed (see FormatFixedPoint).
+        private static string FormatScaledDecimal(long v, int scale)
+        {
+            if (scale < 1) scale = 1;
             if (scale == 1) return v.ToString(CultureInfo.InvariantCulture);
             string sign = v < 0 ? "-" : "";
             long abs = Math.Abs(v);

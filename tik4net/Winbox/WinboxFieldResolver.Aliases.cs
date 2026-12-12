@@ -458,10 +458,26 @@ namespace tik4net.Winbox
                 // /tool/traceroute (ToolTraceroute). The .jg window (type:'query', path:[26]) labels the target
                 // 'Traceroute To' and the per-hop responder 'Host'; the API calls both 'address'.
                 // 'count'/'max-hops' need no alias — the window labels them exactly that.
+                // A hop's readings sit on the keys of the request's inputs: the window's Sent is 'uf' (Count), Avg. 'u10'
+                // (Max Hops), Last 'u3' (Timeout) and Std. Dev. 'u13' (the key of Traceroute To 'm13'), so a hop read
+                // count / max-hops / timeout=1ms / traceroute-to where the API prints sent / avg / last / std-dev
+                // (7.25). Each is a fixedpoint of scale 10 the API prints as a bare decimal (last=0.1 avg=0.2); Last's
+                // 'timeout' member is the .jg's (a timed-out hop's API spelling is not measured). The hop's row index
+                // is not a field the API prints.
                 ["/tool/traceroute"] = new FieldAliasSet(
                     both: Ci(("size", "packet-size")),
                     apiToJgOnly: Ci(("address", "traceroute-to")),
-                    jgToApiOnly: Ci(("host", "address"))),
+                    jgToApiOnly: Ci(("host", "address")),
+                    keyToApi: new Dictionary<int, string> { [0xF] = "sent", [0x3] = "last", [0x10] = "avg", [0x13] = "std-dev" },
+                    syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["sent"] = new WinboxJgField("sent", 0xF, M2Type.U32, true, uiType: "number"),
+                        ["last"] = new WinboxJgField("last", 0x3, M2Type.U32, true, uiType: "enm",
+                            enumMap: new Dictionary<int, string> { [-1] = "timeout" }, elementUiType: "fixedpoint", elementScale: 10),
+                        ["avg"] = new WinboxJgField("avg", 0x10, M2Type.U32, true, uiType: "fixedpoint", scale: 10),
+                        ["std-dev"] = new WinboxJgField("std-dev", 0x13, M2Type.U32, true, uiType: "fixedpoint", scale: 10),
+                    },
+                    notReportedKeys: new[] { WinboxM2Protocol.RecordKey.Id }),
 
                 // /tool/wol (ToolWol, standalone 'Wake on LAN' doit window): the API sends 'mac', WinBox labels
                 // the same field 'MAC Address'. 'interface' matches verbatim, so only the one alias is needed.

@@ -40,9 +40,10 @@ namespace tik4net.Cli
             switch (CliMonitorVerbs.Classify(verb))
             {
                 case CliMonitorVerbs.Kind.Once:
-                    // Self-terminating (ping/traceroute): run the snapshot once, emit rows, complete. A ping without a
-                    // count is run as given, a row per echo until cancelled, as on the binary API: bounded to one
-                    // reading it would end after its first echo (TikMonitorVerbs.StreamsWithoutBound).
+                    // Self-terminating (ping/traceroute): run the snapshot once, emit rows, complete. Without a count
+                    // either is run as given, until cancelled, as on the binary API: a ping a row per echo, a traceroute
+                    // every hop again each round (its frame reads like a repeated header). Bounded to one reading it
+                    // would end after its first echo or round (TikMonitorVerbs.StreamsWithoutBound).
                     if (TikMonitorVerbs.StreamsWithoutBound(descriptor, verb))
                     {
                         if (!_host.SupportsStreamingRead)
