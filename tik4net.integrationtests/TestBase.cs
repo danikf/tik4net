@@ -101,7 +101,16 @@ namespace tik4net.integrationtests
             if (ReuseConnectionAcrossTests)
                 AcquireSharedConnection();
             else
+            {
+                // A MAC-layer shared session left open beside this test's own is not idle residue the test can ignore:
+                // RouterOS logs it out ~30 s after its last word, and over WinBox that logout is pushed to every session
+                // on the router (findings-winbox §12.5), this test's included — whose idle pump acknowledges it, which
+                // restarts its idle clock. A test that idles its own session past the logout then finds it alive. It
+                // would be replaced on its next use anyway (MacLayerIdleLimit), so close it now, before the test runs.
+                if (IsMacLayer(ResolveConnectionType()))
+                    DisposeSharedConnection();
                 RecreateConnection();
+            }
             OnInitialize();
         }
 

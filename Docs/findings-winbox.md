@@ -591,6 +591,13 @@ had the pump from the start, wedges at 30 s the same way) — and is handled by 
 grow with the idle (`Probe_IdleSession_HowLongBeforeItWedges` on 7.25: 60, 300 and 1800 s alike; 5 s stays at
 3–33 ms).
 
+The ~30 s counts from the last packet the session exchanged in **either** direction, and a router write the pump
+acknowledges counts. The logout push of §12.5 is one: when another WinBox session on the router ends (idled out
+itself, say), the push lands on every idle session and restarts its 30 s. Measured on 7.25.3: a Safe Mode console
+idle for 40 s survived because a sibling MAC session idled out 28 s into the window; with no sibling it was logged
+out. A test that relies on the idle logout therefore closes every other MAC session first (`TestBase.Init` does so
+for a class that does not reuse the shared connection).
+
 ---
 
 ## 19. The MAC layer throttles only speculative pulls, never the caller's own command
