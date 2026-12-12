@@ -638,6 +638,33 @@ namespace tik4net.integrationtests
         }
 
         /// <summary>
+        /// A traceroute cut short by max-hops reads its error and the hops' std-dev through the entity.
+        /// </summary>
+        /// <remarks>
+        /// The API prints <c>error=Too many hops</c> on every hop from the round the trace learns it (round 2 of a udp
+        /// trace with max-hops=2, 7.25); WinBox native carries it at an unnamed key. The CLI prints it in neither the
+        /// terminal's table nor <c>as-value</c>, so there the property stays absent.
+        /// </remarks>
+        [TestMethod]
+        public void TracerouteCutShortReadsItsErrorAndStdDev()
+        {
+            var hops = Connection.LoadList<ToolTraceroute>(
+                Connection.CreateParameter("address", "8.8.8.8", TikCommandParameterFormat.NameValue),
+                Connection.CreateParameter("max-hops", "2", TikCommandParameterFormat.NameValue),
+                Connection.CreateParameter("count", "2", TikCommandParameterFormat.NameValue),
+                Connection.CreateParameter("protocol", "udp", TikCommandParameterFormat.NameValue)).ToList();
+
+            string Describe() => string.Join(" | ", hops.Select(h => $"{h.Address.Value} sent={h.Sent.Value} std-dev={h.StdDev.Value} error={h.Error.Value}"));
+            var gateway = hops.Last(h => !string.IsNullOrEmpty(h.Address.Value));
+            Assert.IsFalse(string.IsNullOrEmpty(gateway.StdDev.Value), "an answering hop has a std-dev: " + Describe());
+
+            if (IsSingleCommandTransport())   // the CLI family: the router prints no error there
+                Assert.IsTrue(hops.All(h => h.Error.Value == null), "the CLI prints no error: " + Describe());
+            else
+                Assert.AreEqual("Too many hops", hops.Last().Error.Value, Describe());
+        }
+
+        /// <summary>
         /// An address nothing answers for still yields hop rows rather than an error.
         /// </summary>
         /// <remarks>

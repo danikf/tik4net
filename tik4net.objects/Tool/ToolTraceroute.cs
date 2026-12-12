@@ -64,6 +64,20 @@ namespace tik4net.Objects.Tool
         public TikField<string?> Worst { get; private set; }
 
         /// <summary>
+        /// std-dev: the standard deviation of the hop's round trips, in milliseconds. Absent on a hop that never answered.
+        /// </summary>
+        [TikProperty("std-dev", IsReadOnly = true, IsMandatory = false)]
+        public TikField<string?> StdDev { get; private set; }
+
+        /// <summary>
+        /// error: why the trace stopped short of the address (e.g. <c>Too many hops</c> once <c>max-hops</c> is reached),
+        /// on every hop from the round the trace learns it. Absent before that and on a trace that reaches its address.
+        /// </summary>
+        /// <remarks>Not printed over the CLI transports: neither the terminal's table nor <c>as-value</c> carries it (7.25).</remarks>
+        [TikProperty("error", IsReadOnly = true, IsMandatory = false)]
+        public TikField<string?> Error { get; private set; }
+
+        /// <summary>
         /// Traceroutes given <paramref name="address"/>.
         /// </summary>
         [Obsolete("Use connection.Traceroute(address).", false)]
