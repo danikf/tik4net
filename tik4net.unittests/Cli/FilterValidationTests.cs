@@ -112,6 +112,20 @@ namespace tik4net.unittests.Cli
             }
         }
 
+        /// <summary>
+        /// An operator prefix is not part of the name: '?-.id' (no row lacks an id — the query that matches nothing) names
+        /// '.id', which is not a field of the menu, and is sent like '?.id=*1'.
+        /// </summary>
+        [TestMethod]
+        public void AnIdFilterWithAnOperator_IsNotAFieldOfTheMenu()
+        {
+            using (var router = Open())
+            {
+                Read(router, "-.id", null!);
+                Assert.IsFalse(router.Sent.Any(s => s.Contains("/console inspect")), "'-.id' was checked as a field of the menu");
+            }
+        }
+
         [TestMethod]
         public void ARouterThatCannotSay_IsAskedOnce_NotBeforeEveryRead()
         {

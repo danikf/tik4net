@@ -172,6 +172,27 @@ namespace tik4net.unittests.Api
             AssertWords(words, "/ip/address/print", "?name=a", "?comment=b");
         }
 
+        /// <summary>
+        /// A filter with a NULL value is the bare query word — the property is set, it is not, a stack operator — as REST,
+        /// the CLI and the client-side query stack read it; an EMPTY value is still the comparison with the empty string.
+        /// </summary>
+        [TestMethod]
+        public void ANullFilterValue_IsTheBareQueryWord()
+        {
+            var words = Exchange(c =>
+            {
+                var cmd = c.CreateCommand("/interface/print");
+                cmd.AddParameter("comment", null, TikCommandParameterFormat.Filter);
+                cmd.AddParameter("-comment", null, TikCommandParameterFormat.Filter);
+                cmd.AddParameter("#|", null, TikCommandParameterFormat.Filter);
+                cmd.AddParameter("name", "", TikCommandParameterFormat.Filter);
+                cmd.AddParameter("?type", null);
+                cmd.ExecuteList().ToList();
+            }, OneRowThenDone);
+
+            AssertWords(words, "/interface/print", "?comment", "?-comment", "?#|", "?name=", "?type");
+        }
+
         [DataTestMethod]
         [DataRow(false)]
         [DataRow(true)]
