@@ -676,6 +676,37 @@ are deliberate — read the class before touching it.
 Helpers: `TikEntityObjectsExtensions` (`Clone<T>`, `EntityDescription`, `EntityDifference`),
 `Ipv4Address`/`MacAddress`/`Ipv4AddressWithSubnet` value types, `TikDefaults`.
 
+### TikLink — `tik4net.objects/Link/`
+
+The menu tree over the mapper: `connection.Link.Ip.Firewall.Filter.LoadAll()` is `connection.LoadAll<FirewallFilter>()`.
+TikLink adds no behaviour of its own; every verb is one call of the mapper verb or helper of the same name, with the
+same parameters.
+
+- **Nodes** (`Link/`, namespace `tik4net.Link`) hold only their connection (`InnerConnection`) and cost nothing to make.
+  `TikLinkReadOnlyList<T>` ⊂ `TikLinkDeletableList<T>` ⊂ `TikLinkList<T>` ⊂ `TikLinkOrderedList<T>`;
+  `TikLinkReadOnlySingleton<T>` ⊂ `TikLinkSingleton<T>`; `TikLinkCommand<T>` for a command with result rows;
+  `TikLinkMenu` for a menu with no rows of its own. A node is not `IEnumerable<T>` on purpose, so `.Where(…)` cannot
+  silently download a whole table; a filter goes to the router through `LoadList(x => …)`.
+- **A node's type comes from the entity's attributes** (rule 13 below), so `IsOrdered`, `IsSingleton`,
+  `SupportedOperations` and `LoadCommand` decide public return types. A menu with `set` and no `add` is still a
+  `TikLinkList<T>`, and the mapper's fail-closed check refuses the insert at run time.
+- **The tree** (`Link/Tree/TikLink<Top>Extensions.cs`, one per top-level menu) is C# 14 extension members: an
+  `extension(Parent p)` block per parent, a property per child, and a menu that has rows and children (`/interface`,
+  `/ip/dhcp-server`) gets its children on the closed node type (`extension(TikLinkList<Interface> …)`). It mirrors
+  the latest RouterOS 7, and an entity only RouterOS 6 has is reached through `connection.Link.Of<T>()`.
+  `Tool.Ping` sends `/ping` (RouterOS 6 has no `/tool/ping`); it is the one alias, listed in `LinkTreeTests`.
+- **Command verbs** are extension methods on the closed `TikLinkCommand<T>`, in the same tree file: `Execute` /
+  `ExecuteAsync` forward to the entity's `*ConnectionExtensions` helper; `StreamAsync` (net8.0) runs the command as a
+  monitor through the internal `TikConnectionAsyncExtensions.LoadMonitorAsync`, which needs `Listen`. A missing helper
+  is added to the mapper first.
+- **Compilers.** The library builds on `netstandard2.0`. A consumer needs C# 14 for the property syntax. An older
+  compiler, down to the C# 5 `csc.exe` of .NET Framework, sees a property as a static call
+  (`TikLinkExtensions.get_Link(c)`) and a block's method as an ordinary extension method.
+- **Held by tests:** `LinkTreeTests` checks the tree against the attributes, checks that no child hides a member of
+  its parent, and keeps `Docs/link-tree.md` (`TIK4NET_UPDATE_DOCS=1`) as the record of every node type.
+  `TikLinkNodeTests` / `TikLinkCommandTests` check that a node sends what the mapper sends. The integration test
+  `TikLinkTest` covers each node type on every transport.
+
 ### Adding an entity
 
 1. Class in `tik4net.objects/<Domain>/` (`Ip/`, `Interface/`, `TikSystem/`, `Tool/`, …), namespace
