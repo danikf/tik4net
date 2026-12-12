@@ -40,7 +40,17 @@ namespace tik4net.Cli
             switch (CliMonitorVerbs.Classify(verb))
             {
                 case CliMonitorVerbs.Kind.Once:
-                    // Self-terminating (ping/traceroute): run the snapshot once, emit rows, complete.
+                    // Self-terminating (ping/traceroute): run the snapshot once, emit rows, complete. A ping without a
+                    // count is run as given, a row per echo until cancelled, as on the binary API: bounded to one
+                    // reading it would end after its first echo (TikMonitorVerbs.StreamsWithoutBound).
+                    if (TikMonitorVerbs.StreamsWithoutBound(descriptor, verb))
+                    {
+                        if (!_host.SupportsStreamingRead)
+                            throw new TikConnectionCapabilityNotSupportedException(TikConnectionCapability.Streaming,
+                                "A " + descriptor.CommandText + " without 'count' runs until it is stopped, and this "
+                                + _host.TransportName + " terminal cannot deliver rows before a command ends. Give it a count.");
+                        modifier = string.Empty;
+                    }
                     return PollingMonitorEngine.StartWorker("cli-monitor-once",
                         h => SnapshotOnce(descriptor, modifier, h, onRow, onError, onDone));
 

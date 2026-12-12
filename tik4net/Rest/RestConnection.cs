@@ -365,9 +365,11 @@ namespace tik4net.Rest
         /// command line — unless the caller supplied that parameter themselves.
         /// </para>
         /// <para>
-        /// Consequence worth knowing: an async <c>/ping</c> with no <c>count</c> is bounded to one reply here,
-        /// where the binary API would stream replies until cancelled. That matches what the CLI transports do
-        /// with the same command, and it is the reason to prefer an explicit <c>count</c> on a REST ping.
+        /// The one monitor no bound can stand in for is a <c>/ping</c> with no <c>count</c>: it runs until it is
+        /// stopped, a row per echo, and the binary API, WinBox native and the CLI transports stream it until
+        /// cancelled. One echo would be a different answer, so it is refused here with
+        /// <see cref="TikConnectionCapabilityNotSupportedException"/> (<see cref="TikConnectionCapability.Streaming"/>)
+        /// before anything is sent (<see cref="TikMonitorVerbs.StreamsWithoutBound"/>).
         /// </para>
         /// </remarks>
         TikMonitorHandle ITikMonitorTransport.RunMonitorAsync(TikCommandDescriptor descriptor,
@@ -378,6 +380,12 @@ namespace tik4net.Rest
 
             var table = PollingMonitorEngine.TryStartTableShape("rest", this, descriptor, verb, null, onRow, onError, onDone);
             if (table != null) return table;
+
+            if (TikMonitorVerbs.StreamsWithoutBound(descriptor, verb))
+                throw new TikConnectionCapabilityNotSupportedException(TikConnectionCapability.Streaming,
+                    "A " + descriptor.CommandText + " without 'count' runs until it is stopped, and REST answers a command only"
+                    + " once it has ended, so there is no stream to deliver. Give it a count, or use a transport with the"
+                    + " Streaming capability (the binary API) or a CLI or WinBox transport, which stream it until cancelled.");
 
             var bounded = ApplySnapshotBound(descriptor, verb);
 
@@ -421,11 +429,9 @@ namespace tik4net.Rest
         // no error and no completion.
         internal static TikCommandDescriptor ApplySnapshotBound(TikCommandDescriptor descriptor, string verb)
         {
+            if (TikMonitorVerbs.HasBound(descriptor, verb))
+                return descriptor;
             TikMonitorVerbs.SnapshotBound(verb, out string name, out string value);
-
-            foreach (var p in descriptor.Parameters)
-                if (string.Equals(TikParameterFormat.BareName(p.Name), name, StringComparison.OrdinalIgnoreCase))
-                    return descriptor;
 
             var parameters = new List<ITikCommandParameter>(descriptor.Parameters)
             {

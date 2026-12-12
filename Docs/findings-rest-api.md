@@ -385,6 +385,11 @@ CLI transports' equivalent command-line modifier:
 | `torch` | `duration=2` |
 | `monitor`, `monitor-traffic` | `once=""` |
 
+No bound stands in for a `ping` without `count`: it runs until stopped, a row per echo, and the other transports
+stream it until cancelled. REST refuses that monitor before sending anything
+(`TikConnectionCapabilityNotSupportedException`, `Streaming`; `TikMonitorVerbs.StreamsWithoutBound`). A countless
+`traceroute` keeps `count=1`, one round, as on the CLI.
+
 `torch` is the one that does not fit the "one" pattern: `duration=1` answers `[]`, and `duration=2`
 answers rows — the same floor the CLI's freeze-frame driver hits from the other side (a frame needs two
 intervals).

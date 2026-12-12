@@ -140,12 +140,24 @@ namespace tik4net.Link
                 => ping.InnerConnection.PingAsync(address, count, cancellationToken);
 
 #if NET8_0_OR_GREATER
+            /// <summary>Pings <paramref name="address"/> until it is stopped, one row per echo as it arrives.</summary>
+            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router. REST
+            /// refuses it with <see cref="TikConnectionCapabilityNotSupportedException"/>: it answers a command only once it has
+            /// ended, and this one does not end. Give a count there.</remarks>
+            /// <param name="address">Address to ping.</param>
+            /// <param name="cancellationToken">Stops the ping.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<ToolPing> StreamAsync(string address, CancellationToken cancellationToken = default(CancellationToken))
+                => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolPing>(ping.InnerConnection, cancellationToken,
+                    ping.InnerConnection.CreateParameter("address", address, TikCommandParameterFormat.NameValue));
+
             /// <summary>Pings <paramref name="address"/> <paramref name="count"/> times, one row per echo as it arrives.</summary>
             /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
             /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
             /// <param name="address">Address to ping.</param>
-            /// <param name="count">Number of pings. A count is required: the CLI and REST transports end a ping without
-            /// one after its first echo.</param>
+            /// <param name="count">Number of pings.</param>
             /// <param name="cancellationToken">Stops the ping.</param>
             [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]

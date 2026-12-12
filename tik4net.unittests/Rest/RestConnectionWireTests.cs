@@ -496,6 +496,45 @@ namespace tik4net.unittests.Rest
             }
         }
 
+        // ── A ping without a count ────────────────────────────────────────────
+
+        // RouterOS 7 runs a countless ping until it is stopped, and REST answers a command only once it has ended
+        // (0 bytes in 8 s for POST /rest/ping {address}, 7.23.2): there is no stream to carry. Bounded to count=1 it
+        // ended after its first echo, where the binary API and WinBox native stream every echo until cancelled.
+        [TestMethod]
+        public async System.Threading.Tasks.Task APingMonitorWithoutACount_IsRefused_NotEndedAfterOneEcho()
+        {
+            using (var server = Server(Ok("[{\"seq\":\"0\",\"host\":\"127.0.0.1\"}]")))
+            using (var conn = Open(server))
+            {
+                var rows = 0;
+                var ex = await Assert.ThrowsExceptionAsync<TikConnectionCapabilityNotSupportedException>(
+                    async () => await Command(conn, "/ping", ("address", "127.0.0.1"))
+                        .ExecuteWithCallbackAsync(_ => rows++).ConfigureAwait(false)).ConfigureAwait(false);
+
+                Assert.AreEqual(TikConnectionCapability.Streaming, ex.Capability);
+                StringAssert.Contains(ex.Message, "count");
+                Assert.AreEqual(0, rows);
+                Assert.AreEqual(0, Sent(server).Count, "nothing is sent to the router");
+            }
+        }
+
+        [TestMethod]
+        public async System.Threading.Tasks.Task APingMonitorWithACount_RunsWithIt()
+        {
+            // The first request asks /console/inspect whether 'ping' is a menu or a command.
+            using (var server = Server(Ok("[]"), Ok("[{\"seq\":\"0\"},{\"seq\":\"1\"},{\"seq\":\"2\"}]")))
+            using (var conn = Open(server))
+            {
+                var rows = 0;
+                await Command(conn, "/ping", ("address", "127.0.0.1"), ("count", "3"))
+                    .ExecuteWithCallbackAsync(_ => rows++).ConfigureAwait(false);
+
+                Assert.AreEqual(3, rows);
+                StringAssert.Contains(Sent(server).Last().Body, "\"count\":\"3\"");
+            }
+        }
+
         [TestMethod]
         public void A401_IsALoginFailure()
         {

@@ -1233,6 +1233,12 @@ instead (traceroute confirmed live: `:put […count=1 once as-value]` → `bad p
 column 54)`; the same command without `once` returns its hop rows), and `profile` takes `duration=1`
 (it rejects `once` with "expected end of command"). `torch` is the outlier described below.
 
+Without a count RouterOS 7 runs `ping` and `traceroute` until they are stopped (7.25, Telnet). The bare `/ping
+address=…` prints a row per echo, and after every twentieth the summary (wrapped across two lines at the terminal's
+width) and the header again; a bare `/tool traceroute address=…` repaints its whole hop table every round, closed by
+`-- [Q quit|D dump|C-z pause]`. So the async monitor sends a countless ping as given and streams it until it is
+cancelled, and keeps `count=1` on a countless traceroute, whose rounds the table parser cannot follow.
+
 ### A read method runs each verb in its own shape
 
 `CliVerbs.ReadShapeOf` decides. Only a table (`print`) takes a `where`; every other shape takes all parameters as

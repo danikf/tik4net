@@ -269,6 +269,52 @@ namespace tik4net.integrationtests
             }
         }
 
+        /// <summary>
+        /// A ping monitor without a count runs until it is cancelled — not one echo and done.
+        /// </summary>
+        /// <remarks>
+        /// RouterOS 7 runs a countless ping until it is stopped. The CLI transports and REST used to bound every ping
+        /// monitor to <c>count=1</c>, so this read delivered one row and completed (Telnet wire trace, 2026-12-12). REST
+        /// answers a command only once it has ended, so it refuses this one before sending anything.
+        /// </remarks>
+        [TestMethod]
+        public void PingAsyncWithoutACountStreamsUntilCancelled()
+        {
+            EnsureCapability(TikConnectionCapability.Listen, "async ping");
+            const int PastTheFirstEcho = 4;
+            int rows = 0;
+            // async: a refusal thrown from the call itself faults the task, as one reported later does.
+            var ping = CallbackRun.Start(async ct => await Connection.LoadWithCallbackAsync<ToolPing>(
+                _ => Interlocked.Increment(ref rows), ct, Connection.CreateParameter("address", "127.0.0.1")).ConfigureAwait(false));
+            try
+            {
+                if (!DeliversMonitorRowsLive())
+                {
+                    Assert.IsTrue(ping.Ended(TimeSpan.FromSeconds(5)), "REST refuses a countless ping at once");
+                    Assert.IsInstanceOfType(ping.Error, typeof(TikConnectionCapabilityNotSupportedException), ping.Error?.ToString());
+                    Assert.AreEqual(0, rows);
+                    Assert.AreEqual("127.0.0.1", Connection.CreateCommand("/ping",
+                        Connection.CreateParameter("address", "127.0.0.1"), Connection.CreateParameter("count", "1"))
+                        .ExecuteList().Single().GetResponseField("host"), "REST stays usable after the refusal");
+                    return;
+                }
+
+                WaitUntil(() => Volatile.Read(ref rows) >= PastTheFirstEcho || !ping.IsRunning, TimeSpan.FromSeconds(PastTheFirstEcho + 6));
+                Assert.IsNull(ping.Error, "the monitor reported an error: " + ping.Error);
+                Assert.IsTrue(ping.IsRunning, $"the countless ping ended by itself after {Volatile.Read(ref rows)} row(s)");
+                Assert.IsTrue(Volatile.Read(ref rows) >= PastTheFirstEcho, $"only {Volatile.Read(ref rows)} row(s) in {PastTheFirstEcho + 6} s");
+
+                Assert.IsTrue(ping.Stop(TimeSpan.FromSeconds(10)), "the cancelled ping never ended");
+                Assert.AreEqual(System.Threading.Tasks.TaskStatus.Canceled, ping.Task.Status, "a cancelled monitor ends as cancelled: " + ping.Error?.Message);
+                Assert.IsFalse(string.IsNullOrEmpty(Connection.CreateCommand("/system/identity/print").ExecuteScalar("name")),
+                    "the connection answers after the cancel");
+            }
+            finally
+            {
+                ping.Stop();
+            }
+        }
+
         [TestMethod]
         public void PingLocalhostAsyncWithCloseWillNotFail()
         {
