@@ -462,13 +462,16 @@ namespace tik4net.Winbox
                 // (Max Hops), Last 'u3' (Timeout) and Std. Dev. 'u13' (the key of Traceroute To 'm13'), so a hop read
                 // count / max-hops / timeout=1ms / traceroute-to where the API prints sent / avg / last / std-dev
                 // (7.25). Each is a fixedpoint of scale 10 the API prints as a bare decimal (last=0.1 avg=0.2); Last's
-                // 'timeout' member is the .jg's (a timed-out hop's API spelling is not measured). The hop's row index
-                // is not a field the API prints.
+                // 'timeout' member is the .jg's, and the API's spelling (last=timeout). The hop's row index is not a field
+                // the API prints. The trace's error is at 0x16, which the window does not name: the API prints
+                // error=Too many hops on every hop once the trace knows it and nothing before, and 0x16 is there exactly
+                // then (a udp trace with max-hops=2, 7.25); 0x17, the statusbar's string, carries the same text but is
+                // on every round, "" before, so it is not the field.
                 ["/tool/traceroute"] = new FieldAliasSet(
                     both: Ci(("size", "packet-size")),
                     apiToJgOnly: Ci(("address", "traceroute-to")),
                     jgToApiOnly: Ci(("host", "address")),
-                    keyToApi: new Dictionary<int, string> { [0xF] = "sent", [0x3] = "last", [0x10] = "avg", [0x13] = "std-dev" },
+                    keyToApi: new Dictionary<int, string> { [0xF] = "sent", [0x3] = "last", [0x10] = "avg", [0x13] = "std-dev", [0x16] = "error" },
                     syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
                     {
                         ["sent"] = new WinboxJgField("sent", 0xF, M2Type.U32, true, uiType: "number"),
@@ -476,6 +479,7 @@ namespace tik4net.Winbox
                             enumMap: new Dictionary<int, string> { [-1] = "timeout" }, elementUiType: "fixedpoint", elementScale: 10),
                         ["avg"] = new WinboxJgField("avg", 0x10, M2Type.U32, true, uiType: "fixedpoint", scale: 10),
                         ["std-dev"] = new WinboxJgField("std-dev", 0x13, M2Type.U32, true, uiType: "fixedpoint", scale: 10),
+                        ["error"] = new WinboxJgField("error", 0x16, M2Type.String, true),
                     },
                     notReportedKeys: new[] { WinboxM2Protocol.RecordKey.Id }),
 

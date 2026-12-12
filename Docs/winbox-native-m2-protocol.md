@@ -262,9 +262,11 @@ of its request inputs — `Sent` is `uf` (`Count`), `Avg.` `u10` (`Max Hops`), `
 API's `sent`, `last`, `avg`, `std-dev`; the request still encodes `count`, `max-hops`, `timeout`. The readings are
 tenths of a millisecond (`fixedpoint scale:10`), which the API prints as a bare decimal (`last=0.1`); `Last` is an
 `enm` (`4294967295` = `timeout`) over that fixedpoint, `Avg.`–`Std. Dev.` sit under an `opt` flag at `0x14` (7.25).
-The hop's row index (`0xFE0001`) is not printed. Not decoded yet: the API's `error` (`Too many hops`) arrives on two
-keys the window does not name, `0x17` (the statusbar's `s17`) and `0x16`, and the API's `.section` (the round) has no
-key. The window holds the latest round of each hop, so a monitor that polls it once per autorefresh sees a round only
+The hop's row index (`0xFE0001`) is not printed. The trace's error is at `0x16`, which the window does not name: the
+API prints `error=Too many hops` on every hop once the trace knows it and nothing before, and `0x16` is there exactly
+then (a udp trace with `max-hops=2`: round 1 none, round 2 on both hops); `0x17`, the statusbar's `s17`, carries the
+same text but is on every round, `""` before, so it is not decoded. The API's `.section` (the round) has no key. Both
+transports send the last round twice, the second time as the command ends. The window holds the latest round of each hop, so a monitor that polls it once per autorefresh sees a round only
 if a poll falls inside it: over MAC a round is now and then never sampled (`sent` 1, 2, 3, 5), where the API sends
 every round.
 
