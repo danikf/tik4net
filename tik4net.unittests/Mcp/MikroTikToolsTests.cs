@@ -341,6 +341,22 @@ namespace tik4net.unittests.Mcp
                     {
                         using var client = await listener.AcceptTcpClientAsync().ConfigureAwait(false);
                         Interlocked.Increment(ref accepted);
+                        // Hang up with a FIN, never a reset: a socket closed with the ClientHello still unread is
+                        // reset, and a reset during the handshake is retried as a router login reset
+                        // (TikOpenRetry.IsApiLoginReset), dialling again. So half-close, then read until the client
+                        // has hung up too, leaving nothing unread.
+                        try
+                        {
+                            var stream = client.GetStream();   // before the half-close: GetStream refuses one after it
+                            client.Client.Shutdown(System.Net.Sockets.SocketShutdown.Send);
+                            var buffer = new byte[4096];
+                            using var drain = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+                            drain.CancelAfter(5000);
+                            while (await stream.ReadAsync(buffer, 0, buffer.Length, drain.Token).ConfigureAwait(false) > 0)
+                            {
+                            }
+                        }
+                        catch (Exception) when (!stop.IsCancellationRequested) { /* this client only; keep accepting */ }
                     }
                 }
                 catch (Exception) { /* the listener stopped */ }
