@@ -109,7 +109,7 @@ namespace tik4net.Telnet
         /// <summary>Asks RouterOS to leave the console (<c>/quit</c>), then closes the socket.</summary>
         /// <param name="answerSafeModeQuestion">The session holds Safe Mode: <c>/quit</c>'s question is answered with
         /// <c>y</c>, and the socket is closed only once the router has ended the session
-        /// (<see cref="CliPtySession.EndSessionAsync"/>).</param>
+        /// (<see cref="CliPtySession.EndSession"/>).</param>
         internal void Close(bool answerSafeModeQuestion = false)
         {
             // Asking RouterOS to exit releases the interactive session on the router at once rather than when the TCP
@@ -126,6 +126,8 @@ namespace tik4net.Telnet
 
         Task<int> ICliByteStream.ReadAsync(byte[] buffer, CancellationToken ct)
             => Stream.ReadAsync(buffer, 0, buffer.Length, ct);
+
+        int ICliByteStream.Read(byte[] buffer) => Stream.Read(buffer, 0, buffer.Length);
 
         // DataAvailable stays false once the router has closed, so a close never arrives as a 0 read here: the socket is
         // readable with nothing to read instead.
@@ -145,5 +147,8 @@ namespace tik4net.Telnet
 
         Task ICliByteStream.WriteAsync(byte[] bytes, CancellationToken ct)
             => Stream.WriteAsync(bytes, 0, bytes.Length, ct);
+
+        // Bounded by the stream's WriteTimeout (the connection's SendTimeout), which a synchronous write honours.
+        void ICliByteStream.Write(byte[] bytes) => Stream.Write(bytes, 0, bytes.Length);
     }
 }

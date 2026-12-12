@@ -220,7 +220,7 @@ namespace tik4net.Ssh
         /// <summary>Asks RouterOS to leave the console (<c>/quit</c>), then tears the shell down.</summary>
         /// <param name="answerSafeModeQuestion">The session holds Safe Mode: <c>/quit</c>'s question is answered with
         /// <c>y</c> after one Enter, and the shell is torn down only once the router has ended the session
-        /// (<see cref="CliPtySession.EndSessionAsync"/>).</param>
+        /// (<see cref="CliPtySession.EndSession"/>).</param>
         internal void Close(bool answerSafeModeQuestion = false)
         {
             // Asking RouterOS to exit releases the interactive session on the router at once.
@@ -246,11 +246,20 @@ namespace tik4net.Ssh
         Task<int> ICliByteStream.ReadAsync(byte[] buffer, CancellationToken ct)
             => Task.FromResult(Shell.Read(buffer, 0, buffer.Length));
 
+        int ICliByteStream.Read(byte[] buffer) => Shell.Read(buffer, 0, buffer.Length);
+
         bool ICliByteStream.ClosedAndDrained => ShellClosedAndDrained;
 
         Task ICliByteStream.WriteAsync(byte[] bytes, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
+            ((ICliByteStream)this).Write(bytes);
+            return Task.CompletedTask;
+        }
+
+        // SSH.NET's write is synchronous: the async one above is this one.
+        void ICliByteStream.Write(byte[] bytes)
+        {
             try
             {
                 Shell.Write(bytes, 0, bytes.Length);
@@ -262,7 +271,6 @@ namespace tik4net.Ssh
                 _shellClosed = true;
                 throw;
             }
-            return Task.CompletedTask;
         }
     }
 }

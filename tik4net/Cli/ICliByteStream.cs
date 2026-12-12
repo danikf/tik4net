@@ -12,12 +12,20 @@ namespace tik4net.Cli
         /// <summary>Reads what is buffered. Called only while <see cref="HasData"/>; 0 means the carrier closed.</summary>
         Task<int> ReadAsync(byte[] buffer, CancellationToken ct);
 
+        /// <summary><see cref="ReadAsync"/> on the calling thread, for a close that blocks anyway
+        /// (<see cref="CliPtySession.EndSession"/>). Called only while <see cref="HasData"/>, so it returns at once.</summary>
+        int Read(byte[] buffer);
+
         /// <summary>The carrier has closed and nothing it delivered is left: how a close shows while <see cref="HasData"/>
         /// polls, since neither the Telnet socket nor the SSH channel reports one as data.</summary>
         bool ClosedAndDrained { get; }
 
         /// <summary>Writes <paramref name="bytes"/> to the carrier.</summary>
         Task WriteAsync(byte[] bytes, CancellationToken ct);
+
+        /// <summary><see cref="WriteAsync"/> on the calling thread, for a close that blocks anyway
+        /// (<see cref="CliPtySession.EndSession"/>).</summary>
+        void Write(byte[] bytes);
     }
 
     /// <summary>Strips carrier negotiation from a received chunk and returns what to answer (Telnet IAC).</summary>

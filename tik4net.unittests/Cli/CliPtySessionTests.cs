@@ -63,6 +63,10 @@ namespace tik4net.unittests.Cli
                 _released = true;
                 return Task.CompletedTask;
             }
+
+            public int Read(byte[] buffer) => ReadAsync(buffer, CancellationToken.None).GetAwaiter().GetResult();
+
+            public void Write(byte[] bytes) => WriteAsync(bytes, CancellationToken.None).GetAwaiter().GetResult();
         }
 
         private static CliPtySession Session(ICliByteStream stream, string enter = "\r", CliInboundFilter filter = null)
@@ -113,6 +117,10 @@ namespace tik4net.unittests.Cli
                 _closed = true;
                 throw new ObjectDisposedException("Renci.SshNet.ShellStream");
             }
+
+            public int Read(byte[] buffer) => throw new InvalidOperationException("nothing to read");
+
+            public void Write(byte[] bytes) => WriteAsync(bytes, CancellationToken.None).GetAwaiter().GetResult();
         }
 
         [TestMethod]
@@ -230,7 +238,7 @@ namespace tik4net.unittests.Cli
             var stream = new ScriptedByteStream(new[] { "/quit\r\n", "You are in Safe Mode. Quit? [y/N] ", "y\r\n" }, closeWhenEmpty: true);
             var sw = Stopwatch.StartNew();
 
-            Session(stream, "\r").EndSessionAsync(answerSafeModeQuestion: true, CancellationToken.None).GetAwaiter().GetResult();
+            Session(stream, "\r").EndSession(answerSafeModeQuestion: true);
 
             Assert.AreEqual("/quit\ry", Encoding.ASCII.GetString(stream.Writes.SelectMany(w => w).ToArray()));
             Assert.IsTrue(stream.ClosedAndDrained, "returned before the router had ended the session");
@@ -243,7 +251,7 @@ namespace tik4net.unittests.Cli
             var stream = new ScriptedByteStream(new[] { "/quit\r\n" });   // the router never ends the session
             var sw = Stopwatch.StartNew();
 
-            Session(stream, "\r\n").EndSessionAsync(answerSafeModeQuestion: true, CancellationToken.None).GetAwaiter().GetResult();
+            Session(stream, "\r\n").EndSession(answerSafeModeQuestion: true);
 
             Assert.AreEqual("/quit\r\ny", Encoding.ASCII.GetString(stream.Writes.SelectMany(w => w).ToArray()), "Telnet's Enter");
             Assert.IsTrue(sw.ElapsedMilliseconds >= RouterOsCliLogin.SafeModeQuitWaitMs - 50, sw.ElapsedMilliseconds + " ms");
@@ -256,7 +264,7 @@ namespace tik4net.unittests.Cli
             var stream = new ScriptedByteStream(new[] { "/quit\r\n" });
             var sw = Stopwatch.StartNew();
 
-            Session(stream, "\r").EndSessionAsync(answerSafeModeQuestion: false, CancellationToken.None).GetAwaiter().GetResult();
+            Session(stream, "\r").EndSession(answerSafeModeQuestion: false);
 
             Assert.AreEqual("/quit\r", Encoding.ASCII.GetString(stream.Writes.SelectMany(w => w).ToArray()));
             Assert.IsTrue(stream.HasData, "a plain close read what the router sent");
