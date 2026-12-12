@@ -104,13 +104,13 @@ namespace tik4net.Api
                 if (p.Name.StartsWith("=")) //NameValue format in parameter name
                     return string.Format(CultureInfo.InvariantCulture, "{0}={1}", p.Name, p.Value);
                 else if (p.Name.StartsWith("?")) //Filter format in parameter name
-                    return string.Format(CultureInfo.InvariantCulture, "{0}={1}", p.Name, p.Value);
+                    return FilterWord(p.Name, p.Value);
                 else
                 {
                     switch (TikParameterFormat.Resolve(p, DefaultParameterFormat, defaultParameterFormat))
                     {
                         case TikCommandParameterFormat.Filter:
-                            return string.Format(CultureInfo.InvariantCulture, "?{0}={1}", p.Name, p.Value);
+                            return FilterWord("?" + p.Name, p.Value);
                         case TikCommandParameterFormat.NameValue:
                             return string.Format(CultureInfo.InvariantCulture, "={0}={1}", p.Name, p.Value);
                         case TikCommandParameterFormat.Tag:
@@ -126,6 +126,12 @@ namespace tik4net.Api
             }));
             return result.ToArray();
         }
+
+        // A query word. A NULL value is the bare word, as on REST and the CLI and in TikQueryStack: '?comment' (the property
+        // is set), '?-comment' (it is not), '?#|' (a stack operator). 'name=' with an EMPTY value asks for the property
+        // equal to the empty string, a different question; sending NULL that way made the API alone answer it.
+        private static string FilterWord(string prefixedName, string? value)
+            => value == null ? prefixedName : prefixedName + "=" + value;
 
         private IEnumerable<ApiSentence> EnsureApiSentences(IEnumerable<ITikSentence> sentences)
         {

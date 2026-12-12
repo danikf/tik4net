@@ -64,14 +64,16 @@ namespace tik4net.Connection
         }
 
         // The field a filter word names: '.id' and the '#|' stack operators are not fields; an operator prefix
-        // ('-name', '<count', '>count') is not part of the name.
+        // ('-name', '<count', '>count') is not part of the name, so it goes first: '-.id' names '.id'.
         private static string? FieldOf(string name)
         {
             string field = TikParameterFormat.BareName(name);
-            if (field.Length == 0 || field.StartsWith(".", StringComparison.Ordinal) || field.StartsWith("#", StringComparison.Ordinal))
+            if (field.StartsWith("#", StringComparison.Ordinal))
                 return null;
             field = field.TrimStart('-', '<', '>', '=');
-            return field.Length == 0 ? null : field;
+            if (field.Length == 0 || field.StartsWith(".", StringComparison.Ordinal))
+                return null;
+            return field;
         }
     }
 }

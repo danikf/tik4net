@@ -407,7 +407,9 @@ namespace tik4net
         /// Factory method - creates parameters instance specific for connection and command type.
         /// </summary>
         /// <param name="name">Name of the parameter (without '=')</param>
-        /// <param name="value">Value of the parameter</param>
+        /// <param name="value">Value of the parameter. On a filter, <c>null</c> is the bare query word on every transport:
+        /// <c>comment</c> asks whether the field is set, <c>-comment</c> whether it is not, and a stack operator such as
+        /// <c>#|</c> takes none. An empty string compares the field with the empty value.</param>
         /// <returns>Created parameter with name and value.</returns>
         /// <exception cref="ArgumentException"><paramref name="name"/> is empty.</exception>
         /// <seealso cref="ITikCommand.Parameters"/>
@@ -417,7 +419,9 @@ namespace tik4net
         /// Factory method - creates parameters instance specific for connection and command type.
         /// </summary>
         /// <param name="name">Name of the parameter (without '=')</param>
-        /// <param name="value">Value of the parameter</param>
+        /// <param name="value">Value of the parameter. On a filter, <c>null</c> is the bare query word on every transport:
+        /// <c>comment</c> asks whether the field is set, <c>-comment</c> whether it is not, and a stack operator such as
+        /// <c>#|</c> takes none. An empty string compares the field with the empty value.</param>
         /// <param name="parameterFormat">How will be parameter formatted in mikrotik command.</param>
         /// <returns>Created parameter with name and value.</returns>
         /// <exception cref="ArgumentException"><paramref name="name"/> is empty.</exception>
