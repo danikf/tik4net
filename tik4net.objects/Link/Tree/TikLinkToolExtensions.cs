@@ -1,6 +1,13 @@
 // The /tool branch of the TikLink tree (TikLink v4 §4). Hand-maintained; LinkTreeTests holds it to the entities'
 // [TikEntity] attributes and Docs/link-tree.md records it.
 
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
+using tik4net.Objects;
 using tik4net.Objects.Tool;
 using tik4net.Objects.Tool.Graphing;
 using tik4net.Objects.Tool.MacServer;
@@ -109,6 +116,141 @@ namespace tik4net.Link
 
             /// <summary>The <c>/tool/romon/port</c> menu, rows of <see cref="ToolRomonPort"/>.</summary>
             public TikLinkList<ToolRomonPort> Port => new(romon.InnerConnection);
+        }
+
+        /// <summary>The verbs of the <c>/ping</c> command.</summary>
+        /// <param name="ping">The command node.</param>
+        extension(TikLinkCommand<ToolPing> ping)
+        {
+            /// <summary>Pings <paramref name="address"/> <paramref name="count"/> times; <see cref="ToolPingConnectionExtensions.Ping"/>.</summary>
+            /// <param name="address">Address to ping.</param>
+            /// <param name="count">Number of pings.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IList<ToolPing> Execute(string address, int count)
+                => ping.InnerConnection.Ping(address, count);
+
+            /// <summary>Pings <paramref name="address"/> <paramref name="count"/> times; <see cref="ToolPingConnectionExtensions.PingAsync"/>.</summary>
+            /// <param name="address">Address to ping.</param>
+            /// <param name="count">Number of pings.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<IList<ToolPing>> ExecuteAsync(string address, int count, CancellationToken cancellationToken = default(CancellationToken))
+                => ping.InnerConnection.PingAsync(address, count, cancellationToken);
+
+#if NET8_0_OR_GREATER
+            /// <summary>Pings <paramref name="address"/> <paramref name="count"/> times, one row per echo as it arrives.</summary>
+            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+            /// <param name="address">Address to ping.</param>
+            /// <param name="count">Number of pings. A count is required: the CLI and REST transports end a ping without
+            /// one after its first echo.</param>
+            /// <param name="cancellationToken">Stops the ping.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<ToolPing> StreamAsync(string address, int count, CancellationToken cancellationToken = default(CancellationToken))
+                => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolPing>(ping.InnerConnection, cancellationToken,
+                    ping.InnerConnection.CreateParameter("address", address, TikCommandParameterFormat.NameValue),
+                    ping.InnerConnection.CreateParameter("count", count.ToString(CultureInfo.InvariantCulture), TikCommandParameterFormat.NameValue));
+#endif
+        }
+
+        /// <summary>The verbs of the <c>/tool/traceroute</c> command.</summary>
+        /// <param name="traceroute">The command node.</param>
+        extension(TikLinkCommand<ToolTraceroute> traceroute)
+        {
+            /// <summary>Traceroutes <paramref name="address"/>; <see cref="ToolTracerouteConnectionExtensions.Traceroute"/>.</summary>
+            /// <param name="address">Address to trace.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IList<ToolTraceroute> Execute(string address)
+                => traceroute.InnerConnection.Traceroute(address);
+
+            /// <summary>Traceroutes <paramref name="address"/>; <see cref="ToolTracerouteConnectionExtensions.TracerouteAsync"/>.</summary>
+            /// <param name="address">Address to trace.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<IList<ToolTraceroute>> ExecuteAsync(string address, CancellationToken cancellationToken = default(CancellationToken))
+                => traceroute.InnerConnection.TracerouteAsync(address, cancellationToken);
+        }
+
+        /// <summary>The verbs of the <c>/tool/torch</c> command.</summary>
+        /// <param name="torch">The command node.</param>
+        extension(TikLinkCommand<ToolTorch> torch)
+        {
+            /// <summary>Torch on <paramref name="interfaceName"/> for <paramref name="duration"/>; <see cref="ToolTorchConnectionExtensions.Torch"/>.</summary>
+            /// <param name="interfaceName">The interface to watch.</param>
+            /// <param name="duration">How long to watch.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IList<ToolTorch> Execute(string interfaceName, TimeSpan duration)
+                => torch.InnerConnection.Torch(interfaceName, duration);
+
+            /// <summary>Torch on <paramref name="interfaceName"/> for <paramref name="duration"/>; <see cref="ToolTorchConnectionExtensions.TorchAsync"/>.</summary>
+            /// <param name="interfaceName">The interface to watch.</param>
+            /// <param name="duration">How long to watch.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<IList<ToolTorch>> ExecuteAsync(string interfaceName, TimeSpan duration, CancellationToken cancellationToken = default(CancellationToken))
+                => torch.InnerConnection.TorchAsync(interfaceName, duration, cancellationToken);
+
+#if NET8_0_OR_GREATER
+            /// <summary>Torch on <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, each row as the router sends it.</summary>
+            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+            /// <param name="interfaceName">The interface to watch.</param>
+            /// <param name="cancellationToken">Stops the torch.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<ToolTorch> StreamAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
+                => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolTorch>(torch.InnerConnection, cancellationToken,
+                    torch.InnerConnection.CreateParameter("interface", interfaceName, TikCommandParameterFormat.NameValue));
+#endif
+        }
+
+        /// <summary>The verbs of the <c>/tool/romon/discover</c> command.</summary>
+        /// <param name="discover">The command node.</param>
+        extension(TikLinkCommand<ToolRomonDiscover> discover)
+        {
+            /// <summary>Scans the RoMON overlay, each neighbour once; <see cref="ToolRomonDiscoverConnectionExtensions.RomonDiscover"/>.</summary>
+            /// <param name="duration">How long to scan; 3 seconds when omitted, at least 2 seconds.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IList<ToolRomonDiscover> Execute(TimeSpan? duration = null)
+                => discover.InnerConnection.RomonDiscover(duration);
+
+            /// <summary>Scans the RoMON overlay, each neighbour once; <see cref="ToolRomonDiscoverConnectionExtensions.RomonDiscoverAsync"/>.</summary>
+            /// <param name="duration">How long to scan; 3 seconds when omitted, at least 2 seconds.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<IList<ToolRomonDiscover>> ExecuteAsync(TimeSpan? duration = null, CancellationToken cancellationToken = default(CancellationToken))
+                => discover.InnerConnection.RomonDiscoverAsync(duration, cancellationToken);
+        }
+
+        /// <summary>The verbs of the <c>/tool/romon/ping</c> command.</summary>
+        /// <param name="romonPing">The command node.</param>
+        extension(TikLinkCommand<ToolRomonPing> romonPing)
+        {
+            /// <summary>Sends <paramref name="count"/> RoMON echoes to <paramref name="romonId"/>; <see cref="ToolRomonPingConnectionExtensions.RomonPing"/>.</summary>
+            /// <param name="romonId">The target's RoMON id.</param>
+            /// <param name="count">Number of echoes.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IList<ToolRomonPing> Execute(string romonId, int count = 4)
+                => romonPing.InnerConnection.RomonPing(romonId, count);
+
+            /// <summary>Sends <paramref name="count"/> RoMON echoes to <paramref name="romonId"/>; <see cref="ToolRomonPingConnectionExtensions.RomonPingAsync"/>.</summary>
+            /// <param name="romonId">The target's RoMON id.</param>
+            /// <param name="count">Number of echoes.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<IList<ToolRomonPing>> ExecuteAsync(string romonId, int count = 4, CancellationToken cancellationToken = default(CancellationToken))
+                => romonPing.InnerConnection.RomonPingAsync(romonId, count, cancellationToken);
         }
     }
 }

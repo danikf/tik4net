@@ -1,11 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using tik4net.Helpers;
 
 namespace tik4net.Objects.Tool
 {
     /// <summary>
-    /// /tool/torch (R/O). Should be loaded via async API.
+    /// /tool/torch (R/O): the traffic through one interface, per flow, one section a second. Torch never ends by itself:
+    /// read it for a duration with <see cref="ToolTorchConnectionExtensions.Torch(ITikConnection, string, TimeSpan)"/>.
     /// </summary>
     [TikEntity("/tool/torch", LoadCommand = "", LoadDefaultParameterFormat = TikCommandParameterFormat.NameValue, SupportedOperations = TikEntityOperations.None, IncludeProplist = false)]
     public class ToolTorch
@@ -86,6 +92,80 @@ namespace tik4net.Objects.Tool
                 FormatAddress(SrcAddress.GetValueOrDefault(), SrcPort.GetValueOrDefault()),
                 FormatAddress(DstAddress.GetValueOrDefault(), DstPort.GetValueOrDefault()),
                 Tx, Rx);
+        }
+    }
+
+    /// <summary>
+    /// Connection extension class for <see cref="ToolTorch"/>
+    /// </summary>
+    [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+    [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+    public static class ToolTorchConnectionExtensions
+    {
+        /// <summary>
+        /// Runs torch on <paramref name="interfaceName"/> for <paramref name="duration"/>, then cancels it on the router,
+        /// and returns every row it reported: each flow once a second, plus the section's total row (the one without
+        /// <see cref="ToolTorch.SrcAddress"/>). Runs as a monitor
+        /// (<see cref="TikConnectionExtensions.LoadWithCallbackAsync{TEntity}(ITikConnection, Action{TEntity}, CancellationToken, ITikCommandParameter[])"/>),
+        /// so it needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <remarks>
+        /// Over the CLI transports torch reports its first rows a few seconds after it starts, so a short window there
+        /// can return no rows.
+        /// </remarks>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="interfaceName">The interface to watch.</param>
+        /// <param name="duration">How long to watch. A negative value is zero.</param>
+        /// <returns>The rows, as a list: the read is over when this returns.</returns>
+        public static IList<ToolTorch> Torch(this ITikConnection connection, string interfaceName, TimeSpan duration)
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return CollectAsync(connection, InterfaceParameter(connection, interfaceName), duration, CancellationToken.None)
+                .GetAwaiter().GetResult();
+        }
+
+        /// <summary>
+        /// Async counterpart of <see cref="Torch(ITikConnection, string, TimeSpan)"/>: torch on
+        /// <paramref name="interfaceName"/> for <paramref name="duration"/>, then the rows it reported. Needs
+        /// <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="interfaceName">The interface to watch.</param>
+        /// <param name="duration">How long to watch. A negative value is zero.</param>
+        /// <param name="cancellationToken">Ends the read early, with <see cref="OperationCanceledException"/>.</param>
+        public static Task<IList<ToolTorch>> TorchAsync(this ITikConnection connection, string interfaceName, TimeSpan duration,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return CollectAsync(connection, InterfaceParameter(connection, interfaceName), duration, cancellationToken);
+        }
+
+        private static async Task<IList<ToolTorch>> CollectAsync(ITikConnection connection, ITikCommandParameter parameter,
+            TimeSpan duration, CancellationToken cancellationToken)
+        {
+            var rows = new List<ToolTorch>();
+            using (var window = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                window.CancelAfter(duration < TimeSpan.Zero ? TimeSpan.Zero : duration);
+                try
+                {
+                    await connection.LoadWithCallbackAsync<ToolTorch>(row => { lock (rows) rows.Add(row); }, window.Token, parameter)
+                        .ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // The duration ran out: the read ended as asked.
+                }
+            }
+
+            lock (rows)
+                return rows.ToList();
+        }
+
+        private static ITikCommandParameter InterfaceParameter(ITikConnection connection, string interfaceName)
+        {
+            Guard.ArgumentNotNullOrEmptyString(interfaceName, nameof(interfaceName));
+            return connection.CreateParameter("interface", interfaceName, TikCommandParameterFormat.NameValue);
         }
     }
 }

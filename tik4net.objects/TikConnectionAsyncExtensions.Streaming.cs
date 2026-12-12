@@ -85,6 +85,28 @@ namespace tik4net.Objects
                 cancellationToken);
         }
 
+        /// <summary>
+        /// Runs the entity's command as a monitor and streams each row as the router sends it, until the command ends by
+        /// itself or <paramref name="cancellationToken"/> stops it (ping without a count, torch and the monitors never end):
+        /// the typed form of <see cref="TikCommandStreamingExtensions.ExecuteMonitorAsync"/>. Each row is tracked like any
+        /// loaded entity. Behind the TikLink commands' <c>StreamAsync</c>.
+        /// </summary>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        internal static IAsyncEnumerable<TEntity> LoadMonitorAsync<TEntity>(ITikConnection connection,
+            CancellationToken cancellationToken, params ITikCommandParameter[] parameters)
+            where TEntity : new()
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            connection.Require(TikConnectionCapability.Listen, "a streamed command");
+
+            var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
+            var command = TikConnectionExtensions.CreateLoadCommandWithFilter<TEntity>(connection, parameters);
+            var sentences = command.ExecuteMonitorAsync(cancellationToken);
+            return TikObjectsCommandAsyncExtensions.MaterializeStream<TEntity>(command, sentences,
+                entity => TikConnectionExtensions.RegisterSnapshots(connection, new[] { entity }, metadata, command),
+                cancellationToken);
+        }
+
 #endif
     }
 }

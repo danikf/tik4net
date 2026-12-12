@@ -272,7 +272,7 @@ Namespace `tik4net.Objects.Tool`.
 | `/tool/romon/discover` | `ToolRomonDiscover` | ² ⁶ |
 | `/tool/romon/ping` | `ToolRomonPing` | ² ⁶ |
 | `/tool/romon/port` | `ToolRomonPort` |  |
-| `/tool/torch` | `ToolTorch` | ² |
+| `/tool/torch` | `ToolTorch` | ² ⁶ |
 | `/tool/traceroute` | `ToolTraceroute` | ² ⁶ |
 
 ### /user

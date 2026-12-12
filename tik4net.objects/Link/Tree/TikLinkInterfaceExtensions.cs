@@ -1,6 +1,12 @@
 // The /interface branch of the TikLink tree (TikLink v4 §4). Hand-maintained; LinkTreeTests holds it to the entities'
 // [TikEntity] attributes and Docs/link-tree.md records it.
 
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using tik4net.Objects;
 using tik4net.Objects.Interface;
 using tik4net.Objects.Interface.Bridge;
 using tik4net.Objects.Interface.Ethernet;
@@ -239,6 +245,105 @@ namespace tik4net.Link
 
             /// <summary>The <c>/interface/wireless/sniffer</c> settings, <see cref="WirelessSniffer"/>.</summary>
             public TikLinkSingleton<WirelessSniffer> Sniffer => new(wireless.InnerConnection);
+        }
+
+        /// <summary>The verbs of the <c>/interface/ethernet/monitor</c> command.</summary>
+        /// <param name="monitor">The command node.</param>
+        extension(TikLinkCommand<EthernetMonitor> monitor)
+        {
+            /// <summary>One snapshot of <paramref name="interfaceName"/>; <see cref="EthernetMonitorConnectionExtensions.GetEthernetMonitorSnapshot"/>.</summary>
+            /// <param name="interfaceName">The interface to read.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public EthernetMonitor Execute(string interfaceName)
+                => monitor.InnerConnection.GetEthernetMonitorSnapshot(interfaceName);
+
+            /// <summary>One snapshot of <paramref name="interfaceName"/>; <see cref="EthernetMonitorConnectionExtensions.GetEthernetMonitorSnapshotAsync"/>.</summary>
+            /// <param name="interfaceName">The interface to read.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<EthernetMonitor> ExecuteAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
+                => monitor.InnerConnection.GetEthernetMonitorSnapshotAsync(interfaceName, cancellationToken);
+
+#if NET8_0_OR_GREATER
+            /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the router sends it.</summary>
+            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+            /// <param name="interfaceName">The interface to monitor.</param>
+            /// <param name="cancellationToken">Stops the monitor.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<EthernetMonitor> StreamAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
+                => TikConnectionAsyncExtensions.LoadMonitorAsync<EthernetMonitor>(monitor.InnerConnection, cancellationToken,
+                    monitor.InnerConnection.CreateParameter("numbers", interfaceName, TikCommandParameterFormat.NameValue));
+#endif
+        }
+
+        /// <summary>The verbs of the <c>/interface/monitor-traffic</c> command.</summary>
+        /// <param name="monitorTraffic">The command node.</param>
+        extension(TikLinkCommand<InterfaceMonitorTraffic> monitorTraffic)
+        {
+            /// <summary>One snapshot of <paramref name="interfaceName"/>; <see cref="InterfaceMonitorTrafficConnectionExtensions.GetInterfaceMonitorTrafficSnapshot"/>.</summary>
+            /// <param name="interfaceName">The interface to read.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public InterfaceMonitorTraffic Execute(string interfaceName)
+                => monitorTraffic.InnerConnection.GetInterfaceMonitorTrafficSnapshot(interfaceName);
+
+            /// <summary>One snapshot of <paramref name="interfaceName"/>; <see cref="InterfaceMonitorTrafficConnectionExtensions.GetInterfaceMonitorTrafficSnapshotAsync"/>.</summary>
+            /// <param name="interfaceName">The interface to read.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<InterfaceMonitorTraffic> ExecuteAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
+                => monitorTraffic.InnerConnection.GetInterfaceMonitorTrafficSnapshotAsync(interfaceName, cancellationToken);
+
+#if NET8_0_OR_GREATER
+            /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the router sends it.</summary>
+            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+            /// <param name="interfaceName">The interface to monitor.</param>
+            /// <param name="cancellationToken">Stops the monitor.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<InterfaceMonitorTraffic> StreamAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
+                => TikConnectionAsyncExtensions.LoadMonitorAsync<InterfaceMonitorTraffic>(monitorTraffic.InnerConnection, cancellationToken,
+                    monitorTraffic.InnerConnection.CreateParameter("interface", interfaceName, TikCommandParameterFormat.NameValue));
+#endif
+        }
+
+        /// <summary>The verbs of the <c>/interface/pppoe-client/monitor</c> command.</summary>
+        /// <param name="pppoeMonitor">The command node.</param>
+        extension(TikLinkCommand<InterfacePppoeClientMonitor> pppoeMonitor)
+        {
+            /// <summary>One snapshot of <paramref name="interfaceName"/>; <see cref="InterfacePppoeClientMonitorConnectionExtensions.GetInterfacePppoeClientMonitorSnapshot"/>.</summary>
+            /// <param name="interfaceName">The interface to read.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public InterfacePppoeClientMonitor Execute(string interfaceName)
+                => pppoeMonitor.InnerConnection.GetInterfacePppoeClientMonitorSnapshot(interfaceName);
+
+            /// <summary>One snapshot of <paramref name="interfaceName"/>; <see cref="InterfacePppoeClientMonitorConnectionExtensions.GetInterfacePppoeClientMonitorSnapshotAsync"/>.</summary>
+            /// <param name="interfaceName">The interface to read.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<InterfacePppoeClientMonitor> ExecuteAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
+                => pppoeMonitor.InnerConnection.GetInterfacePppoeClientMonitorSnapshotAsync(interfaceName, cancellationToken);
+
+#if NET8_0_OR_GREATER
+            /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the router sends it.</summary>
+            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+            /// <param name="interfaceName">The interface to monitor.</param>
+            /// <param name="cancellationToken">Stops the monitor.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<InterfacePppoeClientMonitor> StreamAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
+                => TikConnectionAsyncExtensions.LoadMonitorAsync<InterfacePppoeClientMonitor>(pppoeMonitor.InnerConnection, cancellationToken,
+                    pppoeMonitor.InnerConnection.CreateParameter("numbers", interfaceName, TikCommandParameterFormat.NameValue));
+#endif
         }
     }
 }
