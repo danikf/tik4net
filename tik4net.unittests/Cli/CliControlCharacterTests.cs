@@ -111,6 +111,10 @@ namespace tik4net.unittests.Cli
                 _released = true;
                 return Task.CompletedTask;
             }
+
+            public int Read(byte[] buffer) => ReadAsync(buffer, CancellationToken.None).GetAwaiter().GetResult();
+
+            public void Write(byte[] bytes) => WriteAsync(bytes, CancellationToken.None).GetAwaiter().GetResult();
         }
 
         private static byte[] Typed(string command, Encoding encoding, string echo)

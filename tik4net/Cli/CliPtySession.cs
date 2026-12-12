@@ -275,48 +275,39 @@ namespace tik4net.Cli
         /// <param name="answerSafeModeQuestion">The session holds Safe Mode. RouterOS then answers <c>/quit</c> with "You
         /// are in Safe Mode. Quitting will unroll changes. Quit? [y/N]" instead of quitting, and the <c>y</c> answers it:
         /// the unroll a session ending without a release is owed anyway, done now.</param>
-        /// <param name="ct">Cancellation token.</param>
         /// <remarks>
+        /// <para>The close blocks anyway, so the whole end runs on the closing thread: a synchronous close blocked on an
+        /// async wait needs a pool thread for every continuation, and with the pool saturated by blocking work that took
+        /// 3.4 s for a router that ended the session at 200 ms (<c>CliQuitWaitLatencyTests</c>). The write is bounded by
+        /// the carrier's own (Telnet: the connection's SendTimeout), the wait by
+        /// <see cref="RouterOsCliLogin.SafeModeQuitWaitMs"/>.</para>
         /// The Enter is this session's own, one keystroke: over a PTY a CR LF is two Enters, and the second would answer the
         /// question with its default, N. The <c>y</c> must then be read by the console before the carrier goes: a close that
         /// races it leaves the session ending inside the question, and on RouterOS 6.49.13 that stops the console from
         /// serving any new Telnet, SSH or API login until a reboot (2 in 36 racing Telnet closes; 0 in 60 that waited for
         /// the router to close first, which it does in well under a second).
         /// </remarks>
-        internal async Task EndSessionAsync(bool answerSafeModeQuestion, CancellationToken ct)
-        {
-            try
-            {
-                await SendBytesAsync(_encoding.GetBytes(RouterOsCliLogin.QuitKeys(answerSafeModeQuestion, _enter)), ct).ConfigureAwait(false);
-                if (answerSafeModeQuestion)
-                    await WaitForRouterToEndSessionAsync(ct).ConfigureAwait(false);
-            }
-            catch { /* the connection is gone or going: either way there is nothing left to end */ }
-        }
-
-        /// <summary>
-        /// <see cref="EndSessionAsync"/> for a synchronous close (<see cref="ICliTerminal.End"/>), bounded by
-        /// <see cref="RouterOsCliLogin.SafeModeQuitWaitMs"/> and a second for the write.
-        /// </summary>
         internal void EndSession(bool answerSafeModeQuestion)
         {
             try
             {
-                Task.Run(() => EndSessionAsync(answerSafeModeQuestion, CancellationToken.None))
-                    .Wait(RouterOsCliLogin.SafeModeQuitWaitMs + 1000);
+                byte[] keys = _encoding.GetBytes(RouterOsCliLogin.QuitKeys(answerSafeModeQuestion, _enter));
+                Write(_outboundData != null ? _outboundData(keys) : keys);
+                if (answerSafeModeQuestion)
+                    WaitForRouterToEndSession();
             }
-            catch { /* EndSessionAsync does not throw; a faulted wait has nothing to report either */ }
+            catch { /* the connection is gone or going: either way there is nothing left to end */ }
         }
 
         // The quit wait's poll (CliSafeModeQuitWait): what is buffered, read and discarded; over when the carrier closes.
-        private Task WaitForRouterToEndSessionAsync(CancellationToken ct)
+        private void WaitForRouterToEndSession()
         {
             var buffer = new byte[4096];
-            return CliSafeModeQuitWait.RunAsync(async () =>
+            CliSafeModeQuitWait.Run(() =>
             {
                 while (_stream.HasData)
                 {
-                    int n = await _stream.ReadAsync(buffer, ct).ConfigureAwait(false);
+                    int n = _stream.Read(buffer);
                     if (n <= 0)
                         return true;
                     if (TikWireTrace.Enabled)
@@ -324,7 +315,7 @@ namespace tik4net.Cli
                 }
                 if (_stream.ClosedAndDrained)
                     return true;
-                await Task.Delay(15, ct).ConfigureAwait(false);
+                Thread.Sleep(15);
                 return false;
             });
         }
@@ -347,6 +338,15 @@ namespace tik4net.Cli
                 TikWireTrace.Emit(_traceChannel, TikWireDir.Send, bytes, 0, bytes.Length);
 
             return _stream.WriteAsync(bytes, ct);
+        }
+
+        // WriteAsync on the calling thread (EndSession).
+        private void Write(byte[] bytes)
+        {
+            if (TikWireTrace.Enabled)
+                TikWireTrace.Emit(_traceChannel, TikWireDir.Send, bytes, 0, bytes.Length);
+
+            _stream.Write(bytes);
         }
     }
 }

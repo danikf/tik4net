@@ -39,6 +39,7 @@ namespace tik4net.unittests.Cli
 
         /// <summary>The wait is a blocking one on the closing thread: a saturated pool does not hold it up.</summary>
         [DataTestMethod]
+        [DataRow(TerminalCarrier.Pty)]
         [DataRow(TerminalCarrier.MacTelnet)]
         [DataRow(TerminalCarrier.WinboxCli)]
         public void TheQuitWait_DoesNotNeedAPoolThread(TerminalCarrier carrier)

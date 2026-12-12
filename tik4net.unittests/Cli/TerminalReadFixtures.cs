@@ -280,6 +280,10 @@ namespace tik4net.unittests.Cli
                     _player.OnInput(bytes);
                     return Task.CompletedTask;
                 }
+
+                public int Read(byte[] buffer) => ReadAsync(buffer, CancellationToken.None).GetAwaiter().GetResult();
+
+                public void Write(byte[] bytes) => WriteAsync(bytes, CancellationToken.None).GetAwaiter().GetResult();
             }
         }
 
