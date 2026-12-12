@@ -92,6 +92,31 @@ namespace tik4net.unittests.Winbox
             Assert.AreEqual("timeout", row["last"], "not -0.1");
         }
 
+        // The API prints error=Too many hops on every hop once the trace knows it, and no error before (a udp trace with
+        // max-hops=2: round 1 none, round 2 on both hops). Native carries it at 0x16, present exactly then, and the
+        // statusbar's copy at 0x17, present on every round and "" before (7.25, 2026-12-13).
+        [TestMethod]
+        public void AHopCarriesTheTracesError_OnlyOnceThereIsOne()
+        {
+            var resolver = Resolver();
+            var codec = new WinboxRecordCodec(null, null);
+            var before = codec.DecodeRecord(new M2Record
+            {
+                [0xF] = new M2Value(M2Type.U32, 1u),
+                [0x17] = new M2Value(M2Type.String, ""),
+            }, resolver.BuildKeyToApiName(), resolver.BuildKeyToField());
+            var after = codec.DecodeRecord(new M2Record
+            {
+                [0xF] = new M2Value(M2Type.U32, 2u),
+                [0x17] = new M2Value(M2Type.String, "Too many hops"),
+                [0x16] = new M2Value(M2Type.String, "Too many hops"),
+            }, resolver.BuildKeyToApiName(), resolver.BuildKeyToField());
+
+            Assert.IsFalse(before.ContainsKey("error"), "no error before the trace has one: " + Describe(before));
+            Assert.AreEqual("Too many hops", after.TryGetValue("error", out var error) ? error : null, Describe(after));
+            Assert.AreEqual(2, after.Count, "the statusbar's copy is not a second field: " + Describe(after));
+        }
+
         [DataTestMethod]
         [DataRow("count", "3")]
         [DataRow("max-hops", "4")]
