@@ -284,16 +284,17 @@ namespace tik4net.MacTelnet
         }
 
         // The quit wait's poll (CliSafeModeQuitWait): over on the router's PktEnd or a dead pump; the pump reads and
-        // acknowledges meanwhile, so the poll only waits for its signal.
+        // acknowledges meanwhile, so the poll only waits for its signal - on this thread, so a saturated pool does not hold
+        // the close up.
         private void WaitForRouterToEndSession()
-            => CliSafeModeQuitWait.RunAsync(async () =>
+            => CliSafeModeQuitWait.Run(() =>
             {
                 _rxSignal.Reset();
                 if (_routerEnded || _pumpFault != null || _disposed)
                     return true;
-                await _rxSignal.WaitAsync(ReadWaitMs).ConfigureAwait(false);
+                _rxSignal.Wait(ReadWaitMs);
                 return false;
-            }).GetAwaiter().GetResult();
+            });
 
         /// <inheritdoc/>
         protected override void OnDisposing()
@@ -320,7 +321,17 @@ namespace tik4net.MacTelnet
         /// </summary>
         private void StartPump() => _pump.Start("tik4net MAC-Telnet pump", PumpLoop);
 
-        private void StopPump() => _pump.Stop(2000);
+        private void StopPump() => _pump.Stop(2000, WakePump);
+
+        // The pump waits in a socket poll of PumpPollMs, and a close joins it: without a wake every close waited the poll
+        // out, ~200 ms. A datagram to the pump's own socket ends the poll at once; one byte is no MAC-layer packet, so the
+        // pump drops it unparsed and finds the stop asked.
+        private void WakePump()
+        {
+            var local = (IPEndPoint)Udp.Client.LocalEndPoint!;
+            var address = local.Address.Equals(IPAddress.Any) ? IPAddress.Loopback : local.Address;
+            Udp.Client.SendTo(new byte[1], new IPEndPoint(address, local.Port));
+        }
 
         private void PumpLoop(Func<bool> stopping)
         {

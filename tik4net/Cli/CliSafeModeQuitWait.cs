@@ -19,9 +19,26 @@ namespace tik4net.Cli
     /// </remarks>
     internal static class CliSafeModeQuitWait
     {
+        /// <summary>Polls the carrier on the calling thread until the router ends the session, at most <paramref name="maxMs"/>.</summary>
         /// <param name="pollEnded">One look at the carrier: <c>true</c> when the router has ended the session (or the wait
         /// is otherwise over for the carrier), <c>false</c> to look again. Waits at most one poll interval.</param>
         /// <param name="maxMs">The bound.</param>
+        internal static void Run(Func<bool> pollEnded, int maxMs = RouterOsCliLogin.SafeModeQuitWaitMs)
+        {
+            var sw = Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < maxMs)
+            {
+                if (pollEnded())
+                    return;
+            }
+        }
+
+        /// <summary>
+        /// <see cref="Run"/> for a carrier whose look is asynchronous. A synchronous close that blocks on it needs a pool
+        /// thread for every continuation, so a carrier that can look synchronously uses <see cref="Run"/>: with the pool
+        /// saturated by blocking work, the MAC-Telnet wait took 3.9 s for a router that ended the session at 200 ms.
+        /// </summary>
+        /// <inheritdoc cref="Run" path="/param"/>
         internal static async Task RunAsync(Func<Task<bool>> pollEnded, int maxMs = RouterOsCliLogin.SafeModeQuitWaitMs)
         {
             var sw = Stopwatch.StartNew();
