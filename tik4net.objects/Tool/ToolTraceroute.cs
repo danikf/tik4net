@@ -85,7 +85,7 @@ namespace tik4net.Objects.Tool
         /// <summary>
         /// Traceroutes given <paramref name="address"/>.
         /// </summary>
-        public static IEnumerable<ToolTraceroute> Traceroute(this ITikConnection connection, string address)
+        public static IList<ToolTraceroute> Traceroute(this ITikConnection connection, string address)
         {
             var result = connection.LoadList<ToolTraceroute>(
                 connection.CreateParameter("address", address, TikCommandParameterFormat.NameValue),

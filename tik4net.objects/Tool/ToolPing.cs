@@ -104,7 +104,7 @@ namespace tik4net.Objects.Tool
         /// <summary>
         /// Pings given <paramref name="address"/>. Returns <paramref name="cnt"/> of ping results to the <paramref name="address"/>.
         /// </summary>
-        [Obsolete("Use connection.Ping(address, cnt).", false)]
+        [Obsolete("Use connection.Ping(address, count).", false)]
         [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
         [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
         public static IEnumerable<ToolPing> Execute(ITikConnection connection, string address, int cnt)
@@ -121,32 +121,34 @@ namespace tik4net.Objects.Tool
     public static class ToolPingConnectionExtensions
     {
         /// <summary>
-        /// Pings given <paramref name="address"/>. Returns <paramref name="cnt"/> of ping results to the <paramref name="address"/>.
+        /// Pings <paramref name="address"/> <paramref name="count"/> times and returns one row per echo.
         /// </summary>
-        public static IEnumerable<ToolPing> Ping(this ITikConnection connection, string address, int cnt)
+        /// <param name="connection">Connection to the router the pings leave from.</param>
+        /// <param name="address">Address to ping.</param>
+        /// <param name="count">Number of pings.</param>
+        /// <returns>The rows, as a list: the read is over when this returns.</returns>
+        public static IList<ToolPing> Ping(this ITikConnection connection, string address, int count)
         {
-            var result = connection.LoadList<ToolPing>(
+            return connection.LoadList<ToolPing>(
                 connection.CreateParameter("address", address, TikCommandParameterFormat.NameValue),
-                connection.CreateParameter("count", cnt.ToString(CultureInfo.InvariantCulture), TikCommandParameterFormat.NameValue));
-
-            return result;
+                connection.CreateParameter("count", count.ToString(CultureInfo.InvariantCulture), TikCommandParameterFormat.NameValue));
         }
 
         /// <summary>
-        /// Pings given <paramref name="address"/> and waits for <paramref name="cnt"/> results. Async counterpart of
+        /// Pings given <paramref name="address"/> and waits for <paramref name="count"/> results. Async counterpart of
         /// <see cref="Ping(ITikConnection, string, int)"/>: the same command, awaited (needs
         /// <see cref="TikConnectionCapability.AsyncCommands"/>).
         /// </summary>
         /// <param name="connection">Connection to the router the pings leave from.</param>
         /// <param name="address">Address to ping.</param>
-        /// <param name="cnt">Number of pings.</param>
+        /// <param name="count">Number of pings.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
-        public static Task<IList<ToolPing>> PingAsync(this ITikConnection connection, string address, int cnt,
+        public static Task<IList<ToolPing>> PingAsync(this ITikConnection connection, string address, int count,
             CancellationToken cancellationToken = default(CancellationToken))
         {
             return connection.LoadListAsync<ToolPing>(cancellationToken,
                 connection.CreateParameter("address", address, TikCommandParameterFormat.NameValue),
-                connection.CreateParameter("count", cnt.ToString(CultureInfo.InvariantCulture), TikCommandParameterFormat.NameValue));
+                connection.CreateParameter("count", count.ToString(CultureInfo.InvariantCulture), TikCommandParameterFormat.NameValue));
         }
     }
 

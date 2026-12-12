@@ -84,7 +84,7 @@ namespace tik4net.Objects.Tool.Romon
         /// <param name="connection">Connection to the router whose neighbours are wanted (RoMON must be enabled on it).</param>
         /// <param name="duration">How long to scan; 3 seconds when omitted. At least 2 seconds: over the CLI transports a
         /// shorter scan reports nothing. The router takes whole seconds, so a fraction is rounded up.</param>
-        public static IEnumerable<ToolRomonDiscover> RomonDiscover(this ITikConnection connection, TimeSpan? duration = null)
+        public static IList<ToolRomonDiscover> RomonDiscover(this ITikConnection connection, TimeSpan? duration = null)
         {
             return LatestPerNeighbour(connection.LoadList<ToolRomonDiscover>(DurationParameter(connection, duration)));
         }

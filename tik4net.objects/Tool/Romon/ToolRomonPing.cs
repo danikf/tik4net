@@ -85,7 +85,7 @@ namespace tik4net.Objects.Tool.Romon
         /// <param name="connection">Connection to the router the echoes leave from (RoMON must be enabled on it).</param>
         /// <param name="romonId">The target's RoMON id, MAC-address format — see <see cref="ToolRomonDiscover.Address"/>.</param>
         /// <param name="count">Number of echoes.</param>
-        public static IEnumerable<ToolRomonPing> RomonPing(this ITikConnection connection, string romonId, int count = 4)
+        public static IList<ToolRomonPing> RomonPing(this ITikConnection connection, string romonId, int count = 4)
         {
             return connection.LoadList<ToolRomonPing>(PingParameters(connection, romonId, count));
         }
