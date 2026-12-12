@@ -10,6 +10,8 @@
       code today.
     -->
     <TargetFramework>net48</TargetFramework>
+    <!-- C# 14: TikLink's menu tree is extension members (OneTaskEveryTransportExamples.TikLinkMenus). -->
+    <LangVersion>14</LangVersion>
     <AssemblyName>tik4net.examples</AssemblyName>
     <RootNamespace>tik4net.examples</RootNamespace>
     <IsPackable>false</IsPackable>

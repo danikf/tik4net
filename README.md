@@ -81,7 +81,7 @@ Every change, version by version: [History](https://github.com/danikf/tik4net/wi
 
 ## Features
 
-* [Three API levels](https://github.com/danikf/tik4net/wiki/How-to-use-tik4net-library) on one connection: [low-level](https://github.com/danikf/tik4net/wiki/Low-level-API), [ADO.NET-like](https://github.com/danikf/tik4net/wiki/ADO.NET-like-API), [O/R mapper](https://github.com/danikf/tik4net/wiki/High-level-API-with-O-R-mapper) with [170+ entities](https://github.com/danikf/tik4net/wiki/Entity-reference)
+* [Three API levels](https://github.com/danikf/tik4net/wiki/How-to-use-tik4net-library) on one connection: [low-level](https://github.com/danikf/tik4net/wiki/Low-level-API), [ADO.NET-like](https://github.com/danikf/tik4net/wiki/ADO.NET-like-API), [O/R mapper](https://github.com/danikf/tik4net/wiki/High-level-API-with-O-R-mapper) with [170+ entities](https://github.com/danikf/tik4net/wiki/Entity-reference) — and in 5.1 the mapper by menu path, [TikLink](https://github.com/danikf/tik4net/wiki/TikLink) (`connection.Link.Ip.Firewall.Filter`)
 * [Eleven transports](https://github.com/danikf/tik4net/wiki/Connection-types-and-capabilities), including the [MAC-layer ones](https://github.com/danikf/tik4net/wiki/MAC-layer-transports) that reach a router with no IP address, and [RoMON](https://github.com/danikf/tik4net/wiki/RoMON-connection)
 * [Capabilities](https://github.com/danikf/tik4net/wiki/Connection-types-and-capabilities#capabilities) answered by the compiler or `Supports(...)` — never silently wrong
 * [Safe Mode](https://github.com/danikf/tik4net/wiki/Safe-Mode), [change tracking](https://github.com/danikf/tik4net/wiki/Change-tracking), [list merge](https://github.com/danikf/tik4net/wiki/TikListMerge)

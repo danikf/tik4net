@@ -10,7 +10,8 @@ high-level O/R mapper, and the asynchronous/monitor calls. It is linked from the
 
 `OneTaskEveryTransportExamples.cs` is the code behind the wiki page *One task on every transport and API
 level*: one task — find an interface by its comment, keep its `.id`, write a new comment back — written
-once per API level, plus the single method that opens any of the 11 transports.
+once per API level and once through TikLink (the mapper by menu path, `connection.Link.Interface`), plus the
+single method that opens any of the 11 transports. The project compiles at C# 14 for TikLink's extension members.
 
 Router coordinates come from the project's own configuration — point it at a router before running.
 

@@ -1,5 +1,6 @@
 using System.Configuration;
 using System.Linq;
+using tik4net.Link;
 using tik4net.Objects;
 using tik4net.Objects.Interface;
 
@@ -14,7 +15,7 @@ namespace tik4net.examples
     /// One task on every transport and API level</see>; the file exists so the snippets on that page are
     /// compiled rather than only proof-read.
     ///
-    /// <see cref="AdoNetLike"/> and <see cref="OrMapper"/> name no transport: they take an open
+    /// <see cref="AdoNetLike"/>, <see cref="OrMapper"/> and <see cref="TikLinkMenus"/> name no transport: they take an open
     /// <see cref="ITikConnection"/> and run unchanged on every one of them, which is the point the page
     /// makes. The low level is the exception, and deliberately so — it is written in the transport's OWN
     /// language, so it needs one method per language: <see cref="LowLevel"/> takes an
@@ -127,6 +128,21 @@ namespace tik4net.examples
         }
 
         /// <summary>
+        /// The O/R mapper again, reached by menu path through TikLink (5.1, C# 14): <c>connection.Link.Interface</c>
+        /// is <c>/interface</c>, and the filter is a lambda the router evaluates.
+        /// </summary>
+        public static void TikLinkMenus(ITikConnection connection)
+        {
+            var interfaces = connection.Link.Interface;
+            var iface = interfaces.LoadSingleOrDefault(i => i.Comment == Marker);
+            if (iface == null)
+                return;
+
+            iface.Comment = NewComment;
+            interfaces.Save(iface);          // the mapper's Save: sends =comment= only
+        }
+
+        /// <summary>
         /// The only transport-dependent code in this file. Every option is applied through
         /// <see cref="TikConnectionSetup"/>, so the same object opens any transport.
         /// </summary>
@@ -151,7 +167,7 @@ namespace tik4net.examples
             return setup.Create(connectionType);
         }
 
-        /// <summary>Runs all three levels over one transport.</summary>
+        /// <summary>Runs all three levels, and the mapper through TikLink, over one transport.</summary>
         public static void RunAll(TikConnectionType connectionType)
         {
             using (var connection = OpenAny(connectionType))
@@ -166,6 +182,7 @@ namespace tik4net.examples
 
                 AdoNetLike(connection);
                 OrMapper(connection);
+                TikLinkMenus(connection);
             }
         }
     }
