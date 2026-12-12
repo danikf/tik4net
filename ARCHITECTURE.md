@@ -745,6 +745,13 @@ Helpers: `TikEntityObjectsExtensions` (`Clone<T>`, `EntityDescription`, `EntityD
     `[Obsolete(…, false)]` forwarders naming the extension, and `DomainVerbConventionTests` refuses a new one. A verb
     that waits for the router's answer has a `…Async` twin returning `Task<…>` with a `CancellationToken`
     (`PingAsync`); a fire-and-forget verb does not.
+13. **A RouterOS 7 entity gets its node in the TikLink tree** — one extension property in
+    `tik4net.objects/Link/Tree/TikLink<TopMenu>Extensions.cs`, on the node of its parent menu, named for the last
+    path segment in PascalCase and returning the type its attributes give (`LoadCommand == ""` a command;
+    `IsSingleton` a singleton, read-only without `Set`; no Add/Set/Remove a read-only list, Remove alone a deletable
+    list, `IsOrdered` an ordered list, else a list). A missing parent menu is a sealed `TikLink<Path>Menu : TikLinkMenu`
+    in the same file. `LinkTreeTests` holds all of it, and `Docs/link-tree.md` is regenerated with
+    `TIK4NET_UPDATE_DOCS=1`. The node type is public API, so the attributes are measured before the entity ships.
 
 Most of these conventions are **enforced in CI**, not just documented — they run over every `[TikEntity]` on
 every push, so a new entity that breaks one fails the build rather than the first person to load that menu:
@@ -754,6 +761,7 @@ every push, so a new entity that breaks one fails the build rather than the firs
 | `EntityStructureConventionTests` | `.id`, every other property a `TikField<T?>`, paths, enums, read-only counters | pass/fail |
 | `EntityDefaultValueConventionTests` | the `DefaultValue` spelling (point 5) | pass/fail |
 | `EntityRouterOsRangeTests` | rule 9 — every bound against the measured table, and no bound without a measurement | pass/fail |
+| `LinkTreeTests` | rule 13 — every RouterOS 7 entity in the TikLink tree at its path, with its node type; `Docs/link-tree.md` | pass/fail |
 | `EntityDurationConventionTests` | rule 6 — a duration is `TikDuration?`, never `string?` | **ratchet** |
 | `EntityRatePairConventionTests` | rule 7 — a paired rate is `TikRatePair?`, never `string?` | **ratchet, at zero** |
 

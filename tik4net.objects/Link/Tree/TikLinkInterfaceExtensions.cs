@@ -1,0 +1,244 @@
+// The /interface branch of the TikLink tree (TikLink v4 §4). Hand-maintained; LinkTreeTests holds it to the entities'
+// [TikEntity] attributes and Docs/link-tree.md records it.
+
+using tik4net.Objects.Interface;
+using tik4net.Objects.Interface.Bridge;
+using tik4net.Objects.Interface.Ethernet;
+using tik4net.Objects.Interface.Tunnel;
+using tik4net.Objects.Interface.Vpn;
+using tik4net.Objects.Interface.Wifi;
+using tik4net.Objects.Interface.Wireless;
+using tik4net.Objects.Wireguard;
+
+namespace tik4net.Link
+{
+    /// <summary>The <c>/interface</c> branch of the TikLink tree.</summary>
+    public static class TikLinkInterfaceExtensions
+    {
+        /// <summary>The children of <c>connection.Link</c>.</summary>
+        /// <param name="link">The parent node.</param>
+        extension(TikLink link)
+        {
+            /// <summary>The <c>/interface</c> menu, rows of <see cref="Interface"/>.</summary>
+            public TikLinkList<Interface> Interface => new(link.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface</c>.</summary>
+        /// <param name="interfaceMenu">The parent node.</param>
+        extension(TikLinkList<Interface> interfaceMenu)
+        {
+            /// <summary>The <c>/interface/bonding</c> menu, rows of <see cref="InterfaceBonding"/>.</summary>
+            public TikLinkList<InterfaceBonding> Bonding => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/bridge</c> menu, rows of <see cref="InterfaceBridge"/>.</summary>
+            public TikLinkList<InterfaceBridge> Bridge => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/eoip</c> menu, rows of <see cref="InterfaceEoip"/>.</summary>
+            public TikLinkList<InterfaceEoip> Eoip => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/ethernet</c> menu, rows of <see cref="InterfaceEthernet"/>.</summary>
+            public TikLinkList<InterfaceEthernet> Ethernet => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/gre</c> menu, rows of <see cref="InterfaceGre"/>.</summary>
+            public TikLinkList<InterfaceGre> Gre => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/ipip</c> menu, rows of <see cref="InterfaceIpip"/>.</summary>
+            public TikLinkList<InterfaceIpip> Ipip => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/l2tp-client</c> menu, rows of <see cref="L2tpClient"/>.</summary>
+            public TikLinkList<L2tpClient> L2tpClient => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/l2tp-server</c> menu, rows of <see cref="InterfaceL2tpServer"/>.</summary>
+            public TikLinkList<InterfaceL2tpServer> L2tpServer => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/list</c> menu, rows of <see cref="InterfaceList"/>.</summary>
+            public TikLinkList<InterfaceList> List => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/lte</c> menu, rows of <see cref="InterfaceLte"/>.</summary>
+            public TikLinkList<InterfaceLte> Lte => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/monitor-traffic</c> command; a result row is <see cref="InterfaceMonitorTraffic"/>.</summary>
+            public TikLinkCommand<InterfaceMonitorTraffic> MonitorTraffic => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/ovpn-client</c> menu, rows of <see cref="OvpnClient"/>.</summary>
+            public TikLinkList<OvpnClient> OvpnClient => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/ovpn-server</c> menu, rows of <see cref="InterfaceOvpnServer"/>.</summary>
+            public TikLinkList<InterfaceOvpnServer> OvpnServer => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/pppoe-client</c> menu, rows of <see cref="InterfacePppoeClient"/>.</summary>
+            public TikLinkList<InterfacePppoeClient> PppoeClient => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/pppoe-server</c> menu, rows of <see cref="InterfacePppoeServer"/>.</summary>
+            public TikLinkList<InterfacePppoeServer> PppoeServer => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/pptp-client</c> menu, rows of <see cref="PptpClient"/>.</summary>
+            public TikLinkList<PptpClient> PptpClient => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/pptp-server</c> menu, rows of <see cref="InterfacePptpServer"/>.</summary>
+            public TikLinkList<InterfacePptpServer> PptpServer => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/sstp-client</c> menu, rows of <see cref="SstpClient"/>.</summary>
+            public TikLinkList<SstpClient> SstpClient => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/sstp-server</c> menu, rows of <see cref="InterfaceSstpServer"/>.</summary>
+            public TikLinkList<InterfaceSstpServer> SstpServer => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/vlan</c> menu, rows of <see cref="InterfaceVlan"/>.</summary>
+            public TikLinkList<InterfaceVlan> Vlan => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/vrrp</c> menu, rows of <see cref="InterfaceVrrp"/>.</summary>
+            public TikLinkList<InterfaceVrrp> Vrrp => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/vxlan</c> menu, rows of <see cref="InterfaceVxlan"/>.</summary>
+            public TikLinkList<InterfaceVxlan> Vxlan => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/wifi</c> menu, rows of <see cref="InterfaceWifi"/>.</summary>
+            public TikLinkList<InterfaceWifi> Wifi => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/wireguard</c> menu, rows of <see cref="InterfaceWireguard"/>.</summary>
+            public TikLinkList<InterfaceWireguard> Wireguard => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/wireless</c> menu, rows of <see cref="InterfaceWireless"/>.</summary>
+            public TikLinkList<InterfaceWireless> Wireless => new(interfaceMenu.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface/bridge</c>.</summary>
+        /// <param name="bridge">The parent node.</param>
+        extension(TikLinkList<InterfaceBridge> bridge)
+        {
+            /// <summary>The <c>/interface/bridge/filter</c> menu, rows of <see cref="BridgeFilter"/>.</summary>
+            public TikLinkOrderedList<BridgeFilter> Filter => new(bridge.InnerConnection);
+
+            /// <summary>The <c>/interface/bridge/nat</c> menu, rows of <see cref="BridgeNat"/>.</summary>
+            public TikLinkOrderedList<BridgeNat> Nat => new(bridge.InnerConnection);
+
+            /// <summary>The <c>/interface/bridge/port</c> menu, rows of <see cref="BridgePort"/>.</summary>
+            public TikLinkOrderedList<BridgePort> Port => new(bridge.InnerConnection);
+
+            /// <summary>The <c>/interface/bridge/settings</c> settings, <see cref="BridgeSettings"/>.</summary>
+            public TikLinkSingleton<BridgeSettings> Settings => new(bridge.InnerConnection);
+
+            /// <summary>The <c>/interface/bridge/vlan</c> menu, rows of <see cref="BridgeVlan"/>.</summary>
+            public TikLinkList<BridgeVlan> Vlan => new(bridge.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface/ethernet</c>.</summary>
+        /// <param name="ethernet">The parent node.</param>
+        extension(TikLinkList<InterfaceEthernet> ethernet)
+        {
+            /// <summary>The <c>/interface/ethernet/monitor</c> command; a result row is <see cref="EthernetMonitor"/>.</summary>
+            public TikLinkCommand<EthernetMonitor> Monitor => new(ethernet.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface/l2tp-server</c>.</summary>
+        /// <param name="l2tpServer">The parent node.</param>
+        extension(TikLinkList<InterfaceL2tpServer> l2tpServer)
+        {
+            /// <summary>The <c>/interface/l2tp-server/server</c> settings, <see cref="L2tpServer"/>.</summary>
+            public TikLinkSingleton<L2tpServer> Server => new(l2tpServer.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface/list</c>.</summary>
+        /// <param name="list">The parent node.</param>
+        extension(TikLinkList<InterfaceList> list)
+        {
+            /// <summary>The <c>/interface/list/member</c> menu, rows of <see cref="InterfaceListMember"/>.</summary>
+            public TikLinkList<InterfaceListMember> Member => new(list.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface/ovpn-server</c>.</summary>
+        /// <param name="ovpnServer">The parent node.</param>
+        extension(TikLinkList<InterfaceOvpnServer> ovpnServer)
+        {
+            /// <summary>The <c>/interface/ovpn-server/server</c> menu, rows of <see cref="OvpnServer"/>.</summary>
+            public TikLinkList<OvpnServer> Server => new(ovpnServer.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface/pppoe-client</c>.</summary>
+        /// <param name="pppoeClient">The parent node.</param>
+        extension(TikLinkList<InterfacePppoeClient> pppoeClient)
+        {
+            /// <summary>The <c>/interface/pppoe-client/monitor</c> command; a result row is <see cref="InterfacePppoeClientMonitor"/>.</summary>
+            public TikLinkCommand<InterfacePppoeClientMonitor> Monitor => new(pppoeClient.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface/pppoe-server</c>.</summary>
+        /// <param name="pppoeServer">The parent node.</param>
+        extension(TikLinkList<InterfacePppoeServer> pppoeServer)
+        {
+            /// <summary>The <c>/interface/pppoe-server/server</c> menu, rows of <see cref="InterfacePppoeserverServer"/>.</summary>
+            public TikLinkList<InterfacePppoeserverServer> Server => new(pppoeServer.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface/pptp-server</c>.</summary>
+        /// <param name="pptpServer">The parent node.</param>
+        extension(TikLinkList<InterfacePptpServer> pptpServer)
+        {
+            /// <summary>The <c>/interface/pptp-server/server</c> settings, <see cref="PptpServer"/>.</summary>
+            public TikLinkSingleton<PptpServer> Server => new(pptpServer.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface/sstp-server</c>.</summary>
+        /// <param name="sstpServer">The parent node.</param>
+        extension(TikLinkList<InterfaceSstpServer> sstpServer)
+        {
+            /// <summary>The <c>/interface/sstp-server/server</c> settings, <see cref="SstpServer"/>.</summary>
+            public TikLinkSingleton<SstpServer> Server => new(sstpServer.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface/wifi</c>.</summary>
+        /// <param name="wifi">The parent node.</param>
+        extension(TikLinkList<InterfaceWifi> wifi)
+        {
+            /// <summary>The <c>/interface/wifi/access-list</c> menu, rows of <see cref="WifiAccessList"/>.</summary>
+            public TikLinkOrderedList<WifiAccessList> AccessList => new(wifi.InnerConnection);
+
+            /// <summary>The <c>/interface/wifi/channel</c> menu, rows of <see cref="WifiChannel"/>.</summary>
+            public TikLinkList<WifiChannel> Channel => new(wifi.InnerConnection);
+
+            /// <summary>The <c>/interface/wifi/configuration</c> menu, rows of <see cref="WifiConfiguration"/>.</summary>
+            public TikLinkList<WifiConfiguration> Configuration => new(wifi.InnerConnection);
+
+            /// <summary>The <c>/interface/wifi/datapath</c> menu, rows of <see cref="WifiDatapath"/>.</summary>
+            public TikLinkList<WifiDatapath> Datapath => new(wifi.InnerConnection);
+
+            /// <summary>The <c>/interface/wifi/provisioning</c> menu, rows of <see cref="WifiProvisioning"/>.</summary>
+            public TikLinkOrderedList<WifiProvisioning> Provisioning => new(wifi.InnerConnection);
+
+            /// <summary>The <c>/interface/wifi/registration-table</c> menu, rows of <see cref="WifiRegistrationTable"/>.</summary>
+            public TikLinkDeletableList<WifiRegistrationTable> RegistrationTable => new(wifi.InnerConnection);
+
+            /// <summary>The <c>/interface/wifi/security</c> menu, rows of <see cref="WifiSecurity"/>.</summary>
+            public TikLinkList<WifiSecurity> Security => new(wifi.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface/wireguard</c>.</summary>
+        /// <param name="wireguard">The parent node.</param>
+        extension(TikLinkList<InterfaceWireguard> wireguard)
+        {
+            /// <summary>The <c>/interface/wireguard/peers</c> menu, rows of <see cref="WireguardPeer"/>.</summary>
+            public TikLinkOrderedList<WireguardPeer> Peers => new(wireguard.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/interface/wireless</c>.</summary>
+        /// <param name="wireless">The parent node.</param>
+        extension(TikLinkList<InterfaceWireless> wireless)
+        {
+            /// <summary>The <c>/interface/wireless/access-list</c> menu, rows of <see cref="WirelessAccessList"/>.</summary>
+            public TikLinkOrderedList<WirelessAccessList> AccessList => new(wireless.InnerConnection);
+
+            /// <summary>The <c>/interface/wireless/channels</c> menu, rows of <see cref="WirelessChannels"/>.</summary>
+            public TikLinkOrderedList<WirelessChannels> Channels => new(wireless.InnerConnection);
+
+            /// <summary>The <c>/interface/wireless/registration-table</c> menu, rows of <see cref="WirelessRegistrationTable"/>.</summary>
+            public TikLinkDeletableList<WirelessRegistrationTable> RegistrationTable => new(wireless.InnerConnection);
+
+            /// <summary>The <c>/interface/wireless/security-profiles</c> menu, rows of <see cref="WirelessSecurityProfile"/>.</summary>
+            public TikLinkList<WirelessSecurityProfile> SecurityProfiles => new(wireless.InnerConnection);
+
+            /// <summary>The <c>/interface/wireless/sniffer</c> settings, <see cref="WirelessSniffer"/>.</summary>
+            public TikLinkSingleton<WirelessSniffer> Sniffer => new(wireless.InnerConnection);
+        }
+    }
+}

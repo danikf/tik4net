@@ -360,6 +360,14 @@ short and null-safe. Skip it for entities with no natural single-line summary. E
 4. Show the user the generated class and note any fields you left as `string` that could be tightened, plus
    anything you couldn't resolve from wiki/router.
 
+## Step 9b — Put it in the TikLink tree
+
+A RouterOS 7 entity (no `MaxRouterOs = "6"`) gets one extension property in the TikLink tree, on its parent menu's node in
+`tik4net.objects/Link/Tree/TikLink<TopMenu>Extensions.cs`, named for the last path segment in PascalCase, returning the
+node type its attributes give, with a `<summary>` naming the path — ARCHITECTURE.md *Adding an entity* rule 13. Copy a
+neighbouring line. Then regenerate `Docs/link-tree.md` (`TIK4NET_UPDATE_DOCS=1 dotnet test
+tik4net.unittests/tik4net.unittests.csproj --filter LinkTreeTests`); `LinkTreeTests` fails until both are done.
+
 ## Step 10 — Add the two standard tests
 
 Every new entity gets a minimal integration test so a router round-trip is exercised. **The `mikrotik-tests`

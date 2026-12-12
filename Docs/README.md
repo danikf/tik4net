@@ -53,6 +53,7 @@ code was actually wrong.
 | [`findings-value-lists.md`](findings-value-lists.md) | Multi-value fields: the text form of a list and of its `!`s, which fields negate the whole list or each member, order and duplicates, `tcp-flags` set replacing only the half it names, the M2 keys |
 | [`findings-router-throughput-ceiling.md`](findings-router-throughput-ceiling.md) | Sustained load hits an **aggregate** ceiling — ~1 ms round trips clamp to ~20 ms after a shared burst budget, on every transport and across all connections at once; and one large API read stalling mid-answer for 30 s+ |
 | [`entity-catalog.md`](entity-catalog.md) | **Generated** — every mapped `[TikEntity]` with its path, class and behaviour markers. Do not edit by hand: `EntityCatalogTests` fails when it drifts from the code. Regenerate with `TIK4NET_UPDATE_DOCS=1`, then paste the block into the wiki's *Entity reference* page |
+| [`link-tree.md`](link-tree.md) | **Generated** — every node of the TikLink tree under `connection.Link`: router path, property, node type. Do not edit by hand: `LinkTreeTests` fails when it drifts from the code. Regenerate with `TIK4NET_UPDATE_DOCS=1`; a changed node type is a changed return type |
 
 ## History
 

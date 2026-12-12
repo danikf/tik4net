@@ -54,7 +54,7 @@ Step by step: [Getting started](https://github.com/danikf/tik4net/wiki/Getting-s
 
 **5.1** — in development:
 * [Typed filters](https://github.com/danikf/tik4net/wiki/High-level-API-reading-data#filters) — `LoadList<T>(x => x.List == "blocked" && x.Disabled == false)`, filtered on the router
-* [TikLink](https://github.com/danikf/tik4net/wiki/TikLink) — `connection.Link.Of<FirewallAddressList>().LoadAll()`: the mapper bound to one menu, the root of the menu tree
+* [TikLink](https://github.com/danikf/tik4net/wiki/TikLink) — `connection.Link.Ip.Firewall.Filter.LoadAll()`: the router's menus as typed properties, each the mapper bound to its entity
 
 **5.0** — the current release ([Upgrading from 4.x](https://github.com/danikf/tik4net/wiki/Upgrading-from-4.x-to-5.0)):
 * [RoMON](https://github.com/danikf/tik4net/wiki/RoMON-connection) — reach a router through a neighbouring one, over any CLI or WinBox transport

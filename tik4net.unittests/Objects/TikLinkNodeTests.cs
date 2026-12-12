@@ -239,41 +239,41 @@ namespace tik4net.unittests.Objects
                 l => l.Of<FirewallAddressList>().LoadSingle(a => a.Address == "10.0.0.1"));
             AssertSameConversation(c => c.LoadSingleOrDefault<FirewallAddressList>(a => a.Address == "10.9.9.9"),
                 l => l.Of<FirewallAddressList>().LoadSingleOrDefault(a => a.Address == "10.9.9.9"));
-            AssertSameConversation(c => c.LoadSingle<SystemIdentity>(), l => new TikLinkSingleton<SystemIdentity>(l.InnerConnection).LoadSingle());
+            AssertSameConversation(c => c.LoadSingle<SystemIdentity>(), l => l.System.Identity.LoadSingle());
         }
 
         [TestMethod]
         public void AsyncReads()
         {
-            AssertSameConversation(c => c.LoadAll<FirewallAddressList>(), l => l.Of<FirewallAddressList>().LoadAllAsync());
+            AssertSameConversation(c => c.LoadAll<FirewallAddressList>(), l => l.Ip.Firewall.AddressList.LoadAllAsync());
             AssertSameConversation(c => c.LoadList<FirewallAddressList>(a => a.Comment == "bad actor"),
-                l => l.Of<FirewallAddressList>().LoadListAsync(a => a.Comment == "bad actor"));
-            AssertSameConversation(c => c.LoadById<FirewallAddressList>("*1"), l => l.Of<FirewallAddressList>().LoadByIdAsync("*1"));
+                l => l.Ip.Firewall.AddressList.LoadListAsync(a => a.Comment == "bad actor"));
+            AssertSameConversation(c => c.LoadById<FirewallAddressList>("*1"), l => l.Ip.Firewall.AddressList.LoadByIdAsync("*1"));
             AssertSameConversation(c => c.LoadSingleOrDefault<FirewallAddressList>(a => a.Address == "10.0.0.2"),
-                l => l.Of<FirewallAddressList>().LoadSingleOrDefaultAsync(a => a.Address == "10.0.0.2"));
-            AssertSameConversation(c => c.LoadSingle<SystemIdentity>(), l => new TikLinkReadOnlySingleton<SystemIdentity>(l.InnerConnection).LoadSingleAsync());
+                l => l.Ip.Firewall.AddressList.LoadSingleOrDefaultAsync(a => a.Address == "10.0.0.2"));
+            AssertSameConversation(c => c.LoadSingle<SystemIdentity>(), l => l.System.Identity.LoadSingleAsync());
         }
 
         [TestMethod]
         public void Writes()
         {
             AssertSameConversation(c => { c.Save(new FirewallAddressList { List = ListName, Address = "10.0.0.3" }); return null; },
-                l => { l.Of<FirewallAddressList>().Save(new FirewallAddressList { List = ListName, Address = "10.0.0.3" }); return null; });
+                l => { l.Ip.Firewall.AddressList.Save(new FirewallAddressList { List = ListName, Address = "10.0.0.3" }); return null; });
             AssertSameConversation(c => { var row = c.LoadById<FirewallAddressList>("*2"); row.Comment = "ok"; c.Save(row); return row; },
-                l => { var list = l.Of<FirewallAddressList>(); var row = list.LoadById("*2"); row.Comment = "ok"; list.Save(row); return row; });
+                l => { var list = l.Ip.Firewall.AddressList; var row = list.LoadById("*2"); row.Comment = "ok"; list.Save(row); return row; });
             AssertSameConversation(c => { c.Delete(Entry("*1", "10.0.0.1")); return null; },
                 l => { new TikLinkDeletableList<FirewallAddressList>(l.InnerConnection).Delete(Entry("*1", "10.0.0.1")); return null; });
             AssertSameConversation(c => { c.DeleteById<FirewallAddressList>("*2"); return null; },
-                l => { l.Of<FirewallAddressList>().DeleteById("*2"); return null; });
+                l => { l.Ip.Firewall.AddressList.DeleteById("*2"); return null; });
             AssertSameConversation(
                 c => { var rows = c.LoadAll<FirewallFilter>(); c.Move(rows[1], rows[0]); c.MoveToEnd(rows[0]); return null; },
-                l => { var filter = new TikLinkOrderedList<FirewallFilter>(l.InnerConnection); var rows = filter.LoadAll();
+                l => { var filter = l.Ip.Firewall.Filter; var rows = filter.LoadAll();
                        filter.Move(rows[1], rows[0]); filter.MoveToEnd(rows[0]); return null; });
             AssertSameConversation(c => { var me = c.LoadSingle<SystemIdentity>(); me.Name = "lab2"; c.Save(me); return me; },
-                l => { var identity = new TikLinkSingleton<SystemIdentity>(l.InnerConnection); var me = identity.LoadSingle(); me.Name = "lab2"; identity.Save(me); return me; });
+                l => { var identity = l.System.Identity; var me = identity.LoadSingle(); me.Name = "lab2"; identity.Save(me); return me; });
             AssertSameConversation(
                 c => { var before = c.LoadAll<FirewallAddressList>(); var after = before.Skip(1).ToList(); c.SaveListDifferences(after, before); return null; },
-                l => { var list = l.Of<FirewallAddressList>(); var before = list.LoadAll(); var after = before.Skip(1).ToList(); list.SaveListDifferences(after, before); return null; });
+                l => { var list = l.Ip.Firewall.AddressList; var before = list.LoadAll(); var after = before.Skip(1).ToList(); list.SaveListDifferences(after, before); return null; });
         }
 
         [TestMethod]
@@ -285,7 +285,7 @@ namespace tik4net.unittests.Objects
                 l => l.Of<FirewallAddressList>().DeleteByIdAsync("*2"));
             AssertSameConversation(
                 c => { var rows = c.LoadAll<FirewallFilter>(); c.MoveToEnd(rows[0]); return null; },
-                l => { var filter = new TikLinkOrderedList<FirewallFilter>(l.InnerConnection); return filter.MoveToEndAsync(filter.LoadAll()[0]); });
+                l => { var filter = l.Ip.Firewall.Filter; return filter.MoveToEndAsync(filter.LoadAll()[0]); });
         }
 
         [TestMethod]
