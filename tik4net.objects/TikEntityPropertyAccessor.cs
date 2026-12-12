@@ -433,6 +433,22 @@ namespace tik4net.Objects
         }
 
         /// <summary>
+        /// The word a filter compares this field with: <paramref name="value"/> as the property holds it once assigned (for a
+        /// <see cref="TikNegatableField{T}"/>, a string's leading <c>!</c> is the negation), formatted as a write sends it — an
+        /// enum's router word, a bool's <c>yes</c>/<c>no</c>. A plain <c>.id</c> is its own word.
+        /// </summary>
+        /// <param name="value">A value of the field's <c>T</c>, never <c>null</c>.</param>
+        internal string? FilterWord(object value)
+        {
+            if (!IsWrapped)
+                return (string)value;
+            Type declared = PropertyType.GetTypeInfo().GenericTypeArguments[0];
+            MethodInfo assign = PropertyType.GetTypeInfo().GetDeclaredMethods("op_Implicit")
+                .Single(m => m.GetParameters()[0].ParameterType == declared);
+            return FormatWrapped(assign.Invoke(null, new[] { value })!);
+        }
+
+        /// <summary>
         /// True when this is a wrapped property and its field is <see cref="TikFieldState.Absent"/> on <paramref name="entity"/>:
         /// nothing was said about it, which a write leaves out. Its wire form is <c>null</c>, as an assigned <c>null</c>'s is.
         /// </summary>

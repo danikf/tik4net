@@ -10,7 +10,7 @@ namespace tik4net.Objects.Interface.Vpn
     /// L2TP (Layer 2 Tunneling Protocol) is a secure VPN tunneling protocol that supports
     /// both L2TPv2 and L2TPv3. The server accepts incoming L2TP connections from clients and
     /// can optionally enforce IPSec encryption. L2TPv3 additionally supports Ethernet pseudowires.
-    /// This is a singleton menu — use <see cref="TikConnectionExtensions.LoadSingle{T}"/> to load it.
+    /// This is a singleton menu — use <see cref="TikConnectionExtensions.LoadSingle{TEntity}(ITikConnection, ITikCommandParameter[])"/> to load it.
     /// </summary>
     [TikEntity("/interface/l2tp-server/server", IsSingleton = true)]
     public class L2tpServer

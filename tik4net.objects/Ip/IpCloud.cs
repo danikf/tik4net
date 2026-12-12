@@ -7,7 +7,7 @@ namespace tik4net.Objects.Ip
     /// <summary>
     /// ip/cloud: MikroTik provides cloud services for RouterBOARD devices connected to the Internet,
     /// including DDNS, time updates, backups, and relay services to ease configuration and monitoring.
-    /// This is a singleton menu — use <see cref="TikConnectionExtensions.LoadSingle{T}"/> to load it.
+    /// This is a singleton menu — use <see cref="TikConnectionExtensions.LoadSingle{TEntity}(ITikConnection, ITikCommandParameter[])"/> to load it.
     /// </summary>
     [TikEntity("/ip/cloud", IsSingleton = true)]
     public class IpCloud

@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using tik4net.Objects.Tracking;
@@ -159,6 +160,68 @@ namespace tik4net.Objects
             var entities = await command.LoadListAsync<TEntity>(cancellationToken).ConfigureAwait(false);
 
             return TikConnectionExtensions.AtMostOne(connection, command, entities, metadata);
+        }
+
+        /// <summary>
+        /// Loads the rows <paramref name="filter"/> selects, filtered on the router. Async counterpart of
+        /// <see cref="TikConnectionExtensions.LoadList{TEntity}(ITikConnection, Expression{Func{TEntity, bool}})"/>, which says what a
+        /// filter may say.
+        /// </summary>
+        /// <typeparam name="TEntity">Loaded entities type.</typeparam>
+        /// <param name="connection">Tik connection used to load.</param>
+        /// <param name="filter">The rows to load, as comparisons of the row's fields with values.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>List (or empty list) of loaded entities.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="filter"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">A part of <paramref name="filter"/> has no query form on the router; nothing was sent.</exception>
+        public static Task<IList<TEntity>> LoadListAsync<TEntity>(this ITikConnection connection,
+            Expression<Func<TEntity, bool>> filter, CancellationToken cancellationToken = default(CancellationToken))
+            where TEntity : new()
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadListAsync<TEntity>(connection, cancellationToken, TikFilterTranslator.Translate(connection, filter));
+        }
+
+        /// <summary>
+        /// Loads the one row <paramref name="filter"/> selects, filtered on the router. Async counterpart of
+        /// <see cref="TikConnectionExtensions.LoadSingle{TEntity}(ITikConnection, Expression{Func{TEntity, bool}})"/>.
+        /// </summary>
+        /// <typeparam name="TEntity">Loaded entity type.</typeparam>
+        /// <param name="connection">Tik connection used to load.</param>
+        /// <param name="filter">The row to load, as comparisons of the row's fields with values.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>The single loaded entity.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="filter"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">A part of <paramref name="filter"/> has no query form on the router; nothing was sent.</exception>
+        /// <exception cref="TikNoSuchItemException">No row returned.</exception>
+        /// <exception cref="TikCommandAmbiguousResultException">More than one row returned.</exception>
+        public static Task<TEntity> LoadSingleAsync<TEntity>(this ITikConnection connection,
+            Expression<Func<TEntity, bool>> filter, CancellationToken cancellationToken = default(CancellationToken))
+            where TEntity : new()
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadSingleAsync<TEntity>(connection, cancellationToken, TikFilterTranslator.Translate(connection, filter));
+        }
+
+        /// <summary>
+        /// Loads the row <paramref name="filter"/> selects, filtered on the router, or the type default when no row matches.
+        /// Async counterpart of
+        /// <see cref="TikConnectionExtensions.LoadSingleOrDefault{TEntity}(ITikConnection, Expression{Func{TEntity, bool}})"/>.
+        /// </summary>
+        /// <typeparam name="TEntity">Loaded entity type.</typeparam>
+        /// <param name="connection">Tik connection used to load.</param>
+        /// <param name="filter">The row to load, as comparisons of the row's fields with values.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>The single loaded entity, or the type default when nothing matched.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="filter"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">A part of <paramref name="filter"/> has no query form on the router; nothing was sent.</exception>
+        /// <exception cref="TikCommandAmbiguousResultException">More than one row returned.</exception>
+        public static Task<TEntity?> LoadSingleOrDefaultAsync<TEntity>(this ITikConnection connection,
+            Expression<Func<TEntity, bool>> filter, CancellationToken cancellationToken = default(CancellationToken))
+            where TEntity : new()
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadSingleOrDefaultAsync<TEntity>(connection, cancellationToken, TikFilterTranslator.Translate(connection, filter));
         }
 
         /// <summary>

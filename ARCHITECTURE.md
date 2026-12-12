@@ -622,6 +622,10 @@ twin is split the same way (`.Save`, `.ListAndMove`, `.Streaming`):
 
 - Load: `LoadAll<T>`, `LoadList<T>`, `LoadSingle<T>`, `LoadSingleOrDefault<T>`, `LoadById<T>`,
   `LoadByName<T>`, `LoadWithDuration<T>`
+- Typed filter: `LoadList` / `LoadSingle` / `LoadSingleOrDefault` (and the async twins) take an
+  `Expression<Func<T, bool>>`, which `TikFilterTranslator` turns into the same query words the parameter overloads send:
+  a part that does not read the row is evaluated and folded first, anything with no query form throws
+  `ArgumentException` before a word is sent, and the analyzer TIK005 mirrors that refusal at compile time.
 - Monitor: `LoadWithCallbackAsync<T>`, `LoadListenWithCallbackAsync<T>` (`Listen`-gated): a callback on a background
   thread, a token that stops the load, a `Task` that ends with it. Their 3.x names (`LoadAsync` / `LoadListenAsync`)
   and 4.x names (`LoadWithCallback` / `LoadListenWithCallback`) are `[Obsolete(error: true)]` redirects

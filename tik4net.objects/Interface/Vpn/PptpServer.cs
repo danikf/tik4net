@@ -11,7 +11,7 @@ namespace tik4net.Objects.Interface.Vpn
     /// PPTP uses a control channel over TCP and a GRE tunnel operating to encapsulate PPP packets.
     /// The server accepts incoming PPTP connections from clients and validates them using the
     /// configured authentication methods.
-    /// This is a singleton menu — use <see cref="TikConnectionExtensions.LoadSingle{T}"/> to load it.
+    /// This is a singleton menu — use <see cref="TikConnectionExtensions.LoadSingle{TEntity}(ITikConnection, ITikCommandParameter[])"/> to load it.
     /// </summary>
     [TikEntity("/interface/pptp-server/server", IsSingleton = true)]
     public class PptpServer

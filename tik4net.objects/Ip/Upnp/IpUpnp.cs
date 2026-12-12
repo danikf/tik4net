@@ -8,7 +8,7 @@ namespace tik4net.Objects.Ip.Upnp
     /// /ip/upnp: Universal Plug and Play (UPnP) global settings (singleton). UPnP allows
     /// network devices to discover each other and establish functional services such as data
     /// sharing and internet access. Interfaces are configured under /ip/upnp/interfaces.
-    /// Use <see cref="TikConnectionExtensions.LoadSingle{T}"/> to load.
+    /// Use <see cref="TikConnectionExtensions.LoadSingle{TEntity}(ITikConnection, ITikCommandParameter[])"/> to load.
     /// </summary>
     [TikEntity("/ip/upnp", IsSingleton = true)]
     public class IpUpnp

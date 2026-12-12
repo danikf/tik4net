@@ -120,7 +120,7 @@ namespace tik4net.unittests.Testing
         public void WithEntities_RefusesAReadItCannotEvaluate()
         {
             var conn = TwoAddresses();
-            var cmd = conn.CreateCommand("/ip/address/print", conn.CreateParameter("?#|", null));
+            var cmd = conn.CreateCommand("/ip/address/print", conn.CreateParameter("?comment", null), conn.CreateParameter("?#.", null));
 
             var ex = Assert.ThrowsException<InvalidOperationException>(() => cmd.ExecuteList());
             StringAssert.Contains(ex.Message, "WithResponse");

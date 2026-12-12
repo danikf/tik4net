@@ -7,7 +7,7 @@ namespace tik4net.Objects.Ip
     /// <summary>
     /// /ip/ssh: SSH server configuration (singleton). Controls which ciphers, key types, and
     /// authentication methods the RouterOS SSH server accepts.
-    /// Use <see cref="TikConnectionExtensions.LoadSingle{T}"/> to load.
+    /// Use <see cref="TikConnectionExtensions.LoadSingle{TEntity}(ITikConnection, ITikCommandParameter[])"/> to load.
     /// </summary>
     [TikEntity("/ip/ssh", IsSingleton = true)]
     public class IpSsh

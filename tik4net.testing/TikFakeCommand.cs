@@ -84,15 +84,20 @@ namespace tik4net.Testing
 
             foreach (var p in Parameters.Concat(additional))
             {
-                if (p.Name.StartsWith("=", StringComparison.Ordinal) || p.Name.StartsWith("?", StringComparison.Ordinal))
+                if (p.Name.StartsWith("=", StringComparison.Ordinal))
                 {
                     rows.Add(p.Name + "=" + p.Value);
+                    continue;
+                }
+                if (p.Name.StartsWith("?", StringComparison.Ordinal))
+                {
+                    rows.Add(FilterRow(p.Name, p.Value));
                     continue;
                 }
                 var format = TikParameterFormat.Resolve(p, DefaultParameterFormat, useCaseDefault);
                 switch (format)
                 {
-                    case TikCommandParameterFormat.Filter: rows.Add("?" + p.Name + "=" + p.Value); break;
+                    case TikCommandParameterFormat.Filter: rows.Add(FilterRow("?" + p.Name, p.Value)); break;
                     case TikCommandParameterFormat.NameValue: rows.Add("=" + p.Name + "=" + p.Value); break;
                     case TikCommandParameterFormat.Tag: rows.Add(p.Name + "=" + p.Value); break;
                     default:
@@ -101,6 +106,11 @@ namespace tik4net.Testing
             }
             return rows.ToArray();
         }
+
+        // A query word, as the API writes it: a null value is the bare word ('?comment', '?-comment', '?#|'), an empty one
+        // the comparison with the empty string.
+        private static string FilterRow(string prefixedName, string? value)
+            => value == null ? prefixedName : prefixedName + "=" + value;
 
         private static ITikCommandParameter[] Only(ITikCommandParameter? p)
             => p == null ? new ITikCommandParameter[0] : new[] { p };

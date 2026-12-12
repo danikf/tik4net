@@ -11,7 +11,7 @@ namespace tik4net.Objects.Interface.Vpn
     /// The use of TLS over TCP port 443 allows SSTP to pass through virtually all firewalls
     /// and proxy servers. The server accepts incoming SSTP connections from clients and
     /// validates them using the configured certificate and authentication methods.
-    /// This is a singleton menu — use <see cref="TikConnectionExtensions.LoadSingle{T}"/> to load it.
+    /// This is a singleton menu — use <see cref="TikConnectionExtensions.LoadSingle{TEntity}(ITikConnection, ITikCommandParameter[])"/> to load it.
     /// </summary>
     [TikEntity("/interface/sstp-server/server", IsSingleton = true)]
     public class SstpServer

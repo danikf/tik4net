@@ -138,11 +138,14 @@ namespace tik4net.Testing
         /// Useful for stateful tests where the entity list changes between calls.
         /// </summary>
         /// <remarks>
-        /// <para>The read is answered as a router answers it: a filter selects the rows (<c>?name=value</c> by the field's
-        /// wire text, <c>?name</c> when the field is printed, <c>?-name</c> when it is not; several filters must all hold),
-        /// and <c>=.proplist=</c> keeps only the fields it names. A property left unassigned is not printed.</para>
-        /// <para>A read this cannot evaluate — the stack operators (<c>?#</c>), <c>?&gt;</c>, <c>?&lt;</c>, or a print
-        /// argument that changes the rows (<c>count-only</c>, <c>from</c>, <c>where</c>, …) — throws
+        /// <para>The read is answered as a router answers it: the query selects the rows (<c>?name=value</c> by the field's
+        /// wire text, <c>?name</c> when the field has a value, <c>?-name</c> when it has none, <c>?&lt;name=</c> and
+        /// <c>?&gt;name=</c> by number or else by text, and the stack operators <c>?#|</c>, <c>?#&amp;</c>, <c>?#!</c>; what
+        /// the query leaves on the stack must all hold), so a typed filter
+        /// (<see cref="tik4net.Objects.TikConnectionExtensions.LoadList{TEntity}(ITikConnection, System.Linq.Expressions.Expression{Func{TEntity, bool}})"/>)
+        /// is answered too. <c>=.proplist=</c> keeps only the fields it names. A property left unassigned is not printed.</para>
+        /// <para>A read this cannot evaluate — another stack operation (<c>?#.</c>, a numbered copy), an operator with nothing
+        /// to apply to, or a print argument that changes the rows (<c>count-only</c>, <c>from</c>, <c>where</c>, …) — throws
         /// <see cref="InvalidOperationException"/> rather than answer it wrongly; script such a read with
         /// <see cref="WithResponse(Func{IEnumerable{string},bool},Func{IEnumerable{string},IEnumerable{ITikSentence}})"/>.</para>
         /// </remarks>

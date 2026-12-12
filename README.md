@@ -52,6 +52,9 @@ Step by step: [Getting started](https://github.com/danikf/tik4net/wiki/Getting-s
 
 ## What's new
 
+**5.1** — in development:
+* [Typed filters](https://github.com/danikf/tik4net/wiki/High-level-API-reading-data#filters) — `LoadList<T>(x => x.List == "blocked" && x.Disabled == false)`, filtered on the router
+
 **5.0** — the current release ([Upgrading from 4.x](https://github.com/danikf/tik4net/wiki/Upgrading-from-4.x-to-5.0)):
 * [RoMON](https://github.com/danikf/tik4net/wiki/RoMON-connection) — reach a router through a neighbouring one, over any CLI or WinBox transport
 * One codebase from RouterOS 6.49 to 7.25 — [RouterOS versions](https://github.com/danikf/tik4net/wiki/RouterOS-versions)

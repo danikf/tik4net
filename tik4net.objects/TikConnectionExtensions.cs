@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -179,6 +180,81 @@ namespace tik4net.Objects
             var entities = command.LoadList<TEntity>();
             RegisterSnapshots(connection, entities, metadata, command);
             return entities;
+        }
+
+        /// <summary>
+        /// Loads the rows <paramref name="filter"/> selects, filtered on the router.
+        /// </summary>
+        /// <typeparam name="TEntity">Loaded entities type.</typeparam>
+        /// <param name="connection">Tik connection used to load.</param>
+        /// <param name="filter">The rows to load, as comparisons of the row's fields with values:
+        /// <c>x =&gt; x.List == "blocked" &amp;&amp; x.Disabled == false</c>.</param>
+        /// <returns>The loaded entities, as a list (empty when nothing matched).</returns>
+        /// <remarks>
+        /// <para>
+        /// The filter is translated into the router's query and <b>the router does the filtering</b>: only the rows it
+        /// selects come back, and the answer is the one the same lambda gives over the loaded rows. A field is compared with
+        /// a value — <c>==</c>, <c>!=</c>, <c>&lt;</c>, <c>&gt;</c>, <c>&lt;=</c>, <c>&gt;=</c> — the value spelled as a save
+        /// writes it (an enum's router word, a bool's <c>yes</c>/<c>no</c>); <c>== null</c> asks for the rows without a
+        /// value, <c>!= null</c> and <c>x.Field.IsPresent</c> for those with one, and <c>x.Field.State ==
+        /// TikFieldState.Absent</c> is <c>== null</c>. Comparisons are joined by <c>&amp;&amp;</c>, <c>||</c> and <c>!</c>.
+        /// </para>
+        /// <para>
+        /// A part that does not read the row — a captured variable, <c>name == null</c> — is evaluated first, in C#'s order,
+        /// and folded: <c>x =&gt; name == null || x.Name == name</c> sends no filter or <c>?name=…</c>. A filter that folds to
+        /// <c>false</c> still makes the one call and returns no row.
+        /// </para>
+        /// <para>
+        /// Anything else is refused with <see cref="ArgumentException"/> before a word is sent: a method call such as
+        /// <c>StartsWith</c> (the router cannot match a prefix or a pattern), <c>.Value</c>, two fields compared, a list
+        /// field. Load and filter those in LINQ.
+        /// </para>
+        /// </remarks>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="filter"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">A part of <paramref name="filter"/> has no query form on the router.</exception>
+        /// <inheritdoc cref="LoadList{TEntity}(ITikConnection, ITikCommandParameter[])" path="/exception"/>
+        public static IList<TEntity> LoadList<TEntity>(this ITikConnection connection, Expression<Func<TEntity, bool>> filter)
+            where TEntity : new()
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadList<TEntity>(connection, TikFilterTranslator.Translate(connection, filter));
+        }
+
+        /// <summary>
+        /// Loads the one row <paramref name="filter"/> selects, filtered on the router. Throws <see cref="TikNoSuchItemException"/>
+        /// when no row matches.
+        /// </summary>
+        /// <typeparam name="TEntity">Loaded entities type.</typeparam>
+        /// <param name="connection">Tik connection used to load.</param>
+        /// <param name="filter">The row to load, as comparisons of the row's fields with values.</param>
+        /// <returns>The loaded entity.</returns>
+        /// <remarks>What a filter may say: <see cref="LoadList{TEntity}(ITikConnection, Expression{Func{TEntity, bool}})"/>.</remarks>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="filter"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">A part of <paramref name="filter"/> has no query form on the router.</exception>
+        /// <inheritdoc cref="LoadSingle{TEntity}(ITikConnection, ITikCommandParameter[])" path="/exception"/>
+        public static TEntity LoadSingle<TEntity>(this ITikConnection connection, Expression<Func<TEntity, bool>> filter)
+            where TEntity : new()
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadSingle<TEntity>(connection, TikFilterTranslator.Translate(connection, filter));
+        }
+
+        /// <summary>
+        /// Loads the row <paramref name="filter"/> selects, filtered on the router, or the type default when no row matches.
+        /// </summary>
+        /// <typeparam name="TEntity">Loaded entities type.</typeparam>
+        /// <param name="connection">Tik connection used to load.</param>
+        /// <param name="filter">The row to load, as comparisons of the row's fields with values.</param>
+        /// <returns>The loaded entity, or the type default when nothing matched.</returns>
+        /// <remarks>What a filter may say: <see cref="LoadList{TEntity}(ITikConnection, Expression{Func{TEntity, bool}})"/>.</remarks>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="filter"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">A part of <paramref name="filter"/> has no query form on the router.</exception>
+        /// <inheritdoc cref="LoadSingleOrDefault{TEntity}(ITikConnection, ITikCommandParameter[])" path="/exception"/>
+        public static TEntity? LoadSingleOrDefault<TEntity>(this ITikConnection connection, Expression<Func<TEntity, bool>> filter)
+            where TEntity : new()
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadSingleOrDefault<TEntity>(connection, TikFilterTranslator.Translate(connection, filter));
         }
 
         /// <summary>

@@ -9,7 +9,7 @@ namespace tik4net.Objects.CapsMan
     /// Controls whether the CAPsMAN controller is active on this router, which certificates
     /// are used for CAP authentication, where upgrade packages are stored, and the upgrade
     /// policy applied to connecting CAPs.
-    /// This is a singleton menu — use <see cref="TikConnectionExtensions.LoadSingle{T}"/> to load it.
+    /// This is a singleton menu — use <see cref="TikConnectionExtensions.LoadSingle{TEntity}(ITikConnection, ITikCommandParameter[])"/> to load it.
     /// </summary>
     [TikEntity("/caps-man/manager", IsSingleton = true)]
     public class CapsManManager

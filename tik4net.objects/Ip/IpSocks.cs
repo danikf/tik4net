@@ -7,7 +7,7 @@ namespace tik4net.Objects.Ip
     /// <summary>
     /// /ip/socks: MikroTik SOCKS proxy server settings (singleton). Supports SOCKS v4 and v5 protocols,
     /// enabling TCP connection relaying for clients that support the SOCKS standard.
-    /// Use <see cref="TikConnectionExtensions.LoadSingle{T}"/> to load.
+    /// Use <see cref="TikConnectionExtensions.LoadSingle{TEntity}(ITikConnection, ITikCommandParameter[])"/> to load.
     /// </summary>
     [TikEntity("/ip/socks", IsSingleton = true)]
     public class IpSocks

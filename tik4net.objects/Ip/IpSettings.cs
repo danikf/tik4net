@@ -7,7 +7,7 @@ namespace tik4net.Objects.Ip
     /// <summary>
     /// /ip/settings: Global IPv4 stack settings (singleton). Controls IP forwarding,
     /// ICMP behaviour, ARP timeouts, fast-path, TCP options and multipath hashing.
-    /// Use <see cref="TikConnectionExtensions.LoadSingle{T}"/> to load.
+    /// Use <see cref="TikConnectionExtensions.LoadSingle{TEntity}(ITikConnection, ITikCommandParameter[])"/> to load.
     /// </summary>
     [TikEntity("/ip/settings", IsSingleton = true)]
     public class IpSettings
