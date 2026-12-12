@@ -199,7 +199,7 @@ namespace tik4net.integrationtests
             SweepInterfaceListMembers();
 
             // Children before the rows they hang off, which is the recipe order reversed.
-            foreach (var recipe in Recipes.Reverse())
+            foreach (var recipe in Enumerable.Reverse(Recipes))
             {
                 try
                 {

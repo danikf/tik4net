@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
+    <!-- C# 14: the TikLink tree is extension members (TikLinkTest). -->
+    <LangVersion>14</LangVersion>
     <AssemblyName>tik4net.integrationtests</AssemblyName>
     <RootNamespace>tik4net.integrationtests</RootNamespace>
     <IsPackable>false</IsPackable>
