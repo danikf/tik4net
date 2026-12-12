@@ -63,5 +63,12 @@ namespace tik4net.Cli
         /// </para>
         /// </remarks>
         public Task<bool> WaitAsync(int timeoutMs) => _semaphore.WaitAsync(timeoutMs);
+
+        /// <summary>
+        /// Waits for the signal on the calling thread, giving up after <paramref name="timeoutMs"/>. Returns true when
+        /// signalled. For a wait that blocks anyway — a synchronous close — where an awaited one would need a pool thread to
+        /// finish on.
+        /// </summary>
+        public bool Wait(int timeoutMs) => _semaphore.Wait(timeoutMs);
     }
 }

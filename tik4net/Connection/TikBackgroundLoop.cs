@@ -33,12 +33,16 @@ namespace tik4net.Connection
         /// Asks the loop to stop and waits up to <paramref name="joinMs"/> for it. A loop never started, or already
         /// stopped, is left alone.
         /// </summary>
-        internal void Stop(int joinMs)
+        /// <param name="joinMs">How long to wait for the loop to return.</param>
+        /// <param name="wake">Ends the wait the loop is blocked in, once the stop is asked, so that the join does not wait
+        /// it out; <c>null</c> for a loop that looks at the flag often enough.</param>
+        internal void Stop(int joinMs, Action? wake = null)
         {
             var thread = _thread;
             if (thread == null) return;
             _thread = null;
             _stop = true;
+            try { wake?.Invoke(); } catch { /* best effort: the join then waits the loop's own interval out */ }
             try { thread.Join(joinMs); } catch { /* best effort, as every caller's own join was */ }
         }
     }

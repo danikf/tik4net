@@ -177,17 +177,18 @@ namespace tik4net.WinboxCli
             if (_sessionId < 0) return;
             try { SendInput(_encoding.GetBytes(RouterOsCliLogin.QuitKeys(answerSafeModeQuestion, Cli.CliTerminalText.Enter))); } catch { return; }
             if (!answerSafeModeQuestion) return;
-            try { WaitForRouterToEndSessionAsync().GetAwaiter().GetResult(); }
+            try { WaitForRouterToEndSession(); }
             catch { /* the session is gone: the wait is over */ }
         }
 
         // The quit wait's poll (CliSafeModeQuitWait): one frame when one is arriving, its probes answered; over on the
-        // router's Mepty.Close, on a carrier that has failed, or on SafeModeQuitQuietMs of quiet.
-        private Task WaitForRouterToEndSessionAsync()
+        // router's Mepty.Close, on a carrier that has failed, or on SafeModeQuitQuietMs of quiet. On this thread: the close
+        // blocks anyway, and an awaited poll needed a pool thread per look, which a saturated pool held up.
+        private void WaitForRouterToEndSession()
         {
             var quiet = new Cli.CliQuietWindow(SafeModeQuitQuietMs);
             int received = 0;
-            return Cli.CliSafeModeQuitWait.RunAsync(async () =>
+            Cli.CliSafeModeQuitWait.Run(() =>
             {
                 if (_session.DataAvailable)
                 {
@@ -203,7 +204,7 @@ namespace tik4net.WinboxCli
                 }
                 else
                 {
-                    await Task.Delay(PollSleepMs).ConfigureAwait(false);
+                    Thread.Sleep(PollSleepMs);
                 }
                 return _terminalClosed || quiet.Observe(received) != Cli.CliQuietWindow.Outcome.Continue;
             });
