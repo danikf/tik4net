@@ -214,6 +214,8 @@ Four consequences for the code:
    the read acts on the end one look after the one that first saw it, so a `PKT_END` taken just ahead of the answer's
    last DATA does not cut it. A prompt without a count line never settles once the end is seen, on that look or a
    later one, so a loaded machine whose looks are further apart than the settle window still reports the close.
+   "Arrives during the read" counts from the console's write, not from the read's start: the pump can take the
+   router's whole answer and its `PKT_END` before the read after the write begins, and that end is the answer's.
    Anything sent after it, direct or relayed, is refused before it is written, so neither
    the read nor the resynchronisation after it waits out the receive deadline. RouterOS does *not* send it when logging an idle
    console out.

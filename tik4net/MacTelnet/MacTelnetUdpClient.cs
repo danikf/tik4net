@@ -68,6 +68,8 @@ namespace tik4net.MacTelnet
         private volatile Exception? _pumpFault;
         // The router sent PktEnd: it has ended the session (see TryCloseSession).
         private volatile bool     _routerEnded;
+        // _routerEnded as the console's last write found it: an end after that write is the answer's (PumpRead).
+        private volatile bool     _endedAtWrite;
         // This client was disposed (the connection's Close): a read still waiting on _rxSignal must end now rather
         // than wait out ReceiveTimeout for data the stopped pump will never deliver.
         private volatile bool     _disposed;
@@ -474,13 +476,14 @@ namespace tik4net.MacTelnet
         // holds no thread, which is the whole of the async read on this transport.
         Task ICliConsoleCarrier.SendAsync(byte[] keys, CancellationToken ct)
         {
+            _endedAtWrite = _routerEnded;
             SendTerminalBytes(keys);
             return Task.CompletedTask;
         }
 
         TikConnectionSessionClosedException ICliConsoleCarrier.NotAcknowledged(string? sentCommand) => SessionClosed(sentCommand);
 
-        ICliCarrierRead ICliConsoleCarrier.BeginRead(CliReadKind kind) => new PumpRead(this);
+        ICliCarrierRead ICliConsoleCarrier.BeginRead(CliReadKind kind) => new PumpRead(this, kind);
 
         void ICliConsoleCarrier.End(bool answerSafeModeQuestion)
         {
@@ -505,6 +508,13 @@ namespace tik4net.MacTelnet
         /// DATA (the two leave the router within a millisecond) does not cut a complete answer. The held-back end is still
         /// passed on as <see cref="CliCarrierPoll.EndSeen"/>: only a counted answer may complete on that look, and a prompt
         /// without a count line does not settle there.
+        /// <para>
+        /// "During this read" starts at the console's write for a command's or a key's read, not when the read object is
+        /// made: the console begins the read after the send's <c>await</c>, and the pump, on its own thread, can take the
+        /// router's whole answer and its <c>PktEnd</c> in between — on a loaded machine it does. An end taken there is the
+        /// answer's end; judged by the flag at the read's start it would never be reported, and an uncounted prompt would
+        /// settle into an answer. A drain has no write of its own, so for it the read's start is the line.
+        /// </para>
         /// </remarks>
         private sealed class PumpRead : ICliCarrierRead
         {
@@ -514,10 +524,10 @@ namespace tik4net.MacTelnet
             private int _lastLength = -1;
             private string _text = string.Empty;
 
-            internal PumpRead(MacTelnetUdpClient client)
+            internal PumpRead(MacTelnetUdpClient client, CliReadKind kind)
             {
                 _client = client;
-                _endedBefore = client._routerEnded;
+                _endedBefore = kind == CliReadKind.Drain ? client._routerEnded : client._endedAtWrite;
             }
 
             public string Text => _text;
