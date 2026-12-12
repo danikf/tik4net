@@ -79,7 +79,11 @@ namespace tik4net.Winbox
             catch (TikConnectionLoginException ex) { throw CliConnectionBase.AgentLoginFailed(agentName, ex); }
             _agentHost = agentName;
 
-            AgentRomonId = ReadAgentRomonId(agentName, ioTimeoutMs);
+            // The first request on the agent session. Over the MAC layer RouterOS's transient refusal of a valid EC-SRP5
+            // login arrives here, as PktEnd after the handshake; no command has run, so it is the retried refusal, as the
+            // direct path's terminal open reports it (WinboxCliClient.ReceiveTerminalOpenReply).
+            try { AgentRomonId = ReadAgentRomonId(agentName, ioTimeoutMs); }
+            catch (WinboxMacSessionEndedException) { throw new MacTelnet.MacLayerLoginClosedSilentlyException("WinBox over MAC"); }
             _link = Connect(agentName, Math.Max(ioTimeoutMs, ConnectWaitMs));
             CheckLinkAnswers(agentName, Math.Min(ioTimeoutMs > 0 ? ioTimeoutMs : LinkAnswerWaitMs, LinkAnswerWaitMs));
         }

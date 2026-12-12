@@ -67,6 +67,23 @@ namespace tik4net.unittests.Winbox
             StringAssert.Contains(ex.Message, "agent");
         }
 
+        // Over the MAC layer RouterOS's transient refusal of a valid EC-SRP5 login arrives after the handshake, as PktEnd
+        // on the first request — on a relay, the read of the agent's RoMON settings. No command has run, so it is the
+        // retried refusal (MacLayerLoginClosedSilentlyException), as the direct path's terminal open reports it; let
+        // through as the carrier's WinboxMacSessionEndedException, RouterLoginRetry never saw a refusal (2026-12-12).
+        [TestMethod]
+        public void TheAgentEndingTheSession_OnTheFirstRequest_IsARetriedRefusal()
+        {
+            var channel = new WinboxRomonChannel(new EndingAgent(), new RomonRelayTarget("00:11:22:33:44:55", "admin", ""),
+                agentMac: "AA:BB:CC:DD:EE:FF");
+
+            var ex = Assert.ThrowsException<tik4net.MacTelnet.MacLayerLoginClosedSilentlyException>(
+                () => channel.Open("", 20561, "admin", "", 1000, 1000));
+
+            Assert.IsTrue(tik4net.Connection.TikOpenRetry.IsTransientRefusal(new TikConnectionLoginException(ex)),
+                "the open retry takes it for a refusal");
+        }
+
         // The agent's logout of a link somebody else left behind: no request id, and nothing in it is ours.
         private static byte[] ReapedLinkLogout()
             => M2Message.BuildM2(
@@ -122,6 +139,26 @@ namespace tik4net.unittests.Winbox
             public void Open(string host, int port, string user, string password, int connectTimeoutMs, int ioTimeoutMs, int sendTimeoutMs = 0) { }
             public bool IsEncrypted => true;
             public bool DataAvailable => _inbound.Count > 0;
+            public long BytesReceived => 0;
+            public bool SupportsStaleDrain => false;
+            public bool SendAbandoned => false;
+            public bool SendStalled => false;
+            public byte[] ReceiveNextFrame() => throw new NotSupportedException();
+            public void StartIdleServicing() { }
+            public void Dispose() { }
+        }
+
+        /// <summary>An agent session over the MAC layer that the router ends (PktEnd) right after the handshake.</summary>
+        private sealed class EndingAgent : IWinboxM2Channel
+        {
+            private byte _reqId;
+            public byte[] SendReceive(byte[] m2, int timeoutMs) => throw new WinboxMacSessionEndedException();
+            public void Send(byte[] m2) => throw new WinboxMacSessionEndedException();
+            public byte[] Receive(int timeoutMs) => throw new WinboxMacSessionEndedException();
+            public byte[] NextReqIdField() => M2Message.U8Sys(WinboxM2Protocol.SysKey.RequestId, ++_reqId);
+            public void Open(string host, int port, string user, string password, int connectTimeoutMs, int ioTimeoutMs, int sendTimeoutMs = 0) { }
+            public bool IsEncrypted => true;
+            public bool DataAvailable => false;
             public long BytesReceived => 0;
             public bool SupportsStaleDrain => false;
             public bool SendAbandoned => false;
