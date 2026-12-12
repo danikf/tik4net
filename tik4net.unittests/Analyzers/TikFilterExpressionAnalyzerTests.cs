@@ -120,7 +120,7 @@ static class Snippet
         {
             if (!(AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is string tpa && tpa.Length > 0))
                 Assert.Inconclusive("The snippets compile against the CoreCLR reference set, which .NET Framework does not "
-                    + "provide - the net8.0 leg runs them.");
+                    + "provide - the net10.0 leg runs them.");
         }
 
         private static string SpanText(Diagnostic diagnostic)

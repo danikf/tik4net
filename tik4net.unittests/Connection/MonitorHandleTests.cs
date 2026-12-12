@@ -1,5 +1,5 @@
 // MonitorHandleTests.cs — the shape of the callback run (5.0): ExecuteWithCallbackAsync's token stops the run it was
-// given to and no other, the task ends only once the command no longer runs, ExecuteMonitorAsync (net8.0) streams the
+// given to and no other, the task ends only once the command no longer runs, ExecuteMonitorAsync (net10.0) streams the
 // same run, and the members the command used to carry are redirects that do not compile.
 
 #nullable enable

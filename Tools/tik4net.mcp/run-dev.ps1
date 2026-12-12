@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Launch wrapper for MCP clients working *in this repository*. It copies
-  Tools/tik4net.mcp/bin/<Configuration>/net8.0 into a fresh directory under %TEMP% and starts the
+  Tools/tik4net.mcp/bin/<Configuration>/net10.0 into a fresh directory under %TEMP% and starts the
   server from there, so the running process never holds a handle on anything inside the repository
   or in %USERPROFILE%\.dotnet\tools.
 
@@ -48,7 +48,7 @@ $ErrorActionPreference = 'Stop'
 # stdout belongs to the MCP protocol — every diagnostic goes to stderr, where the client logs it.
 function Write-Note { param([string] $Text) [Console]::Error.WriteLine("[tik4net.mcp/run-dev] $Text") }
 
-$sourceDir = Join-Path $PSScriptRoot "bin\$Configuration\net8.0"
+$sourceDir = Join-Path $PSScriptRoot "bin\$Configuration\net10.0"
 $sourceDll = Join-Path $sourceDir 'tik4net.mcp.dll'
 
 if (-not (Test-Path $sourceDll)) {

@@ -350,7 +350,7 @@ namespace tik4net
         /// </para>
         /// <para>
         /// <paramref name="onRow"/> runs on the transport's thread, not the caller's. The code after the <c>await</c>
-        /// resumes on the caller's context as any <c>await</c> does; on <c>net8.0</c>, <c>ExecuteMonitorAsync</c>
+        /// resumes on the caller's context as any <c>await</c> does; on <c>net10.0</c>, <c>ExecuteMonitorAsync</c>
         /// (<c>TikCommandStreamingExtensions</c>) hands the rows to an <c>await foreach</c>, whose body runs there too. To
         /// wait synchronously, <c>GetAwaiter().GetResult()</c> or <c>Wait(timeout)</c> the task. The O/R mapper's typed
         /// form is <c>LoadWithCallbackAsync</c> / <c>LoadListenWithCallbackAsync</c>.

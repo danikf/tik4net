@@ -3,7 +3,7 @@
 // What a node sends is pinned router-free: each verb is one call of the mapper verb of the same name
 // (tik4net.unittests TikLinkNodeTests, TikLinkCommandTests), and the tree is held to the entities' attributes
 // (LinkTreeTests). This is the half only a router answers: that each node type's verbs work end to end over each
-// transport — a list, an ordered list, a singleton, the read-only nodes and the commands. StreamAsync is net8.0 only
+// transport — a list, an ordered list, a singleton, the read-only nodes and the commands. StreamAsync is net10.0 only
 // and this suite runs on net48, so the streams are the unit tests' and the live smoke's.
 
 using System;

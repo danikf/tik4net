@@ -26,9 +26,9 @@ ITikConnection / ITikCommand  — transport-neutral contract + capability model
 
 | Package | Project | TFM | Notes |
 |---|---|---|---|
-| `tik4net` | `tik4net/` + `tik4net.objects/`, packed by `tik4net.package/` | `netstandard2.0;net8.0` | Core **and** O/R mapper — two assemblies, one package, plus the compile-time analyzers of `tik4net.analyzers/` in `analyzers/dotnet/cs/`. Runtime dep on the `netstandard2.0` leg only: `System.Text.Json` (net8.0 has it in the shared framework, so that leg has no dependencies at all) |
-| `tik4net.ssh` | `tik4net.ssh/` | `netstandard2.0;net8.0` | Satellite — isolates the `Renci.SshNet` dependency |
-| `tik4net.testing` | `tik4net.testing/` | `netstandard2.0;net8.0` | `TikFakeConnection` for router-free consumer tests; `TikEntityTransportCheck`, the one live-router class, for an entity author |
+| `tik4net` | `tik4net/` + `tik4net.objects/`, packed by `tik4net.package/` | `netstandard2.0;net10.0` | Core **and** O/R mapper — two assemblies, one package, plus the compile-time analyzers of `tik4net.analyzers/` in `analyzers/dotnet/cs/`. Runtime dep on the `netstandard2.0` leg only: `System.Text.Json` (net10.0 has it in the shared framework, so that leg has no dependencies at all) |
+| `tik4net.ssh` | `tik4net.ssh/` | `netstandard2.0;net10.0` | Satellite — isolates the `Renci.SshNet` dependency |
+| `tik4net.testing` | `tik4net.testing/` | `netstandard2.0;net10.0` | `TikFakeConnection` for router-free consumer tests; `TikEntityTransportCheck`, the one live-router class, for an entity author |
 | `tik4net.mcp` | `Tools/tik4net.mcp/` | .NET tool | Dev/debug MCP helper, not a user-facing library |
 
 `tik4net/` and `tik4net.objects/` are both `IsPackable=false` — they build assemblies, but the
@@ -38,8 +38,8 @@ analyzer DLL into `analyzers/dotnet/cs/`. It
 exists because `tik4net.objects` references `tik4net`, so `tik4net` cannot reference it back to pack it.
 
 `netstandard2.0` is not being phased out — Unity/Xamarin/.NET Framework reach is a stated goal (see the
-README) — so multi-targeting only *adds* the `net8.0` leg. The `net8.0` build is also where the
-`net8.0`-only async streaming API lives (`ITikStreamingCommand`, `IAsyncEnumerable<ITikReSentence>`) — see
+README) — so multi-targeting only *adds* the `net10.0` leg. The `net10.0` build is also where the
+`net10.0`-only async streaming API lives (`ITikStreamingCommand`, `IAsyncEnumerable<ITikReSentence>`) — see
 the `tik4net` core section below.
 
 Consequently `tik4net.ssh` and `tik4net.testing` reference their compile-time projects with
@@ -53,9 +53,9 @@ later core would fail them at run time rather than at install. They opt in with 
 target in `Directory.Build.props` rewrites the version the pack targets collected, and the pack job in `build.yml`
 checks the `.nuspec`.
 
-Non-shipping: `samples/tik4net.samples` (the demo app — `console`/`torch`/`crud` subcommands, net8.0),
+Non-shipping: `samples/tik4net.samples` (the demo app — `console`/`torch`/`crud` subcommands, net10.0),
 `tik4net.examples` (compile-check for the wiki snippets, net48) and `tik4net.benchmarks` (BenchmarkDotNet,
-net8.0). All SDK-style.
+net10.0). All SDK-style.
 
 ## Layer 1 — `tik4net` core
 
@@ -181,7 +181,7 @@ for a lost connection, the row callback's own exception), and only once the comm
 throws into a transport**: a row callback's exception is caught on the transport's thread and the run is stopped there;
 a token's stop is sent on the thread pool, so `Cancel()` is safe from any thread, the callback included.
 
-On `net8.0`, `ITikStreamingCommand` (`tik4net/ITikStreamingCommand.cs`) adds
+On `net10.0`, `ITikStreamingCommand` (`tik4net/ITikStreamingCommand.cs`) adds
 `ExecuteListWithDurationAsync`/`ExecuteListUntilDoneAsync` returning `IAsyncEnumerable<ITikReSentence>` —
 rows reach the caller as the router sends them, rather than in a list handed over once the read ends.
 Reached from a plain `ITikCommand` via `TikCommandStreamingExtensions`, which checks `Streaming` first —
@@ -696,7 +696,7 @@ same parameters.
   the latest RouterOS 7, and an entity only RouterOS 6 has is reached through `connection.Link.Of<T>()`.
   `Tool.Ping` sends `/ping` (RouterOS 6 has no `/tool/ping`); it is the one alias, listed in `LinkTreeTests`.
 - **Command verbs** are extension methods on the closed `TikLinkCommand<T>`, in the same tree file: `Execute` /
-  `ExecuteAsync` forward to the entity's `*ConnectionExtensions` helper; `StreamAsync` (net8.0) runs the command as a
+  `ExecuteAsync` forward to the entity's `*ConnectionExtensions` helper; `StreamAsync` (net10.0) runs the command as a
   monitor through the internal `TikConnectionAsyncExtensions.LoadMonitorAsync`, which needs `Listen`. A missing helper
   is added to the mapper first.
 - **Compilers.** The library builds on `netstandard2.0`. A consumer needs C# 14 for the property syntax. An older
@@ -845,7 +845,7 @@ Tests are split by whether they need hardware.
 
 ### `tik4net.unittests/` — router-free
 
-MSTest, **net8.0**, runs on Linux and Windows, gated by CI on every push and PR. Everything that
+MSTest, **net10.0**, runs on Linux and Windows, gated by CI on every push and PR. Everything that
 can be tested without a router belongs here: the sentence/word codecs, `CliOutputParser`,
 `VtStripper`/`Vt100State`, `EcSrp5`, `M2Message`, property/enum conversion,
 change-tracker diffing, and `TikFakeConnection`-based consumer scenarios.
@@ -868,7 +868,7 @@ MSTest, **net48 only**, ~410 test methods, nearly all requiring a live router. N
 
 ### `tik4net.benchmarks/` — the mapper's per-row cost
 
-BenchmarkDotNet, net8.0, no router and no CI. It exists so a performance claim about the O/R mapper is
+BenchmarkDotNet, net10.0, no router and no CI. It exists so a performance claim about the O/R mapper is
 a measurement with a matched baseline rather than an argument — run it before the change as well as
 after. `MapperBenchmarks` is what a caller pays (a 1000-row `LoadAll`, and serialization back out);
 `AccessorBenchmarks` is where that cost sits, per property shape. See its

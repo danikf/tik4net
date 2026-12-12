@@ -93,7 +93,7 @@ namespace tik4net.Objects
         /// and the streaming counterpart of <see cref="TikCommandExtensions.LoadWithDuration{TEntity}(ITikCommand, TimeSpan)"/>.
         /// </summary>
         /// <remarks>
-        /// net8.0 only. Needs <see cref="TikConnectionCapability.Streaming"/> (the binary API); without it this throws
+        /// net10.0 only. Needs <see cref="TikConnectionCapability.Streaming"/> (the binary API); without it this throws
         /// <see cref="TikConnectionCapabilityNotSupportedException"/> when called, before anything is sent. Each row is
         /// mapped as <c>LoadWithDuration</c> maps it; the read is reported to the connection's
         /// <see cref="ITikEntityDiagnostics"/> when the enumeration ends (<see cref="TikEntityReadReport.IsComplete"/> is
@@ -123,7 +123,7 @@ namespace tik4net.Objects
         /// <see cref="TikCommandStreamingExtensions.ExecuteListUntilDoneAsync(ITikCommand, TimeSpan, CancellationToken)"/>.
         /// </summary>
         /// <remarks>
-        /// net8.0 only. Needs <see cref="TikConnectionCapability.AsyncCommands"/>: streamed on the binary API, the
+        /// net10.0 only. Needs <see cref="TikConnectionCapability.AsyncCommands"/>: streamed on the binary API, the
         /// awaited list on every other transport that declares it (the same rows, yielded once the read has ended).
         /// Without it this throws <see cref="TikConnectionCapabilityNotSupportedException"/> when called.
         /// </remarks>

@@ -1,7 +1,7 @@
 // RawSentenceAsyncTests.cs — the low level, awaited.
 //
 // CallCommandSync was the only level with no awaitable form, which was backwards: it is where the long
-// commands live (/export, a script, a monitor), while ITikCommandAsync and (on net8.0) ITikStreamingCommand
+// commands live (/export, a script, a monitor), while ITikCommandAsync and (on net10.0) ITikStreamingCommand
 // had been awaitable for some time. CallCommandAsync is now a member of ITikRawSentenceConnection, so every
 // transport that has a command language has it.
 //

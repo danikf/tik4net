@@ -1,5 +1,5 @@
 // TikLinkCommandTests.cs — the verbs of the TikLink command nodes (TikLink v4 §6): Execute and ExecuteAsync forward to the
-// entity's helper in the mapper, so each sends what the helper sends; StreamAsync (net8.0) runs the command as a monitor.
+// entity's helper in the mapper, so each sends what the helper sends; StreamAsync (net10.0) runs the command as a monitor.
 
 #nullable enable
 
@@ -153,7 +153,7 @@ namespace tik4net.unittests.Objects
         }
 
 #if NET8_0_OR_GREATER
-        // ── StreamAsync, net8.0 ────────────────────────────────────────────────
+        // ── StreamAsync, net10.0 ────────────────────────────────────────────────
 
         private static async Task<List<T>> ToListAsync<T>(IAsyncEnumerable<T> source)
         {

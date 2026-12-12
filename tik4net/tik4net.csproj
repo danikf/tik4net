@@ -2,7 +2,7 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <LangVersion>14</LangVersion>
-    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
     <AssemblyName>tik4net</AssemblyName>
     <RootNamespace>tik4net</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -30,14 +30,14 @@
     [RequiresUnreferencedCode] on its surface. The two assemblies ship in the same package and are trimmed
     independently, which is the whole reason to distinguish them.
 
-    net8.0 only — the property means nothing on netstandard2.0, whose consumers have no trimmer.
+    net10.0 only — the property means nothing on netstandard2.0, whose consumers have no trimmer.
   -->
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- netstandard2.0 only: net8.0 has System.Text.Json in its shared framework, and a package
+    <!-- netstandard2.0 only: net10.0 has System.Text.Json in its shared framework, and a package
          reference there would pin consumers to a version for no reason. -->
     <PackageReference Include="System.Text.Json" Version="8.0.5" Condition="'$(TargetFramework)' == 'netstandard2.0'" />
   </ItemGroup>

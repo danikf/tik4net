@@ -79,7 +79,7 @@ namespace tik4net.Testing
             = new Lazy<TikConnectionCapability>(() => CapabilitiesOf(TikConnectionType.Api));
 
         // What no transport's flags may bring in, because the fake cannot back it: it describes no menu, has no command in
-        // flight to cancel, and streams only on the net8.0 build.
+        // flight to cancel, and streams only on the net10.0 build.
         private const TikConnectionCapability NotBacked = TikConnectionCapability.MenuSchema
             | TikConnectionCapability.CancelInFlight
 #if !NET8_0_OR_GREATER
@@ -310,7 +310,7 @@ namespace tik4net.Testing
         /// <c>ExecuteWithCallback</c>/<c>LoadWithCallback</c> pattern, <see cref="TikConnectionCapability.AsyncCommands"/>
         /// the <c>Execute*Async</c> surface, completing synchronously (see <see cref="TikFakeCommand"/>),
         /// <see cref="TikConnectionCapability.SafeMode"/> is recorded, not performed (the counters below), and
-        /// <see cref="TikConnectionCapability.Streaming"/>, on the net8.0 build, yields the scripted rows and then ends as
+        /// <see cref="TikConnectionCapability.Streaming"/>, on the net10.0 build, yields the scripted rows and then ends as
         /// the binary API's stream does. <see cref="TikConnectionCapability.Tagging"/> is the
         /// <see cref="SendTagWithSyncCommand"/> setting, which the fake records.
         /// </para>

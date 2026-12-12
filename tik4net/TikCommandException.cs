@@ -287,7 +287,7 @@ namespace tik4net
     /// <remarks>
     /// A bounded read reports how it ended badly with this exception — <c>ExecuteListWithDuration(TimeSpan)</c>,
     /// <c>ExecuteListUntilDone</c>'s timeout, and the streamed reads of <c>ITikStreamingCommand</c> on
-    /// net8.0. When the read was ended by the router or the network rather than by the clock, the cause is the
+    /// net10.0. When the read was ended by the router or the network rather than by the clock, the cause is the
     /// <see cref="Exception.InnerException"/>: the router's trap, classified as every command's trap is
     /// (<see cref="TikNoSuchItemException"/>, <see cref="TikNoSuchCommandException"/>, … or the base
     /// <see cref="TikCommandTrapException"/>), or a <see cref="TikCommandFatalException"/> for a lost connection. The

@@ -15,7 +15,7 @@ using tik4net.Testing;
 namespace tik4net.unittests.Objects
 {
     /// <summary>
-    /// Review D5: the typed async streams (<c>LoadWithDurationAsync</c> / <c>LoadUntilDoneAsync</c>, net8.0) and the
+    /// Review D5: the typed async streams (<c>LoadWithDurationAsync</c> / <c>LoadUntilDoneAsync</c>, net10.0) and the
     /// <c>…Async</c> twins of the verbs that wait for the router's answer. Each twin sends what its sync original
     /// sends and maps the rows the same way.
     /// </summary>
@@ -148,7 +148,7 @@ namespace tik4net.unittests.Objects
         }
 
 #if NET8_0_OR_GREATER
-        // ── typed streams, net8.0 ───────────────────────────────────────────────────────────────
+        // ── typed streams, net10.0 ───────────────────────────────────────────────────────────────
 
         private static TikFakeConnection TwoAddresses(bool streaming)
         {

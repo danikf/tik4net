@@ -43,7 +43,7 @@ namespace tik4net.Rest
     /// <see cref="ITikConnection.ConnectTimeout"/> bounds the whole <c>Open</c> probe here rather than the
     /// TCP handshake alone, on both target frameworks. <c>SocketsHttpHandler.ConnectTimeout</c> — the only
     /// thing that separates the two — does not exist on <c>netstandard2.0</c>, and <c>HttpClientHandler</c>
-    /// exposes nothing equivalent; it does exist on <c>net8.0</c>, and this transport deliberately does not
+    /// exposes nothing equivalent; it does exist on <c>net10.0</c>, and this transport deliberately does not
     /// branch on the target framework, because one bound that means the same thing everywhere is worth more
     /// than a slightly tighter one on half the builds. The probe is a single small
     /// <c>GET /rest/system/resource</c>, so bounding it whole is the same guarantee in practice: an
@@ -184,7 +184,7 @@ namespace tik4net.Rest
             // On .NET Framework HttpClientHandler runs on HttpWebRequest, whose per-host limit (2 by default) is what
             // decides when a request is pipelined onto a busy connection. Twice the request cap leaves a spare
             // connection for a request whose predecessor has not yet handed its connection back. Nothing reads the
-            // limit on .NET Core, and net8.0 builds SocketsHttpHandler, which never pipelines.
+            // limit on .NET Core, and net10.0 builds SocketsHttpHandler, which never pipelines.
             try
             {
                 var servicePoint = System.Net.ServicePointManager.FindServicePoint(new Uri(_baseUrl));

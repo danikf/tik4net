@@ -12,9 +12,9 @@ including agent-facing files.
 tik4net is a .NET library for talking to MikroTik RouterOS devices. It is **not** an API-only library:
 as of 4.0 it ships 11 transports (binary API, REST, and a family of CLI/WinBox/MAC-layer channels)
 behind one connection contract, plus an attribute-driven O/R mapper on top. The five shipping projects
-multi-target `netstandard2.0;net8.0` — netstandard2.0 is kept deliberately (Unity/Xamarin/.NET Framework
-reach), and the net8.0 leg is where the modern surface lives, e.g. the `IAsyncEnumerable` streaming reads.
-The test and tool projects are net8.0 / net48.
+multi-target `netstandard2.0;net10.0` — netstandard2.0 is kept deliberately (Unity/Xamarin/.NET Framework
+reach), and the net10.0 leg is where the modern surface lives, e.g. the `IAsyncEnumerable` streaming reads.
+The test and tool projects are net10.0 / net48.
 
 ## Reference map — read the right file, don't guess
 
@@ -63,7 +63,7 @@ disable`.
 Two projects, split by whether they need hardware.
 
 ```bash
-dotnet test tik4net.unittests/tik4net.unittests.csproj          # router-free, net8.0, runs in CI
+dotnet test tik4net.unittests/tik4net.unittests.csproj          # router-free, net10.0, runs in CI
 dotnet test tik4net.integrationtests/tik4net.integrationtests.csproj   # needs a live router, net48
 ```
 

@@ -69,7 +69,7 @@ namespace tik4net.Connection
         /// <remarks>
         /// The binary API reads its socket with no timeout (the deadline lives with each caller), and a callback monitor
         /// waits with none at all, so on a half-open connection nothing else would ever end them. The timings are set
-        /// where the runtime has the options (net8.0); on netstandard2.0 keepalive is switched on with the operating
+        /// where the runtime has the options (net10.0); on netstandard2.0 keepalive is switched on with the operating
         /// system's own timings. A platform that refuses the option is left as it was: keepalive is a safety net here,
         /// not something a connection needs in order to work.
         /// </remarks>

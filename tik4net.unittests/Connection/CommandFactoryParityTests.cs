@@ -146,7 +146,7 @@ namespace tik4net.unittests.Connection
 
         private static IEnumerable<Diagnostic> CompileErrors(string source)
         {
-            // net8.0 lists its framework; on net48, the assemblies loaded here (netstandard among them) are enough.
+            // net10.0 lists its framework; on net48, the assemblies loaded here (netstandard among them) are enough.
             var tpa = AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string;
             var paths = tpa != null
                 ? tpa.Split(System.IO.Path.PathSeparator)

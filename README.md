@@ -22,7 +22,8 @@ Tested on RouterOS **7.25.3** on every transport, and on 7.21.5 and 6.49.21
 dotnet add package tik4net
 ```
 
-The packages target `netstandard2.0` and `net8.0`: .NET Framework 4.6.1+, .NET Core / .NET 5+, Xamarin and Unity.
+The packages target `netstandard2.0` and `net10.0`: .NET Framework 4.6.1+, .NET Core / .NET 5+, Xamarin and Unity. The `IAsyncEnumerable` streaming reads are on the `net10.0` build;
+a `net8.0` or `net9.0` application gets the `netstandard2.0` one, without them.
 
 > **Upgrading from 3.x?** Remove any `tik4net.objects` package reference — the O/R mapper is part of `tik4net`. See
 > [Upgrading from 3.x to 4.0](https://github.com/danikf/tik4net/wiki/Upgrading-from-3.x-to-4.0).
@@ -74,7 +75,7 @@ Step by step: [Getting started](https://github.com/danikf/tik4net/wiki/Getting-s
 * [Eleven transports, one contract](https://github.com/danikf/tik4net/wiki/Connection-types-and-capabilities), including the MAC-layer ones found by [MNDP](https://github.com/danikf/tik4net/wiki/MNDP)
 * [Safe Mode](https://github.com/danikf/tik4net/wiki/Safe-Mode) with automatic rollback · [Change tracking](https://github.com/danikf/tik4net/wiki/Change-tracking) — `Save` sends only what changed
 * [Typed per-transport interfaces and fail-closed capabilities](https://github.com/danikf/tik4net/wiki/Connection-types-and-capabilities#the-typed-connection-interfaces--ask-the-compiler-first)
-* [Async and cancellation](https://github.com/danikf/tik4net/wiki/Async-and-cancellation) · [Monitors and streaming](https://github.com/danikf/tik4net/wiki/Monitors-and-streaming), `IAsyncEnumerable` reads on `net8.0`
+* [Async and cancellation](https://github.com/danikf/tik4net/wiki/Async-and-cancellation) · [Monitors and streaming](https://github.com/danikf/tik4net/wiki/Monitors-and-streaming), `IAsyncEnumerable` reads on `net10.0`
 * [MCP server](https://github.com/danikf/tik4net/wiki/MCP-server) · [Upgrade with an AI agent](https://github.com/danikf/tik4net/wiki/Upgrading-from-3.x-to-4.0-with-an-AI-agent)
 
 Every change, version by version: [History](https://github.com/danikf/tik4net/wiki/History).
@@ -117,7 +118,7 @@ What the table does not say, one line each — the
 
 ## Help and examples
 
-* [Sample app](samples/tik4net.samples/README.md) — a runnable `net8.0` program: a raw-sentence console, a `/tool/torch` monitor, O/R-mapper CRUD, and a long-running service on the .NET generic host
+* [Sample app](samples/tik4net.samples/README.md) — a runnable `net10.0` program: a raw-sentence console, a `/tool/torch` monitor, O/R-mapper CRUD, and a long-running service on the .NET generic host
 * [Building an application](https://github.com/danikf/tik4net/wiki/Building-an-application) — one connection per router in a service, reconnecting, logging
 * [Support forum](http://forum.mikrotik.com/viewtopic.php?t=99954) · [issues](https://github.com/danikf/tik4net/issues)
 * MikroTik's own [API manual](https://help.mikrotik.com/docs/display/ROS/API)

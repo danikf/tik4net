@@ -14,7 +14,7 @@
   -->
 
   <PropertyGroup>
-    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
     <IncludeBuildOutput>false</IncludeBuildOutput>
 
     <PackageId>tik4net</PackageId>
@@ -22,7 +22,7 @@
 
 All of them behind one connection contract, with three API levels on top: a low-level raw command API written in the transport's own language, an ADO.NET-like command/parameter API, and an O/R mapper with 172 ready-made entities that read and write correctly from RouterOS 6.49 to 7.x. Typed connection interfaces and capability flags state what each transport supports, and a feature a transport lacks is refused with an exception that names it rather than failing mid-command. Also includes RoMON relaying (reach a router through a neighbouring MikroTik), Safe Mode, MNDP device discovery and byte-level wire tracing.
 
-Targets netstandard2.0 and net8.0. The O/R mapper was distributed separately as tik4net.objects / tik4net.entities before 4.0; since 4.0 it is part of this package.</Description>
+Targets netstandard2.0 and net10.0. The O/R mapper was distributed separately as tik4net.objects / tik4net.entities before 4.0; since 4.0 it is part of this package.</Description>
     <PackageTags>Mikrotik RouterOS Router Network Library API CSharp .NET Async Manage ORM Entities WinBox MacTelnet Telnet REST MNDP</PackageTags>
     <PackageProjectUrl>https://github.com/danikf/tik4net</PackageProjectUrl>
     <RepositoryUrl>https://github.com/danikf/tik4net</RepositoryUrl>
@@ -61,7 +61,7 @@ Targets netstandard2.0 and net8.0. The O/R mapper was distributed separately as 
 
   <!-- Must mirror the PackageReferences of the projects packed above. -->
   <ItemGroup>
-    <!-- netstandard2.0 only: net8.0 has System.Text.Json in its shared framework, and a package
+    <!-- netstandard2.0 only: net10.0 has System.Text.Json in its shared framework, and a package
          reference there would pin consumers to a version for no reason. -->
     <PackageReference Include="System.Text.Json" Version="8.0.5" Condition="'$(TargetFramework)' == 'netstandard2.0'" />
   </ItemGroup>

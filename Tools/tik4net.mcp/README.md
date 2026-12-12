@@ -20,7 +20,7 @@ tools:
 dotnet tool install -g tik4net.mcp
 ```
 
-This puts `tik4net-mcp` on your PATH (requires the .NET 8 runtime). Point your MCP client at that
+This puts `tik4net-mcp` on your PATH (requires the .NET 10 runtime). Point your MCP client at that
 command over stdio:
 
 ```jsonc
@@ -44,7 +44,7 @@ instead — including when the lock belongs to a *different* client session you 
 disturb. Neither is a good edit loop.
 
 So in this repository the checked-in [`.mcp.json`](../../.mcp.json) starts the server through
-[`run-dev.ps1`](run-dev.ps1), which copies `bin/<Configuration>/net8.0` into a throw-away directory
+[`run-dev.ps1`](run-dev.ps1), which copies `bin/<Configuration>/net10.0` into a throw-away directory
 under `%TEMP%` and runs it from there. Nothing inside the repository or the tool store is ever
 locked, and the loop becomes:
 

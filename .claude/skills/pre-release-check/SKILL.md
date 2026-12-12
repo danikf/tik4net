@@ -78,7 +78,7 @@ actually started (a launch that dies on its first line leaves an empty log that 
 Packaging is validated by CI (`.github/workflows/build.yml` packs all three and asserts both TFMs exist),
 but before a tag also unzip the `.nupkg` and check by eye:
 
-* `lib/netstandard2.0/` and `lib/net8.0/` each hold **both** `tik4net.dll` and `tik4net.objects.dll`, and
+* `lib/netstandard2.0/` and `lib/net10.0/` each hold **both** `tik4net.dll` and `tik4net.objects.dll`, and
   the `.xml` doc file beside each.
 * `.nuspec` `<dependencies>` names no internal id. `tik4net.core.internal` appearing there means a
   `ProjectReference` lost its `PrivateAssets="all"`, and the package will fail to restore for everyone.
@@ -143,7 +143,7 @@ overload puts the provider before `out` — is held by `Docs.CultureInvariantPar
 The other globalization analyzers can find candidates, but **do not turn them on as a gate**:
 
 ```bash
-dotnet build tik4net/tik4net.csproj -c Release -f net8.0 -p:EnableNETAnalyzers=true -p:AnalysisMode=None -p:AnalysisModeGlobalization=All
+dotnet build tik4net/tik4net.csproj -c Release -f net10.0 -p:EnableNETAnalyzers=true -p:AnalysisMode=None -p:AnalysisModeGlobalization=All
 ```
 
 Measured 2026-08-29 across the four shipping projects: 2008 warnings — CA1305 954, CA1307 642, CA1310 256,

@@ -17,7 +17,7 @@ namespace tik4net.unittests.Rest
     /// The case this pins is the .NET Framework leg. There <c>HttpClientHandler</c> is built on
     /// <c>HttpWebRequest</c>, which allows two connections per host and pipelines every further request onto a
     /// connection still waiting for its answer. RouterOS never answers those, so a third concurrent command
-    /// timed out, and a reply could be handed to the wrong caller. On net8.0 <c>SocketsHttpHandler</c> never
+    /// timed out, and a reply could be handed to the wrong caller. On net10.0 <c>SocketsHttpHandler</c> never
     /// pipelines, so the same test there checks only that the concurrency cap does not deadlock.
     /// </remarks>
     [TestClass]

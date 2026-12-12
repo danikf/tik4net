@@ -141,7 +141,7 @@ namespace tik4net.Link
 
 #if NET8_0_OR_GREATER
             /// <summary>Pings <paramref name="address"/> until it is stopped, one row per echo as it arrives.</summary>
-            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
             /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router. REST
             /// refuses it with <see cref="TikConnectionCapabilityNotSupportedException"/>: it answers a command only once it has
             /// ended, and this one does not end. Give a count there.</remarks>
@@ -154,7 +154,7 @@ namespace tik4net.Link
                     ping.InnerConnection.CreateParameter("address", address, TikCommandParameterFormat.NameValue));
 
             /// <summary>Pings <paramref name="address"/> <paramref name="count"/> times, one row per echo as it arrives.</summary>
-            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
             /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
             /// <param name="address">Address to ping.</param>
             /// <param name="count">Number of pings.</param>
@@ -190,7 +190,7 @@ namespace tik4net.Link
 #if NET8_0_OR_GREATER
             /// <summary>Traceroutes <paramref name="address"/> until it is stopped: every hop again each round (about a second),
             /// with its running counters (<see cref="ToolTraceroute.Sent"/> is the round), as the router sends them.</summary>
-            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
             /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router. REST
             /// refuses it with <see cref="TikConnectionCapabilityNotSupportedException"/>: it answers a command only once it has
             /// ended, and this one does not end.</remarks>
@@ -227,7 +227,7 @@ namespace tik4net.Link
 
 #if NET8_0_OR_GREATER
             /// <summary>Torch on <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, each row as the router sends it.</summary>
-            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
             /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
             /// <param name="interfaceName">The interface to watch.</param>
             /// <param name="cancellationToken">Stops the torch.</param>

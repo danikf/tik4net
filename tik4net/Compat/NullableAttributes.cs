@@ -1,7 +1,7 @@
 #if !NET8_0_OR_GREATER
 // netstandard2.0 has no System.Diagnostics.CodeAnalysis.NotNullIfNotNullAttribute. The compiler binds
 // the attribute by name, not by assembly, so declaring it here gives the netstandard2.0 leg the same
-// flow analysis the net8.0 leg gets from the BCL. Guarded so the two never collide.
+// flow analysis the net10.0 leg gets from the BCL. Guarded so the two never collide.
 namespace System.Diagnostics.CodeAnalysis
 {
     /// <summary>

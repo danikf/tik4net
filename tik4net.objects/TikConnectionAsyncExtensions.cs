@@ -35,7 +35,7 @@ namespace tik4net.Objects
     /// see <see cref="TikConnectionCapability.CancelInFlight"/>.
     /// </para>
     /// <para>
-    /// <b>The streaming loads</b> (net8.0) — <c>LoadWithDurationAsync</c> and <c>LoadUntilDoneAsync</c> — return an
+    /// <b>The streaming loads</b> (net10.0) — <c>LoadWithDurationAsync</c> and <c>LoadUntilDoneAsync</c> — return an
     /// <c>IAsyncEnumerable&lt;T&gt;</c> rather than a <see cref="Task"/>, one entity per row as it arrives;
     /// <c>LoadWithDurationAsync</c> needs <see cref="TikConnectionCapability.Streaming"/>.
     /// </para>

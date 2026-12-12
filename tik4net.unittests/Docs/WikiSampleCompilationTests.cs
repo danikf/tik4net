@@ -92,7 +92,7 @@ namespace tik4net.unittests.Docs
         /// <para>
         /// Skipped rather than fixed, because fixing it would raise a real design question rather than
         /// settle one: the netstandard2.0 build genuinely lacks the <c>IAsyncEnumerable</c> surface, so a
-        /// sample using <c>await foreach</c> compiles on net8.0 and could not on .NET Framework. Checking
+        /// sample using <c>await foreach</c> compiles on net10.0 and could not on .NET Framework. Checking
         /// the samples per target framework means the wiki has to say which framework each sample needs —
         /// worth doing, and not something to decide inside a skip.
         /// </para>
@@ -104,7 +104,7 @@ namespace tik4net.unittests.Docs
 
             Assert.Inconclusive(
                 "This check needs the CoreCLR reference set (TRUSTED_PLATFORM_ASSEMBLIES), which .NET "
-                + "Framework does not provide - the net8.0 leg runs it. NOT checked here, and worth "
+                + "Framework does not provide - the net10.0 leg runs it. NOT checked here, and worth "
                 + "knowing: whether every sample also compiles against the netstandard2.0 build, which "
                 + "has no IAsyncEnumerable surface.");
         }

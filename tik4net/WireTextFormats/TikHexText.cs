@@ -2,7 +2,7 @@ namespace tik4net.WireTextFormats
 {
     /// <summary>A byte run as unseparated hexadecimal digits, two to a byte: <c>0A0B</c>.</summary>
     /// <remarks>
-    /// Written in upper case, read in either. <c>Convert.ToHexString</c> exists only on net8.0, so the netstandard2.0 build
+    /// Written in upper case, read in either. <c>Convert.ToHexString</c> exists only on net10.0, so the netstandard2.0 build
     /// needs this either way.
     /// </remarks>
     internal static class TikHexText

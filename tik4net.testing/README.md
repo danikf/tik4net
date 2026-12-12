@@ -5,7 +5,7 @@ without a live MikroTik router.
 
 | | |
 |---|---|
-| Target | `netstandard2.0`, `net8.0` |
+| Target | `netstandard2.0`, `net10.0` |
 | Ships as | the **`tik4net.testing`** NuGet package |
 | Dependency | `tik4net` (via [`tik4net.package`](../tik4net.package/README.md)) |
 

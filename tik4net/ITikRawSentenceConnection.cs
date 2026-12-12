@@ -76,7 +76,7 @@ namespace tik4net
         /// <returns>The returned sentences, already read.</returns>
         /// <remarks>
         /// The low level is where long commands live — <c>/export</c>, a script, a monitor — so it is awaitable
-        /// like the levels above it (<c>ITikCommandAsync</c>, and <c>ITikStreamingCommand</c> on <c>net8.0</c>).
+        /// like the levels above it (<c>ITikCommandAsync</c>, and <c>ITikStreamingCommand</c> on <c>net10.0</c>).
         /// Every transport implementing this interface awaits its own I/O rather than
         /// wrapping the blocking call, which is the promise
         /// <see cref="TikConnectionCapability.AsyncCommands"/> makes.

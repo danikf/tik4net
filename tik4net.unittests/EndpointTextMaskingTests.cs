@@ -57,7 +57,7 @@ namespace tik4net.unittests
         [TestMethod]
         public void AnIpv4MappedAddressIsMaskedAsTheIpv4AddressItIs()
         {
-            // A dual-mode socket (new TcpClient() on net8.0, the binary API's) reports its IPv4 local endpoint in
+            // A dual-mode socket (new TcpClient() on net10.0, the binary API's) reports its IPv4 local endpoint in
             // this form. The last ':' part of it is the whole IPv4 address.
             var mapped = new IPEndPoint(IPAddress.Parse("::ffff:192.168.4.31"), 60968);
 

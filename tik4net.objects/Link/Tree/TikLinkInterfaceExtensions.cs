@@ -268,7 +268,7 @@ namespace tik4net.Link
 
 #if NET8_0_OR_GREATER
             /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the router sends it.</summary>
-            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
             /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
             /// <param name="interfaceName">The interface to monitor.</param>
             /// <param name="cancellationToken">Stops the monitor.</param>
@@ -301,7 +301,7 @@ namespace tik4net.Link
 
 #if NET8_0_OR_GREATER
             /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the router sends it.</summary>
-            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
             /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
             /// <param name="interfaceName">The interface to monitor.</param>
             /// <param name="cancellationToken">Stops the monitor.</param>
@@ -334,7 +334,7 @@ namespace tik4net.Link
 
 #if NET8_0_OR_GREATER
             /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the router sends it.</summary>
-            /// <remarks>net8.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
             /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
             /// <param name="interfaceName">The interface to monitor.</param>
             /// <param name="cancellationToken">Stops the monitor.</param>

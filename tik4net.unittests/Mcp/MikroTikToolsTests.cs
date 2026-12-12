@@ -1,5 +1,5 @@
 // MikroTikToolsTests.cs — the tik4net.mcp tools over the binary API against FakeRouterServer: the verb dispatch and
-// the answer each verb gets, the argument refusals, and the trace sections. net8.0 only: the tool is a net8.0 program.
+// the answer each verb gets, the argument refusals, and the trace sections. net10.0 only: the tool is a net10.0 program.
 
 #nullable enable
 

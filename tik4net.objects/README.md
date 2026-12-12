@@ -5,7 +5,7 @@ entities with full CRUD, change tracking and list merging.
 
 | | |
 |---|---|
-| Target | `netstandard2.0;net8.0` |
+| Target | `netstandard2.0;net10.0` |
 | Ships as | part of the **`tik4net`** NuGet package (with `tik4net`) |
 | Packable on its own | **No** — `IsPackable=false`; [`tik4net.package`](../tik4net.package/README.md) assembles the package |
 | Runtime namespaces | `tik4net.Objects` — note the capital **O**, which differs from the project folder name; `tik4net.Link` for TikLink |

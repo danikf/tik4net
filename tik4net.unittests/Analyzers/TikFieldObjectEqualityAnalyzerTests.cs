@@ -20,7 +20,7 @@ namespace tik4net.unittests.Analyzers
     /// <remarks>
     /// The snippets declare a stand-in <c>tik4net.Objects.TikField&lt;T&gt;</c> with the real one's conversions, and an
     /// <c>Assert</c> with MSTest's two <c>AreEqual</c> shapes: the analyzer recognises the type by its metadata name, and
-    /// corlib is then the only reference, so the tests run the same on net8.0 and net48.
+    /// corlib is then the only reference, so the tests run the same on net10.0 and net48.
     /// </remarks>
     [TestClass]
     public class TikFieldObjectEqualityAnalyzerTests

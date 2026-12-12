@@ -12,7 +12,7 @@ description: >
 # MikroTik integration tests
 
 Covers the **integration suite only** — `tik4net.integrationtests/` (MSTest, net48), which needs a
-live router and never runs in CI. Router-free tests live in `tik4net.unittests/` (net8.0) and run in
+live router and never runs in CI. Router-free tests live in `tik4net.unittests/` (net10.0) and run in
 CI on every push; if a new test does not actually need hardware, write it there instead.
 
 ```bash

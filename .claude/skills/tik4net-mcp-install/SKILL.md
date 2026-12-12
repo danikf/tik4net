@@ -21,7 +21,7 @@ There are two setups, and which one is in play decides what you have to run.
 ## Working in this repository — the dev launcher (default)
 
 The checked-in `.mcp.json` starts the server through `Tools/tik4net.mcp/run-dev.ps1`, which stages
-`bin/Debug/net8.0` into a throw-away directory under `%TEMP%` and runs it from there. No running
+`bin/Debug/net10.0` into a throw-away directory under `%TEMP%` and runs it from there. No running
 server ever holds a handle inside the repository or in `.dotnet\tools`.
 
 The whole refresh is:
@@ -112,7 +112,7 @@ a server outliving its client is a real anomaly — check the parent still exist
 | Symptom | Cause / fix |
 |---|---|
 | Change not visible, dev launcher | Not rebuilt, or the build is under two seconds old (the relay waits for it to settle; the stamp says STALE) — compare the build stamp in the tool's own response against your build. A client connected before the relay existed still runs the old launcher: reconnect it once |
-| `No Debug build found at …bin\Debug\net8.0` | `dotnet build tik4net.sln` first; the launcher never builds |
+| `No Debug build found at …bin\Debug\net10.0` | `dotnet build tik4net.sln` first; the launcher never builds |
 | Build fails on a locked file under `Tools\tik4net.mcp\bin` | A client is running the old `dotnet run` configuration; fix `.mcp.json` and restart it |
 | `install-tool.ps1` aborts at the confirmation prompt | Non-interactive shell; pass `-Force` |
 | `Server processes are still running` | Another client session holds the installed tool — close it, or use the dev launcher instead |

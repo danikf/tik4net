@@ -53,7 +53,7 @@ namespace tik4net.unittests.Golden
             catch (Exception ex)
             {
                 if (ex is System.Reflection.TargetInvocationException tie && tie.InnerException != null) ex = tie.InnerException;
-                // The runtime's own messages are localized and differ between net48 and net8.0, so they are not
+                // The runtime's own messages are localized and differ between net48 and net10.0, so they are not
                 // the pin; their type (and the parameter an argument check names) is.
                 if (ex is ArgumentException ae) return "throws " + ex.GetType().Name + " param=" + ae.ParamName;
                 if (ex is IndexOutOfRangeException || ex is NullReferenceException || ex is InvalidCastException

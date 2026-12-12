@@ -28,7 +28,7 @@ namespace tik4net.unittests.Objects
         public void OnlyTheCoreAssemblyDeclaresItselfTrimmable()
         {
 #if NET8_0_OR_GREATER
-            // IsAotCompatible is set on the net8.0 leg only; netstandard2.0 consumers have no trimmer.
+            // IsAotCompatible is set on the net10.0 leg only; netstandard2.0 consumers have no trimmer.
             Assert.AreEqual("True", AssemblyMetadata(typeof(ITikConnection).Assembly, "IsTrimmable"),
                 "tik4net.dll lost IsAotCompatible");
 #endif

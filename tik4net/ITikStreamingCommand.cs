@@ -13,7 +13,7 @@ namespace tik4net
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>net8.0 only.</b> <see cref="IAsyncEnumerable{T}"/> is not part of <c>netstandard2.0</c> — reaching
+    /// <b>net10.0 only.</b> <see cref="IAsyncEnumerable{T}"/> is not part of <c>netstandard2.0</c> — reaching
     /// it there means taking a dependency on <c>Microsoft.Bcl.AsyncInterfaces</c> for every consumer,
     /// including the ones on .NET Framework who will never call this. Multi-targeting is what lets the
     /// modern surface exist without that cost, so this interface simply is not there on the

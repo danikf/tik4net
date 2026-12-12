@@ -1,5 +1,5 @@
 // McpPasswordReferenceTests.cs — the MCP server reads a password reference only when its name starts with TIK4NET_, and
-// never dpapi:, because the connection string is written by a model that also chooses the host. net8.0 only.
+// never dpapi:, because the connection string is written by a model that also chooses the host. net10.0 only.
 
 #nullable enable
 

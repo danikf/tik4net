@@ -26,7 +26,7 @@ comment and deletes it again in a `finally`. Point it at a lab device.
 
 ## TFM
 
-`net8.0`, not the library's `netstandard2.0` floor. A demo is not a compatibility surface — what the
+`net10.0`, not the library's `netstandard2.0` floor. A demo is not a compatibility surface — what the
 library supports is settled by its own TFM, and a sample that mirrored it would just be older code. For
 the doc-snippet compile check on `net48`, see [`tik4net.examples`](../../tik4net.examples/README.md).
 

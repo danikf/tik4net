@@ -24,7 +24,7 @@ namespace tik4net.Objects
         /// </code>
         /// </summary>
         /// <remarks>
-        /// net8.0 only. Needs <see cref="TikConnectionCapability.Streaming"/> (the binary API); without it this throws
+        /// net10.0 only. Needs <see cref="TikConnectionCapability.Streaming"/> (the binary API); without it this throws
         /// <see cref="TikConnectionCapabilityNotSupportedException"/> when called, before anything is sent. The token comes
         /// before the parameters, as in <see cref="LoadListAsync{TEntity}(ITikConnection, CancellationToken, ITikCommandParameter[])"/>.
         /// </remarks>
@@ -56,7 +56,7 @@ namespace tik4net.Objects
         /// elapses. Each row is tracked like any loaded entity.
         /// </summary>
         /// <remarks>
-        /// net8.0 only. Needs <see cref="TikConnectionCapability.AsyncCommands"/>: streamed on the binary API, the
+        /// net10.0 only. Needs <see cref="TikConnectionCapability.AsyncCommands"/>: streamed on the binary API, the
         /// awaited list on every other transport that declares it. Without it this throws
         /// <see cref="TikConnectionCapabilityNotSupportedException"/> when called.
         /// </remarks>

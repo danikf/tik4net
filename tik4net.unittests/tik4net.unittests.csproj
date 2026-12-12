@@ -7,8 +7,8 @@
       followed by a test run that died. The netstandard2.0 coverage this leg exists for is worth having,
       but not at the price of the Linux leg that proves the library builds there at all.
     -->
-    <TargetFrameworks>net8.0</TargetFrameworks>
-    <TargetFrameworks Condition=" '$(OS)' == 'Windows_NT' ">net8.0;net48</TargetFrameworks>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks Condition=" '$(OS)' == 'Windows_NT' ">net10.0;net48</TargetFrameworks>
     <LangVersion>14</LangVersion>
     <AssemblyName>tik4net.unittests</AssemblyName>
     <RootNamespace>tik4net.unittests</RootNamespace>
@@ -17,23 +17,23 @@
 
   <!--
     net48 is here to EXECUTE the netstandard2.0 assets. The two shipping libraries multi-target
-    netstandard2.0;net8.0, and until this leg existed the netstandard2.0 half was only ever compiled -
-    a net8.0 test project resolves the net8.0 asset, so nothing ever ran the other one. net48 is the
+    netstandard2.0;net10.0, and until this leg existed the netstandard2.0 half was only ever compiled -
+    a net10.0 test project resolves the net10.0 asset, so nothing ever ran the other one. net48 is the
     cheapest framework whose nearest asset is netstandard2.0.
 
-    It is expected that a few tests are net8.0-only: the IAsyncEnumerable streaming surface genuinely
+    It is expected that a few tests are net10.0-only: the IAsyncEnumerable streaming surface genuinely
     does not exist in the netstandard2.0 build, which is the asymmetry this leg is here to keep honest.
     Exclude such a file below and say why - do not reach for a #if inside the test.
   -->
   <ItemGroup Condition=" '$(TargetFramework)' == 'net48' ">
     <!-- ExecuteListWithDurationAsync / ExecuteListUntilDoneAsync are #if NET8_0_OR_GREATER in ApiCommand. -->
     <Compile Remove="Api\ApiAsyncStreamingTests.cs" />
-    <!-- tik4net.mcp is a net8.0 program. -->
+    <!-- tik4net.mcp is a net10.0 program. -->
     <Compile Remove="Mcp\**" />
   </ItemGroup>
 
   <!-- The MCP server's tools, run over FakeRouterServer (Mcp\MikroTikToolsTests). -->
-  <ItemGroup Condition=" '$(TargetFramework)' == 'net8.0' ">
+  <ItemGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
     <ProjectReference Include="..\Tools\tik4net.mcp\tik4net.mcp.csproj" />
   </ItemGroup>
 
@@ -41,7 +41,7 @@
     ProtectedData, for TikPasswordTests: a blob made the way the wiki's PowerShell line makes it must decrypt through
     tik4net's own P/Invoke. Test-only - the library calls crypt32 itself and references no package for it.
   -->
-  <ItemGroup Condition=" '$(TargetFramework)' == 'net8.0' ">
+  <ItemGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
   <ItemGroup Condition=" '$(TargetFramework)' == 'net48' ">
