@@ -44,6 +44,7 @@ namespace tik4net.unittests.Objects
             var missing = PublicMethods()
                 .Where(m => ProducesEntities(m.ReturnType) || m.IsGenericMethodDefinition)
                 .Where(m => !TakesMetadata(m))
+                .Where(m => !ReturnsALinkNode(m))
                 .Where(m => !IsCovered(m))
                 .Select(Describe)
                 .OrderBy(s => s, StringComparer.Ordinal)
@@ -87,6 +88,11 @@ namespace tik4net.unittests.Objects
         // caller — TikChangeTracker's snapshot and diff methods are the case this exists for.
         private static bool TakesMetadata(MethodInfo m)
             => m.GetParameters().Any(p => p.ParameterType == typeof(TikEntityMetadata));
+
+        // A TikLink node (TikLink.Of<T>()) holds only its connection, so navigating the tree reflects nothing; the node's
+        // own verbs carry the annotations, where the mapper is called.
+        private static bool ReturnsALinkNode(MethodInfo m)
+            => m.ReturnType.Namespace == "tik4net.Link" && m.ReturnType.Name.StartsWith("TikLink", StringComparison.Ordinal);
 
         private static bool IsObjectOverride(MethodInfo m)
             => m.Name == nameof(ToString) || m.Name == nameof(Equals) || m.Name == nameof(GetHashCode);

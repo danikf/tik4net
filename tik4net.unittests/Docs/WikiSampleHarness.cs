@@ -44,7 +44,7 @@ namespace tik4net.unittests.Docs
             // vocabulary there, not a shortcut around a missing member.
             "Microsoft.VisualStudio.TestTools.UnitTesting",
             "tik4net", "tik4net.Api", "tik4net.Cli", "tik4net.Connection", "tik4net.Diagnostics",
-            "tik4net.MacTelnet", "tik4net.Mndp", "tik4net.Rest", "tik4net.Ssh", "tik4net.Telnet",
+            "tik4net.Link", "tik4net.MacTelnet", "tik4net.Mndp", "tik4net.Rest", "tik4net.Ssh", "tik4net.Telnet",
             "tik4net.Testing",
             "tik4net.Winbox", "tik4net.WinboxCli", "tik4net.WinboxCliMac", "tik4net.WinboxNative",
             "tik4net.WinboxNativeMac",

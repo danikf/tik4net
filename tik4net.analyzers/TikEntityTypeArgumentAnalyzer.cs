@@ -18,10 +18,15 @@ namespace tik4net.Analyzers
     /// ("Entity class must be decorated by TikEntityAttribute attribute.") at run time.
     /// <para>
     /// Reported where a call or a method group binds the type parameter named <c>TEntity</c> of a public generic method
-    /// in the <c>tik4net.Objects</c> or <c>tik4net.Testing</c> namespaces (nested ones included) to a type that carries no
+    /// in the <c>tik4net.Objects</c>, <c>tik4net.Link</c> or <c>tik4net.Testing</c> namespaces (nested ones included) to a type that carries no
     /// <c>[TikEntity]</c>, neither itself nor — when the attribute's <c>AttributeUsage</c> says it is inherited, as it
     /// does — on a base class. An extension call on a receiver of such a type is the same call. A type parameter of the
     /// caller's own generic code is not reported: the caller's constraint is not the analyzer's to judge.
+    /// </para>
+    /// <para>
+    /// The same holds for a constructed TikLink node (<c>new TikLinkList&lt;MyDto&gt;(connection)</c>, or target-typed
+    /// <c>new(connection)</c>): a public generic type in those namespaces whose type parameter is named <c>TEntity</c>,
+    /// whose verbs throw for a type without <c>[TikEntity]</c>.
     /// </para>
     /// <para>
     /// A method that takes a <c>TikEntityMetadata</c> parameter (the <c>TikChangeTracker</c> verbs) is not reported
@@ -61,10 +66,11 @@ namespace tik4net.Analyzers
 
         /// <summary>
         /// Whether a namespace is one whose public generics the analyzer checks: <c>tik4net.Objects</c>,
-        /// <c>tik4net.Testing</c>, or one nested in either.
+        /// <c>tik4net.Link</c>, <c>tik4net.Testing</c>, or one nested in any of them.
         /// </summary>
         public static bool IsMapperNamespace(string? ns)
-            => ns != null && (IsOrIsUnder(ns, "tik4net.Objects") || IsOrIsUnder(ns, "tik4net.Testing"));
+            => ns != null && (IsOrIsUnder(ns, "tik4net.Objects") || IsOrIsUnder(ns, "tik4net.Link")
+                || IsOrIsUnder(ns, "tik4net.Testing"));
 
         private static bool IsOrIsUnder(string ns, string root)
             => ns == root || ns.StartsWith(root + ".", StringComparison.Ordinal);
@@ -84,6 +90,7 @@ namespace tik4net.Analyzers
                     OperationKind.Invocation);
                 start.RegisterOperationAction(ctx => Analyze(ctx, ((IMethodReferenceOperation)ctx.Operation).Method, mapper),
                     OperationKind.MethodReference);
+                start.RegisterOperationAction(ctx => AnalyzeCreation(ctx, mapper), OperationKind.ObjectCreation);
             });
         }
 
@@ -141,6 +148,40 @@ namespace tik4net.Analyzers
                     argument.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat), method.Name));
             }
         }
+
+        /// <summary>A TikLink node constructed over a type that is not an entity.</summary>
+        private static void AnalyzeCreation(OperationAnalysisContext context, Mapper mapper)
+        {
+            if (!(((IObjectCreationOperation)context.Operation).Type is INamedTypeSymbol type) || !type.IsGenericType
+                || !IsPublicIn(type))
+                return;
+
+            var parameters = type.OriginalDefinition.TypeParameters;
+            for (int i = 0; i < parameters.Length && i < type.TypeArguments.Length; i++)
+            {
+                if (parameters[i].Name == EntityTypeParameterName && IsReported(type.TypeArguments[i], mapper))
+                    context.ReportDiagnostic(Diagnostic.Create(Rule, CreationLocation(context.Operation.Syntax),
+                        type.TypeArguments[i].ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat), type.Name));
+            }
+        }
+
+        private static bool IsReported(ITypeSymbol argument, Mapper mapper)
+            => argument.TypeKind != TypeKind.TypeParameter && argument.TypeKind != TypeKind.Error
+               && argument.TypeKind != TypeKind.Dynamic && !IsEntity(argument, mapper.Attribute, mapper.Inherited);
+
+        private static bool IsPublicIn(INamedTypeSymbol type)
+        {
+            for (var current = type; current != null; current = current.ContainingType)
+            {
+                if (current.DeclaredAccessibility != Accessibility.Public)
+                    return false;
+            }
+            return IsMapperNamespace(type.ContainingNamespace?.ToDisplayString());
+        }
+
+        /// <summary>The type in <c>new TikLinkList&lt;Dto&gt;(c)</c>; the whole expression of a target-typed <c>new(c)</c>.</summary>
+        private static Location CreationLocation(SyntaxNode syntax)
+            => syntax is ObjectCreationExpressionSyntax creation ? creation.Type.GetLocation() : syntax.GetLocation();
 
         private static bool IsCoveredMethod(IMethodSymbol method)
         {
