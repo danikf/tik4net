@@ -109,6 +109,13 @@ namespace tik4net.Winbox
             ["/interface/pppoe-client"]      = "/ppp/pppoe-client",
             ["/interface/pptp-client"]       = "/ppp/pptp-client",
             ["/interface/sstp-client"]       = "/ppp/sstp-client",
+            // The server BINDINGS (a static interface per user, `/interface/l2tp-server` itself) are interface
+            // subtypes too: windows titled '<proto> Server Binding', each with its own typevalue.
+            ["/interface/l2tp-server"]       = "/ppp/l2tp-server-binding",
+            ["/interface/ovpn-server"]       = "/ppp/ovpn-server-binding",
+            ["/interface/pppoe-server"]      = "/ppp/pppoe-server-binding",
+            ["/interface/pptp-server"]       = "/ppp/pptp-server-binding",
+            ["/interface/sstp-server"]       = "/ppp/sstp-server-binding",
             ["/interface/l2tp-server/server"]  = "/ppp/l2tp-server",     // singleton
             ["/interface/ovpn-server/server"]  = "/ppp/ovpn-server",
             ["/interface/pppoe-server/server"] = "/ppp/pppoe-service",

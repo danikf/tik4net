@@ -6,7 +6,7 @@ namespace tik4net.Objects.Interface
     /// <summary>
     /// /interface
     /// </summary>
-    [TikEntity("/interface", IncludeCliStats = true)]
+    [TikEntity("/interface", IncludeCliStats = true, SupportedOperations = TikEntityOperations.Set)]
     public class Interface
     {
         /// <summary>

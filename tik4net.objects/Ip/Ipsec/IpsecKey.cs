@@ -12,7 +12,7 @@ namespace tik4net.Objects.Ip.Ipsec
     /// Supports the <c>rsa-key</c> and <c>rsa-signature-hybrid</c> authentication methods
     /// in <c>/ip/ipsec/identity</c>.
     /// </summary>
-    [TikEntity("/ip/ipsec/key/rsa", MinRouterOs = "7")]
+    [TikEntity("/ip/ipsec/key/rsa", MinRouterOs = "7", SupportedOperations = TikEntityOperations.Set | TikEntityOperations.Remove)]
     public class IpsecKey
     {
         /// <summary>.id — primary key of row</summary>

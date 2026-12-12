@@ -272,6 +272,80 @@ namespace tik4net.integrationtests
         }
 
         [TestMethod]
+        [SafeInParallelLegs]
+        public void TheInspectorAgreesWithEveryOrderedAndSingletonDeclaration()
+        {
+            // The two shape flags, on EVERY menu entity — not only the narrowed ones: a menu left at the
+            // default `All` still declares IsOrdered and IsSingleton, and TikLink derives a node's return type
+            // from both, so a wrong one is a binary break once the tree ships. Six ordered menus (bridge port,
+            // wireguard peers, wireless access-list and channels, hotspot ip-binding, /radius) were declared
+            // unordered until this test existed.
+            //   IsOrdered   ⇔ the menu has a `move` command.
+            //   IsSingleton ⇔ the menu's `set` has no `numbers` argument (a list's set addresses a row, a
+            //                 singleton's has none to address). A menu without `set` is not decided here.
+            // Measured with /console/inspect (RouterOS 7): one call per question, where Tab completion needs a
+            // terminal round trip per menu and answers a lone argument inline instead of listing it.
+            var type = ResolveConnectionType();
+            if (!(type == TikConnectionType.Api || type == TikConnectionType.ApiSsl
+                  || type == TikConnectionType.Rest || type == TikConnectionType.RestSsl))
+            {
+                Assert.Inconclusive($"/console/inspect answers rows on the API and REST transports; '{type}' is "
+                                  + "measured by them, the router being the same.");
+                return;
+            }
+            if (GetMikrotikVersion().Major < 7)
+            {
+                Assert.Inconclusive("/console/inspect is RouterOS 7's; the declarations describe RouterOS 7.");
+                return;
+            }
+
+            var offenders = new List<string>();
+            var skipped = new List<string>();
+
+            foreach (var entity in MenuEntities())
+            {
+                string inspectPath = string.Join(",", entity.Path.Trim('/').Split('/'));
+                List<string> commands = InspectChildren(inspectPath, "cmd");
+                if (commands.Count == 0)
+                {
+                    skipped.Add(entity.Path + " (no commands - menu absent on this router?)");
+                    continue;
+                }
+
+                bool ordered = commands.Contains("move");
+                if (ordered != entity.Attribute.IsOrdered)
+                    offenders.Add($"{entity.Name} ({entity.Path}): IsOrdered = {entity.Attribute.IsOrdered}, "
+                                + $"router {(ordered ? "has" : "has no")} 'move'");
+
+                if (!commands.Contains("set"))
+                    continue;
+                bool singleton = !InspectChildren(inspectPath + ",set", "arg").Contains("numbers");
+                if (singleton != entity.Attribute.IsSingleton)
+                    offenders.Add($"{entity.Name} ({entity.Path}): IsSingleton = {entity.Attribute.IsSingleton}, "
+                                + $"router's 'set' {(singleton ? "has no" : "has a")} 'numbers' argument");
+            }
+
+            if (skipped.Count == MenuEntities().Count())
+                Assert.Inconclusive("Every menu was skipped:" + Environment.NewLine + string.Join(Environment.NewLine, skipped));
+            Assert.AreEqual(0, offenders.Count,
+                "IsOrdered / IsSingleton disagree with the router's /console/inspect. Fix the declaration on the entity:"
+                + Environment.NewLine + string.Join(Environment.NewLine, offenders));
+        }
+
+        /// <summary>The names of <paramref name="path"/>'s children of one node type (<c>cmd</c>, <c>dir</c>, <c>arg</c>).</summary>
+        private List<string> InspectChildren(string path, string nodeType)
+        {
+            var command = Connection.CreateCommand("/console/inspect",
+                Connection.CreateParameter("request", "child", TikCommandParameterFormat.NameValue),
+                Connection.CreateParameter("path", path, TikCommandParameterFormat.NameValue));
+            return command.ExecuteList()
+                .Where(r => r.GetResponseFieldOrDefault("type", "") == "child"
+                         && r.GetResponseFieldOrDefault("node-type", "") == nodeType)
+                .Select(r => r.GetResponseField("name"))
+                .ToList();
+        }
+
+        [TestMethod]
         public void AnExecutionProbeAgreesWithEveryNarrowedDeclaration()
         {
             // The arbiter on the transports that have no completion. A verb that does not exist answers
@@ -475,6 +549,19 @@ namespace tik4net.integrationtests
                                   ? x.Attribute.EntityPath
                                   : "/" + x.Attribute.EntityPath,
                               x.Attribute.SupportedOperations))
+                .OrderBy(x => x.Item2, StringComparer.Ordinal);
+
+        /// <summary>Every mapped entity that is a menu with rows (<c>LoadCommand</c> not empty), narrowed or not.</summary>
+        private static IEnumerable<(string Name, string Path, TikEntityAttribute Attribute)> MenuEntities()
+            => typeof(TikEntityAttribute).Assembly.GetTypes()
+                .Where(t => t.IsClass && t.IsPublic)
+                .Select(t => new { Type = t, Attribute = t.GetCustomAttribute<TikEntityAttribute>(false) })
+                .Where(x => x.Attribute != null && !string.IsNullOrEmpty(x.Attribute.LoadCommand))
+                .Select(x => (x.Type.Name,
+                              x.Attribute.EntityPath.StartsWith("/", StringComparison.Ordinal)
+                                  ? x.Attribute.EntityPath
+                                  : "/" + x.Attribute.EntityPath,
+                              x.Attribute))
                 .OrderBy(x => x.Item2, StringComparer.Ordinal);
 
         private static void AssertAgreement(IList<string> offenders, IList<string> skipped, string mechanism)

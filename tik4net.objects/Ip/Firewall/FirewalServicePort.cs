@@ -6,7 +6,7 @@ namespace tik4net.Objects.Ip.Firewall
     /// <summary>
     /// /ip/firewall/address-list
     /// </summary>
-    [TikEntity("/ip/firewall/service-port")]
+    [TikEntity("/ip/firewall/service-port", SupportedOperations = TikEntityOperations.Set)]
     public class FirewalServicePort
     {
         /// <summary>

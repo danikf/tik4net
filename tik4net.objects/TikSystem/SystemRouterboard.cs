@@ -9,9 +9,11 @@ namespace tik4net.Objects.TikSystem
 	/// does not exist on the CHR the test suite runs against (<c>/system/routerboard/print</c> there
 	/// answers <i>no such command or directory (routerboard)</i>, which is why
 	/// <c>EntityOperationMatrixTest</c> skips this entity rather than failing).
+	/// The menu has one row (measured on an RB4011, 7.24.5), so it is a singleton: read it with
+	/// <see cref="TikConnectionExtensions.LoadSingle{TEntity}(ITikConnection, ITikCommandParameter[])"/>.
 	/// </para>
 	/// </summary>
-	[TikEntity("/system/routerboard", SupportedOperations = TikEntityOperations.None)]
+	[TikEntity("/system/routerboard", IsSingleton = true, SupportedOperations = TikEntityOperations.None)]
 	public class SystemRouterboard
 	{
 		/// <summary>
