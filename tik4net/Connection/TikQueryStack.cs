@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using tik4net.WireTextFormats;
 
 namespace tik4net.Connection
 {
@@ -58,7 +59,12 @@ namespace tik4net.Connection
             // existence (?name) vs equality (?name=value)
             if (string.IsNullOrEmpty(value))
                 return has && !string.IsNullOrEmpty(v);
-            return has && string.Equals(v, value, StringComparison.Ordinal);
+            return has && (string.Equals(v, value, StringComparison.Ordinal) || SameBoolean(v, value));
         }
+
+        // The router takes yes/no for every boolean and prints most as true/false, and its query matches either spelling
+        // (?disabled=yes selects the rows it prints disabled=true, 7.25.3 and 6.49.21), so one evaluated here does too.
+        private static bool SameBoolean(string? printed, string? asked)
+            => TikBoolText.TryParse(printed, out bool a) && TikBoolText.TryParse(asked, out bool b) && a == b;
     }
 }
