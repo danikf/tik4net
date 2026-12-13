@@ -279,7 +279,8 @@ namespace tik4net.unittests
             ITikCommand cmd = conn.CreateCommand("/ip/address/print");
             var run = cmd.ExecuteWithCallbackAsync(re => received.Add(re.GetResponseField("address")));
 
-            Assert.IsTrue(run.Wait(TimeSpan.FromSeconds(3)), "Async callbacks not delivered in time.");
+            Assert.IsTrue(run.Ended(TimeSpan.FromSeconds(3)), "Async callbacks not delivered in time.");
+            Assert.IsNull(run.Error());
             CollectionAssert.AreEqual(new[] { "10.0.0.1/24", "10.0.0.2/24" }, received);
         }
     }

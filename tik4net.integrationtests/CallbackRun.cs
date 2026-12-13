@@ -36,17 +36,12 @@ namespace tik4net.integrationtests
         }
 
         /// <summary>Waits until the run has ended by itself; false when it is still running after <paramref name="timeout"/>.</summary>
-        internal bool Ended(TimeSpan timeout)
-        {
-            try
-            {
-                return Task.Wait(timeout);
-            }
-            catch (AggregateException)
-            {
-                return true;   // faulted or cancelled: it has ended
-            }
-        }
+        /// <remarks>
+        /// Polls <see cref="System.Threading.Tasks.Task.IsCompleted"/> rather than blocking in <c>Task.Wait</c>: a run's
+        /// task runs its continuations asynchronously, and on .NET Framework that wakes a blocked <c>Wait</c> through the
+        /// thread pool too, which can be starved for seconds. A faulted or cancelled run has ended as well.
+        /// </remarks>
+        internal bool Ended(TimeSpan timeout) => SpinWait.SpinUntil(() => Task.IsCompleted, timeout);
 
         public void Dispose()
         {
