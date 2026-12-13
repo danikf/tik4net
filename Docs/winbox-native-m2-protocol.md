@@ -546,6 +546,20 @@ where the column really is the right answer, and it is also the only map a stand
 size on whatever transport is under test; the catalog scoping and the encode are pinned router-free by
 `WinboxJgActionFieldTests`.
 
+### 25.3 Reboot and shutdown answer before the router goes down
+
+`/system/reboot` and `/system/shutdown` are actions on the system handler `[24]`, cmd 5 and cmd 6
+(`WinboxHandlerMap`). The router answers the request with a reply frame before it closes the socket, so the
+command reads as a success like any other action:
+
+```
+>> M2 0xFF0001=u32[]:[24] 0xFF0002=u32[]:[0,8] 0xFF0005=bool:True 0xFF0006=u8:1 0xFF0007=u32:5
+<< M2 0xFF0001=u32[]:[0,8] 0xFF0002=u32[]:[24] 0xFF001C=str[]:[msg-proxy-7.25.3] 0xFF0003=u8:2 0xFF0006=u8:1
+```
+
+Measured on 7.25.3 (2026-12-13), the reboot through the library: the reply came at once, the router was unreachable a
+second later and answered again after about 20 s.
+
 ---
 
 ## 26. Enum maps can nest under wrappers, and "not set" is an absent field

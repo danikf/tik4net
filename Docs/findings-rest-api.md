@@ -289,6 +289,9 @@ POST /rest/console/inspect/print                  → 400 {"detail":"no such com
 POST /rest/console/inspect {"request":"child","path":"ip,route,add"}  → the argument rows
 ```
 
+`POST /rest/system/reboot {}` answers `200 []` at once (12 ms on 7.25.3, 2026-12-13), and the router goes down about
+a second later: the answer is sent before the reboot, so the command reads as a success like any other.
+
 `debug` is accepted, but the row is only written if `/system/logging` lets it through (not on a default
 configuration) — `200` with nothing in the log is correct router behaviour, not a silent failure.
 

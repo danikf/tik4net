@@ -1230,9 +1230,22 @@ question and no prompt, and waits:
 `n` answers `action cancelled` and the prompt returns; the router does not go down. The line break that ends the
 command line does not answer the question: the console still waits for the key after it. Measured over Telnet on
 6.49.21, 7.21.5 and 7.25.3 (2026-12-13), the same text byte for byte; the uptime read after it showed no reboot.
-A read that waits for the shell prompt therefore runs to its receive deadline on either command. The question has the
-choice-list shape `CliPromptText.EndsWithKeyQuestion` already recognises after a control key (`[y/N]` with the
-trailing `: `).
+
+`y` answers with one line and a cursor save and restore, and the router closes the session about 30 ms later:
+
+```
+y\r\nsystem will reboot shortly\r\n\e7\e8          → EOF
+```
+
+Measured over Telnet on 7.25.3 (2026-12-13), by hand and through the library; the router was unreachable a second
+later and answered again after about 15 s.
+
+No prompt follows the question until it is answered, so a read that waits for one runs to its receive deadline. For
+these two commands, built by the library, the CLI layer ends the read on the question after the command's echo, types
+`y` with no Enter, and takes the session ending as the command carried out (`CliConfirmedCommands`,
+`CliConsole.SendConfirmedCommandAsync`); a prompt coming back instead is the router refusing it. A raw command is sent as
+written and its question is left to the caller. The question has the choice-list shape
+`CliPromptText.EndsWithQuestion` matches (`[y/N]` with the trailing `: `), the same as a control key's.
 
 ---
 
