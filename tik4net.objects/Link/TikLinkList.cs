@@ -12,7 +12,7 @@ namespace tik4net.Link
     /// The update pattern is load, set properties, <see cref="Save"/> — with change tracking it sends what changed.
     /// </summary>
     /// <remarks>
-    /// <see cref="TikLink.Of{TEntity}"/> returns this type for any entity; a verb the entity's menu does not offer
+    /// <see cref="TikLink.OfList{TEntity}"/> returns this type for any entity that is not a singleton; a verb the entity's menu does not offer
     /// (its <c>SupportedOperations</c>) is refused when called, as by the mapper.
     /// </remarks>
     /// <typeparam name="TEntity">The entity of the menu.</typeparam>

@@ -89,7 +89,7 @@ namespace tik4net.unittests.Objects
         private static bool TakesMetadata(MethodInfo m)
             => m.GetParameters().Any(p => p.ParameterType == typeof(TikEntityMetadata));
 
-        // A TikLink node (TikLink.Of<T>()) holds only its connection, so navigating the tree reflects nothing; the node's
+        // A TikLink node holds only its connection, so navigating the tree reflects nothing; the node's
         // own verbs carry the annotations, where the mapper is called.
         private static bool ReturnsALinkNode(MethodInfo m)
             => m.ReturnType.Namespace == "tik4net.Link" && m.ReturnType.Name.StartsWith("TikLink", StringComparison.Ordinal);

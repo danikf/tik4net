@@ -1,4 +1,4 @@
-// TikLinkNodeTests.cs — the TikLink node types (TikLink v4 §3, §5): each verb is one call of the mapper verb of the same
+// TikLinkNodeTests.cs — the TikLink node types: each verb is one call of the mapper verb of the same
 // name, so the questions are whether the surface is the mapper's (names, parameters, defaults, order, async twins) and
 // whether a node sends the router exactly what the mapper sends.
 
@@ -14,6 +14,7 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Link;
 using tik4net.Objects;
+using tik4net.Objects.Ip;
 using tik4net.Objects.Ip.Firewall;
 using tik4net.Objects.TikSystem;
 using tik4net.Testing;
@@ -26,6 +27,7 @@ namespace tik4net.unittests.Objects
         private static readonly Type[] VerbNodes =
         {
             typeof(TikLinkReadOnlyList<>), typeof(TikLinkDeletableList<>), typeof(TikLinkList<>), typeof(TikLinkOrderedList<>),
+            typeof(TikLinkSettableList<>),
             typeof(TikLinkReadOnlySingleton<>), typeof(TikLinkSingleton<>),
         };
 
@@ -38,14 +40,15 @@ namespace tik4net.unittests.Objects
         [TestMethod]
         public void EachNodeDeclaresExactlyTheVerbsOfTheDesign()
         {
-            // §5: no collection verbs, no DeleteAll, no filtered delete (D-9, D-10); each verb with its async twin
-            // except CreateMerge, which builds an object.
+            // No collection verbs, no DeleteAll, no filtered delete: a bulk write is the caller's loop over rows it has
+            // loaded. Each verb with its async twin except CreateMerge, which builds an object.
             var expected = new Dictionary<Type, string[]>
             {
                 [typeof(TikLinkReadOnlyList<>)] = new[] { "LoadAll", "LoadById", "LoadByName", "LoadList", "LoadSingle", "LoadSingleOrDefault" },
                 [typeof(TikLinkDeletableList<>)] = new[] { "Delete", "DeleteById" },
                 [typeof(TikLinkList<>)] = new[] { "CreateMerge", "Save", "SaveListDifferences" },
                 [typeof(TikLinkOrderedList<>)] = new[] { "Move", "MoveToEnd" },
+                [typeof(TikLinkSettableList<>)] = new[] { "Save" },
                 [typeof(TikLinkReadOnlySingleton<>)] = new[] { "LoadSingle" },
                 [typeof(TikLinkSingleton<>)] = new[] { "Save" },
             };
@@ -110,7 +113,8 @@ namespace tik4net.unittests.Objects
         [TestMethod]
         public void TheOnlyPublicMemberBesidesTheVerbsIsInnerConnection()
         {
-            // D-13: a child named Connection (/ip/firewall/connection) must resolve to the child.
+            // The connection is InnerConnection, not Connection: a child named Connection (/ip/firewall/connection)
+            // must resolve to the child.
             foreach (var node in AllNodes)
             {
                 var properties = node.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name).ToArray();
@@ -125,9 +129,10 @@ namespace tik4net.unittests.Objects
             Assert.AreEqual(typeof(TikLinkReadOnlyList<>), typeof(TikLinkDeletableList<>).BaseType!.GetGenericTypeDefinition());
             Assert.AreEqual(typeof(TikLinkDeletableList<>), typeof(TikLinkList<>).BaseType!.GetGenericTypeDefinition());
             Assert.AreEqual(typeof(TikLinkList<>), typeof(TikLinkOrderedList<>).BaseType!.GetGenericTypeDefinition());
+            Assert.AreEqual(typeof(TikLinkReadOnlyList<>), typeof(TikLinkSettableList<>).BaseType!.GetGenericTypeDefinition());
             Assert.AreEqual(typeof(TikLinkReadOnlySingleton<>), typeof(TikLinkSingleton<>).BaseType!.GetGenericTypeDefinition());
             Assert.IsTrue(typeof(TikLinkMenu).IsAbstract);
-            foreach (var leaf in new[] { typeof(TikLink), typeof(TikLinkOrderedList<>), typeof(TikLinkSingleton<>), typeof(TikLinkCommand<>), typeof(TikLinkCommand) })
+            foreach (var leaf in new[] { typeof(TikLink), typeof(TikLinkOrderedList<>), typeof(TikLinkSettableList<>), typeof(TikLinkSingleton<>), typeof(TikLinkCommand<>), typeof(TikLinkCommand) })
                 Assert.IsTrue(leaf.IsSealed, leaf.Name);
         }
 
@@ -158,6 +163,7 @@ namespace tik4net.unittests.Objects
             Assert.ThrowsException<ArgumentNullException>(() => new TikLinkDeletableList<FirewallConnection>(null!));
             Assert.ThrowsException<ArgumentNullException>(() => new TikLinkList<FirewallAddressList>(null!));
             Assert.ThrowsException<ArgumentNullException>(() => new TikLinkOrderedList<FirewallFilter>(null!));
+            Assert.ThrowsException<ArgumentNullException>(() => new TikLinkSettableList<IpService>(null!));
             Assert.ThrowsException<ArgumentNullException>(() => new TikLinkReadOnlySingleton<SystemIdentity>(null!));
             Assert.ThrowsException<ArgumentNullException>(() => new TikLinkSingleton<SystemIdentity>(null!));
             Assert.ThrowsException<ArgumentNullException>(() => new TikLinkCommand<Log>(null!));
@@ -166,14 +172,56 @@ namespace tik4net.unittests.Objects
         }
 
         [TestMethod]
-        public void LinkIsARootOverTheSameConnection_AndOfIsAListOverIt()
+        public void LinkIsARootOverTheSameConnection_AndEachOfIsItsShapeOverIt()
         {
             var fake = new TikFakeConnection();
 
             Assert.AreSame(fake, fake.Link.InnerConnection);
-            Assert.AreSame(fake, fake.Link.Of<FirewallAddressList>().InnerConnection);
-            Assert.IsInstanceOfType(fake.Link.Of<FirewallAddressList>(), typeof(TikLinkList<FirewallAddressList>));
+            Assert.AreSame(fake, fake.Link.OfList<FirewallAddressList>().InnerConnection);
+            Assert.IsInstanceOfType(fake.Link.OfList<FirewallAddressList>(), typeof(TikLinkList<FirewallAddressList>));
+            Assert.IsInstanceOfType(fake.Link.OfOrderedList<FirewallFilter>(), typeof(TikLinkOrderedList<FirewallFilter>));
+            Assert.IsInstanceOfType(fake.Link.OfSingle<SystemIdentity>(), typeof(TikLinkSingleton<SystemIdentity>));
+            Assert.AreSame(fake, fake.Link.OfSingle<SystemIdentity>().InnerConnection);
             Assert.AreEqual("/system/reboot", new TikLinkCommand(fake, "/system/reboot").CommandPath);
+        }
+
+        [TestMethod]
+        public void AnOfOfTheWrongShapeIsRefusedAtTheCall()
+        {
+            // The entity's attributes decide the shape; a mismatch is a programming error, refused before anything is sent.
+            var fake = new TikFakeConnection();
+
+            StringAssert.Contains(Assert.ThrowsException<InvalidOperationException>(() => fake.Link.OfList<SystemIdentity>()).Message, "OfSingle");
+            StringAssert.Contains(Assert.ThrowsException<InvalidOperationException>(() => fake.Link.OfOrderedList<SystemIdentity>()).Message, "OfSingle");
+            StringAssert.Contains(Assert.ThrowsException<InvalidOperationException>(() => fake.Link.OfOrderedList<FirewallAddressList>()).Message, "not ordered");
+            StringAssert.Contains(Assert.ThrowsException<InvalidOperationException>(() => fake.Link.OfSingle<FirewallAddressList>()).Message, "OfList");
+            Assert.AreEqual(0, fake.SentCommands.Count);
+        }
+
+        [TestMethod]
+        public void ASettableListUpdatesAsTheMapperDoes_AndAnAddIsRefusedAsByTheMapper()
+        {
+            TikFakeConnection Services() => new TikFakeConnection().WithEntities(new IpService { Port = 8728 }.WithId("*7"))
+                .WithNonQuery(rows => rows.First().EndsWith("/set", StringComparison.Ordinal))
+                .WithNonQuery(rows => rows.First().EndsWith("/unset", StringComparison.Ordinal));
+
+            var mapperRouter = Services();
+            var mapperRow = mapperRouter.LoadById<IpService>("*7");
+            mapperRow.Port = 18728;
+            mapperRouter.Save(mapperRow);
+
+            var linkRouter = Services();
+            var node = linkRouter.Link.Ip.Service;
+            var linkRow = node.LoadById("*7");
+            linkRow.Port = 18728;
+            node.Save(linkRow);
+
+            Assert.AreEqual(Conversation(mapperRouter), Conversation(linkRouter));
+
+            var fresh = new IpService { Port = 1 };
+            var viaMapper = Assert.ThrowsException<InvalidOperationException>(() => new TikFakeConnection().Save(fresh));
+            var viaLink = Assert.ThrowsException<InvalidOperationException>(() => new TikFakeConnection().Link.Ip.Service.Save(fresh));
+            Assert.AreEqual(viaMapper.Message, viaLink.Message);
         }
 
         // ── What a node sends: the mapper's conversation ───────────────────────
@@ -230,15 +278,15 @@ namespace tik4net.unittests.Objects
         [TestMethod]
         public void Reads()
         {
-            AssertSameConversation(c => c.LoadAll<FirewallAddressList>(), l => l.Of<FirewallAddressList>().LoadAll());
-            AssertSameConversation(c => c.LoadList<FirewallAddressList>(), l => l.Of<FirewallAddressList>().LoadList());
+            AssertSameConversation(c => c.LoadAll<FirewallAddressList>(), l => l.OfList<FirewallAddressList>().LoadAll());
+            AssertSameConversation(c => c.LoadList<FirewallAddressList>(), l => l.OfList<FirewallAddressList>().LoadList());
             AssertSameConversation(c => c.LoadList<FirewallAddressList>(a => a.Comment == "bad actor"),
-                l => l.Of<FirewallAddressList>().LoadList(a => a.Comment == "bad actor"));
-            AssertSameConversation(c => c.LoadById<FirewallAddressList>("*2"), l => l.Of<FirewallAddressList>().LoadById("*2"));
+                l => l.OfList<FirewallAddressList>().LoadList(a => a.Comment == "bad actor"));
+            AssertSameConversation(c => c.LoadById<FirewallAddressList>("*2"), l => l.OfList<FirewallAddressList>().LoadById("*2"));
             AssertSameConversation(c => c.LoadSingle<FirewallAddressList>(a => a.Address == "10.0.0.1"),
-                l => l.Of<FirewallAddressList>().LoadSingle(a => a.Address == "10.0.0.1"));
+                l => l.OfList<FirewallAddressList>().LoadSingle(a => a.Address == "10.0.0.1"));
             AssertSameConversation(c => c.LoadSingleOrDefault<FirewallAddressList>(a => a.Address == "10.9.9.9"),
-                l => l.Of<FirewallAddressList>().LoadSingleOrDefault(a => a.Address == "10.9.9.9"));
+                l => l.OfList<FirewallAddressList>().LoadSingleOrDefault(a => a.Address == "10.9.9.9"));
             AssertSameConversation(c => c.LoadSingle<SystemIdentity>(), l => l.System.Identity.LoadSingle());
         }
 
@@ -280,9 +328,9 @@ namespace tik4net.unittests.Objects
         public void AsyncWrites()
         {
             AssertSameConversation(c => { c.Save(new FirewallAddressList { List = ListName, Address = "10.0.0.3" }); return null; },
-                l => l.Of<FirewallAddressList>().SaveAsync(new FirewallAddressList { List = ListName, Address = "10.0.0.3" }));
+                l => l.OfList<FirewallAddressList>().SaveAsync(new FirewallAddressList { List = ListName, Address = "10.0.0.3" }));
             AssertSameConversation(c => { c.DeleteById<FirewallAddressList>("*2"); return null; },
-                l => l.Of<FirewallAddressList>().DeleteByIdAsync("*2"));
+                l => l.OfList<FirewallAddressList>().DeleteByIdAsync("*2"));
             AssertSameConversation(
                 c => { var rows = c.LoadAll<FirewallFilter>(); c.MoveToEnd(rows[0]); return null; },
                 l => { var filter = l.Ip.Firewall.Filter; return filter.MoveToEndAsync(filter.LoadAll()[0]); });
@@ -293,10 +341,10 @@ namespace tik4net.unittests.Objects
         {
             // Of<T>() is a full list for any entity; the mapper's fail-closed check refuses what the menu lacks.
             var fake = new TikFakeConnection().WithEntities(new FirewallConnection().WithId("*1"));
-            var row = fake.Link.Of<FirewallConnection>().LoadAll().Single();
+            var row = fake.Link.OfList<FirewallConnection>().LoadAll().Single();
 
             var viaMapper = Assert.ThrowsException<InvalidOperationException>(() => fake.Save(row));
-            var viaLink = Assert.ThrowsException<InvalidOperationException>(() => fake.Link.Of<FirewallConnection>().Save(row));
+            var viaLink = Assert.ThrowsException<InvalidOperationException>(() => fake.Link.OfList<FirewallConnection>().Save(row));
             Assert.AreEqual(viaMapper.Message, viaLink.Message);
         }
 

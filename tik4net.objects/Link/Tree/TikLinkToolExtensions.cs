@@ -1,4 +1,4 @@
-// The /tool branch of the TikLink tree (TikLink v4 §4). Hand-maintained; LinkTreeTests holds it to the entities'
+// The /tool branch of the TikLink tree (ARCHITECTURE rule 13). Hand-maintained; LinkTreeTests holds it to the entities'
 // [TikEntity] attributes and Docs/link-tree.md records it.
 
 using System;
@@ -150,8 +150,7 @@ namespace tik4net.Link
             [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IAsyncEnumerable<ToolPing> StreamAsync(string address, CancellationToken cancellationToken = default(CancellationToken))
-                => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolPing>(ping.InnerConnection, cancellationToken,
-                    ping.InnerConnection.CreateParameter("address", address, TikCommandParameterFormat.NameValue));
+                => ping.InnerConnection.PingStreamAsync(address, cancellationToken);
 
             /// <summary>Pings <paramref name="address"/> <paramref name="count"/> times, one row per echo as it arrives.</summary>
             /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
@@ -162,9 +161,7 @@ namespace tik4net.Link
             [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IAsyncEnumerable<ToolPing> StreamAsync(string address, int count, CancellationToken cancellationToken = default(CancellationToken))
-                => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolPing>(ping.InnerConnection, cancellationToken,
-                    ping.InnerConnection.CreateParameter("address", address, TikCommandParameterFormat.NameValue),
-                    ping.InnerConnection.CreateParameter("count", count.ToString(CultureInfo.InvariantCulture), TikCommandParameterFormat.NameValue));
+                => ping.InnerConnection.PingStreamAsync(address, count, cancellationToken);
 #endif
         }
 
@@ -199,8 +196,7 @@ namespace tik4net.Link
             [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IAsyncEnumerable<ToolTraceroute> StreamAsync(string address, CancellationToken cancellationToken = default(CancellationToken))
-                => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolTraceroute>(traceroute.InnerConnection, cancellationToken,
-                    traceroute.InnerConnection.CreateParameter("address", address, TikCommandParameterFormat.NameValue));
+                => traceroute.InnerConnection.TracerouteStreamAsync(address, cancellationToken);
 #endif
         }
 
@@ -234,8 +230,7 @@ namespace tik4net.Link
             [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IAsyncEnumerable<ToolTorch> StreamAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
-                => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolTorch>(torch.InnerConnection, cancellationToken,
-                    torch.InnerConnection.CreateParameter("interface", interfaceName, TikCommandParameterFormat.NameValue));
+                => torch.InnerConnection.TorchStreamAsync(interfaceName, cancellationToken);
 #endif
         }
 

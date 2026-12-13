@@ -140,6 +140,27 @@ namespace tik4net.Objects.Tool
             return CollectAsync(connection, InterfaceParameter(connection, interfaceName), duration, cancellationToken);
         }
 
+#if NET8_0_OR_GREATER
+        /// <summary>
+        /// Runs torch on <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, each row as the
+        /// router sends it. net10.0 only; needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <remarks>Nothing is sent until the enumeration starts, and leaving the loop or cancelling
+        /// <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="interfaceName">The interface to watch.</param>
+        /// <param name="cancellationToken">Stops the torch.</param>
+        /// <exception cref="ArgumentException"><paramref name="interfaceName"/> is <see langword="null"/> or empty.</exception>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static IAsyncEnumerable<ToolTorch> TorchStreamAsync(this ITikConnection connection, string interfaceName,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return TikConnectionAsyncExtensions.LoadMonitorAsync<ToolTorch>(connection, cancellationToken,
+                InterfaceParameter(connection, interfaceName));
+        }
+#endif
+
         private static async Task<IList<ToolTorch>> CollectAsync(ITikConnection connection, ITikCommandParameter parameter,
             TimeSpan duration, CancellationToken cancellationToken)
         {

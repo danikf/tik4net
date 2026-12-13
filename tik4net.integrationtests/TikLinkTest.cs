@@ -1,4 +1,4 @@
-// TikLinkTest.cs — the TikLink menu tree against a live router, on every transport (TikLink v4 §8.7).
+// TikLinkTest.cs — the TikLink menu tree against a live router, on every transport.
 //
 // What a node sends is pinned router-free: each verb is one call of the mapper verb of the same name
 // (tik4net.unittests TikLinkNodeTests, TikLinkCommandTests), and the tree is held to the entities' attributes

@@ -89,7 +89,7 @@ namespace tik4net.Objects
         /// Runs the entity's command as a monitor and streams each row as the router sends it, until the command ends by
         /// itself or <paramref name="cancellationToken"/> stops it (ping without a count, torch and the monitors never end):
         /// the typed form of <see cref="TikCommandStreamingExtensions.ExecuteMonitorAsync"/>. Each row is tracked like any
-        /// loaded entity. Behind the TikLink commands' <c>StreamAsync</c>.
+        /// loaded entity. Behind the entity helpers' <c>…StreamAsync</c> (<c>PingStreamAsync</c>, <c>TorchStreamAsync</c>, …).
         /// </summary>
         /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
         internal static IAsyncEnumerable<TEntity> LoadMonitorAsync<TEntity>(ITikConnection connection,

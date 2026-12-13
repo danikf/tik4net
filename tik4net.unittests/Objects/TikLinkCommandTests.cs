@@ -1,5 +1,5 @@
-// TikLinkCommandTests.cs — the verbs of the TikLink command nodes (TikLink v4 §6): Execute and ExecuteAsync forward to the
-// entity's helper in the mapper, so each sends what the helper sends; StreamAsync (net10.0) runs the command as a monitor.
+// TikLinkCommandTests.cs — the verbs of the TikLink command nodes: Execute, ExecuteAsync and StreamAsync forward to the
+// entity's helper in the mapper, so each sends what the helper sends (StreamAsync is net10.0 and runs the command as a monitor).
 
 #nullable enable
 
@@ -186,6 +186,46 @@ namespace tik4net.unittests.Objects
             var pppoe = Answering("/interface/pppoe-client/monitor", Row("status", "connected"));
             await ToListAsync(pppoe.Link.Interface.PppoeClient.Monitor.StreamAsync("pppoe-out1"));
             CollectionAssert.AreEqual(new[] { "/interface/pppoe-client/monitor", "=numbers=pppoe-out1" }, pppoe.SentCommands.Single().ToArray());
+        }
+
+        /// <summary>Streams the mapper's helper and the node's verb on one router and compares what each sent and got.</summary>
+        private static async Task AssertStreamsAsTheHelper<T>(TikFakeConnection fake, Func<ITikConnection, IAsyncEnumerable<T>> helper,
+            Func<TikLink, IAsyncEnumerable<T>> verb)
+        {
+            var expected = Rows(await ToListAsync(helper(fake)));
+            var actual = Rows(await ToListAsync(verb(fake.Link)));
+
+            Assert.AreEqual(2, fake.SentCommands.Count, "one command each");
+            CollectionAssert.AreEqual(fake.SentCommands[0], fake.SentCommands[1]);
+            Assert.AreEqual(expected, actual);
+        }
+
+        [TestMethod]
+        public async Task StreamAsyncStreamsWhatTheMapperHelperStreams()
+        {
+            await AssertStreamsAsTheHelper(Answering("/ping", Row("host", "192.0.2.1", "time", "1ms")),
+                c => c.PingStreamAsync("192.0.2.1"), l => l.Tool.Ping.StreamAsync("192.0.2.1"));
+            await AssertStreamsAsTheHelper(Answering("/ping", Row("host", "192.0.2.1", "time", "1ms")),
+                c => c.PingStreamAsync("192.0.2.1", 1), l => l.Tool.Ping.StreamAsync("192.0.2.1", 1));
+            await AssertStreamsAsTheHelper(Answering("/tool/traceroute", Row("address", "192.0.2.1")),
+                c => c.TracerouteStreamAsync("192.0.2.1"), l => l.Tool.Traceroute.StreamAsync("192.0.2.1"));
+            await AssertStreamsAsTheHelper(Answering("/tool/torch", Row("tx", "1000")),
+                c => c.TorchStreamAsync("ether1"), l => l.Tool.Torch.StreamAsync("ether1"));
+            await AssertStreamsAsTheHelper(Answering("/interface/ethernet/monitor", Row("name", "ether1")),
+                c => c.EthernetMonitorStreamAsync("ether1"), l => l.Interface.Ethernet.Monitor.StreamAsync("ether1"));
+            await AssertStreamsAsTheHelper(Answering("/interface/monitor-traffic", Row("name", "ether1")),
+                c => c.InterfaceMonitorTrafficStreamAsync("ether1"), l => l.Interface.MonitorTraffic.StreamAsync("ether1"));
+            await AssertStreamsAsTheHelper(Answering("/interface/pppoe-client/monitor", Row("status", "connected")),
+                c => c.InterfacePppoeClientMonitorStreamAsync("pppoe-out1"), l => l.Interface.PppoeClient.Monitor.StreamAsync("pppoe-out1"));
+        }
+
+        [TestMethod]
+        public void TorchStreamAsyncRefusesAMissingInterfaceBeforeSendingAnything()
+        {
+            var fake = new TikFakeConnection();
+            Assert.ThrowsException<ArgumentException>(() => fake.TorchStreamAsync(""));
+            Assert.ThrowsException<ArgumentException>(() => fake.Link.Tool.Torch.StreamAsync(""));
+            Assert.AreEqual(0, fake.SentCommands.Count);
         }
 
         [TestMethod]

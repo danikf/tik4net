@@ -3,8 +3,8 @@
 # The TikLink menu tree
 
 Every node under `connection.Link`, with the type its property returns. The tree mirrors the menus of the latest
-RouterOS 7; an entity only RouterOS 6 has is reached through `connection.Link.Of<T>()`. A changed node type is a
-changed return type: regenerate this file with `TIK4NET_UPDATE_DOCS=1` and review the diff.
+RouterOS 7; an entity only RouterOS 6 has is reached through `connection.Link.OfList<T>()` or `OfSingle<T>()`.
+A changed node type is a changed return type: regenerate this file with `TIK4NET_UPDATE_DOCS=1` and review the diff.
 
 ## Link.CapsMan
 
@@ -37,7 +37,7 @@ changed return type: regenerate this file with `TIK4NET_UPDATE_DOCS=1` and revie
 
 | Router path | Property | Node |
 |---|---|---|
-| `/interface` | `Link.Interface` | `TikLinkList<Interface>` |
+| `/interface` | `Link.Interface` | `TikLinkSettableList<Interface>` |
 | `/interface/bonding` | `Link.Interface.Bonding` | `TikLinkList<InterfaceBonding>` |
 | `/interface/bridge` | `Link.Interface.Bridge` | `TikLinkList<InterfaceBridge>` |
 | `/interface/bridge/filter` | `Link.Interface.Bridge.Filter` | `TikLinkOrderedList<BridgeFilter>` |
@@ -46,7 +46,7 @@ changed return type: regenerate this file with `TIK4NET_UPDATE_DOCS=1` and revie
 | `/interface/bridge/settings` | `Link.Interface.Bridge.Settings` | `TikLinkSingleton<BridgeSettings>` |
 | `/interface/bridge/vlan` | `Link.Interface.Bridge.Vlan` | `TikLinkList<BridgeVlan>` |
 | `/interface/eoip` | `Link.Interface.Eoip` | `TikLinkList<InterfaceEoip>` |
-| `/interface/ethernet` | `Link.Interface.Ethernet` | `TikLinkList<InterfaceEthernet>` |
+| `/interface/ethernet` | `Link.Interface.Ethernet` | `TikLinkSettableList<InterfaceEthernet>` |
 | `/interface/ethernet/monitor` | `Link.Interface.Ethernet.Monitor` | `TikLinkCommand<EthernetMonitor>` |
 | `/interface/gre` | `Link.Interface.Gre` | `TikLinkList<InterfaceGre>` |
 | `/interface/ipip` | `Link.Interface.Ipip` | `TikLinkList<InterfaceIpip>` |
@@ -119,7 +119,7 @@ changed return type: regenerate this file with `TIK4NET_UPDATE_DOCS=1` and revie
 | `/ip/firewall/mangle` | `Link.Ip.Firewall.Mangle` | `TikLinkOrderedList<FirewallMangle>` |
 | `/ip/firewall/nat` | `Link.Ip.Firewall.Nat` | `TikLinkOrderedList<FirewallNat>` |
 | `/ip/firewall/raw` | `Link.Ip.Firewall.Raw` | `TikLinkOrderedList<FirewallRaw>` |
-| `/ip/firewall/service-port` | `Link.Ip.Firewall.ServicePort` | `TikLinkList<FirewalServicePort>` |
+| `/ip/firewall/service-port` | `Link.Ip.Firewall.ServicePort` | `TikLinkSettableList<FirewalServicePort>` |
 | `/ip/hotspot` | `Link.Ip.Hotspot` | `TikLinkList<HotspotServer>` |
 | `/ip/hotspot/active` | `Link.Ip.Hotspot.Active` | `TikLinkDeletableList<HotspotActive>` |
 | `/ip/hotspot/ip-binding` | `Link.Ip.Hotspot.IpBinding` | `TikLinkOrderedList<HotspotIpBinding>` |
@@ -144,7 +144,7 @@ changed return type: regenerate this file with `TIK4NET_UPDATE_DOCS=1` and revie
 | `/ip/proxy` | `Link.Ip.Proxy` | `TikLinkSingleton<IpProxy>` |
 | `/ip/proxy/access` | `Link.Ip.Proxy.Access` | `TikLinkOrderedList<IpProxyAccess>` |
 | `/ip/route` | `Link.Ip.Route` | `TikLinkList<IpRoute>` |
-| `/ip/service` | `Link.Ip.Service` | `TikLinkList<IpService>` |
+| `/ip/service` | `Link.Ip.Service` | `TikLinkSettableList<IpService>` |
 | `/ip/settings` | `Link.Ip.Settings` | `TikLinkSingleton<IpSettings>` |
 | `/ip/socks` | `Link.Ip.Socks` | `TikLinkSingleton<IpSocks>` |
 | `/ip/ssh` | `Link.Ip.Ssh` | `TikLinkSingleton<IpSsh>` |
@@ -200,7 +200,7 @@ changed return type: regenerate this file with `TIK4NET_UPDATE_DOCS=1` and revie
 | `/routing/ospf/area` | `Link.Routing.Ospf.Area` | `TikLinkList<OspfArea>` |
 | `/routing/ospf/instance` | `Link.Routing.Ospf.Instance` | `TikLinkList<OspfInstance>` |
 | `/routing/ospf/interface-template` | `Link.Routing.Ospf.InterfaceTemplate` | `TikLinkOrderedList<OspfInterfaceTemplate>` |
-| `/routing/ospf/neighbor` | `Link.Routing.Ospf.Neighbor` | `TikLinkList<OspfNeighbor>` |
+| `/routing/ospf/neighbor` | `Link.Routing.Ospf.Neighbor` | `TikLinkSettableList<OspfNeighbor>` |
 | `/routing/rule` | `Link.Routing.Rule` | `TikLinkOrderedList<RoutingRule>` |
 | `/routing/table` | `Link.Routing.Table` | `TikLinkList<RoutingTable>` |
 

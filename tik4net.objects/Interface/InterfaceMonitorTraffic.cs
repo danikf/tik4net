@@ -1,4 +1,5 @@
 using System.Threading;
+using tik4net.Helpers;
 using System.Threading.Tasks;
 using System;
 using System.Diagnostics.CodeAnalysis;
@@ -111,5 +112,26 @@ namespace tik4net.Objects.Interface
                 connection.CreateParameter("interface", interfaceName, TikCommandParameterFormat.NameValue),
                 connection.CreateParameter("once", "", TikCommandParameterFormat.NameValue));
         }
+
+#if NET8_0_OR_GREATER
+        /// <summary>
+        /// Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the
+        /// router sends it: the open-ended form of <see cref="GetInterfaceMonitorTrafficSnapshot(ITikConnection, string)"/>. net10.0 only; needs
+        /// <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <remarks>Nothing is sent until the enumeration starts, and leaving the loop or cancelling
+        /// <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="interfaceName">The interface to monitor.</param>
+        /// <param name="cancellationToken">Stops the monitor.</param>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static IAsyncEnumerable<InterfaceMonitorTraffic> InterfaceMonitorTrafficStreamAsync(this ITikConnection connection, string interfaceName,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return TikConnectionAsyncExtensions.LoadMonitorAsync<InterfaceMonitorTraffic>(connection, cancellationToken,
+                connection.CreateParameter("interface", interfaceName, TikCommandParameterFormat.NameValue));
+        }
+#endif
     }
 }

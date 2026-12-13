@@ -1,4 +1,4 @@
-// The /user branch of the TikLink tree (TikLink v4 §4). Hand-maintained; LinkTreeTests holds it to the entities'
+// The /user branch of the TikLink tree (ARCHITECTURE rule 13). Hand-maintained; LinkTreeTests holds it to the entities'
 // [TikEntity] attributes and Docs/link-tree.md records it.
 
 using tik4net.Objects.User;

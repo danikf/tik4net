@@ -72,7 +72,7 @@ namespace tik4net.Testing
 }
 namespace tik4net.Link
 {
-    public sealed class TikLink { public TikLinkList<TEntity> Of<TEntity>() where TEntity : new() => null; }
+    public sealed class TikLink { public TikLinkList<TEntity> OfList<TEntity>() where TEntity : new() => null; }
     public class TikLinkList<TEntity> where TEntity : new() { public TikLinkList(tik4net.ITikConnection connection) { } }
 }
 namespace Elsewhere
@@ -126,7 +126,7 @@ namespace Consumer
         [DataRow("fake.WithEntities(dto);", "WithEntities", "Dto", DisplayName = "tik4net.Testing")]
         [DataRow("TikEntityObjectsExtensions.EntityToString<IRow>(null);", "EntityToString<IRow>", "IRow", DisplayName = "an interface")]
         [DataRow("System.Func<IEnumerable<Dto>> f = connection.LoadAll<Dto>;", "LoadAll<Dto>", "Dto", DisplayName = "a method group")]
-        [DataRow("new TikLink().Of<Dto>();", "Of<Dto>", "Dto", DisplayName = "TikLink's Of")]
+        [DataRow("new TikLink().OfList<Dto>();", "OfList<Dto>", "Dto", DisplayName = "TikLink's OfList")]
         [DataRow("new TikLinkList<Dto>(connection);", "TikLinkList<Dto>", "Dto", DisplayName = "a TikLink node constructed")]
         [DataRow("TikLinkList<Dto> list = new(connection);", "new(connection)", "Dto", DisplayName = "a TikLink node, target-typed new")]
         public void ATypeWithoutTikEntityIsReported(string statement, string span, string type)
@@ -165,7 +165,7 @@ namespace Consumer
         [DataRow("connection.LoadAll<DerivedAddress>();", DisplayName = "an entity attribute inherited from the base class")]
         [DataRow("connection.GetValueOrDefault(dto);", DisplayName = "a tik4net generic whose parameter is not TEntity")]
         [DataRow("Elsewhere.Repository.Get<Dto>();", DisplayName = "a TEntity method outside tik4net")]
-        [DataRow("new TikLink().Of<Address>();", DisplayName = "TikLink's Of with an entity")]
+        [DataRow("new TikLink().OfList<Address>();", DisplayName = "TikLink's OfList with an entity")]
         [DataRow("new TikLinkList<Address>(connection);", DisplayName = "a TikLink node over an entity")]
         [DataRow("new Elsewhere.Box<Dto>();", DisplayName = "a TEntity type outside tik4net")]
         [DataRow("new List<Dto>();", DisplayName = "a generic type that is not tik4net's")]

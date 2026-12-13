@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using System.Threading;
+using tik4net.Helpers;
 using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 
@@ -123,5 +124,28 @@ namespace tik4net.Objects.Tool
                 connection.CreateParameter("address", address, TikCommandParameterFormat.NameValue),
                 connection.CreateParameter("count", "1", TikCommandParameterFormat.NameValue));
         }
+
+#if NET8_0_OR_GREATER
+        /// <summary>
+        /// Traceroutes <paramref name="address"/> until <paramref name="cancellationToken"/> stops it: every hop again each
+        /// round (about a second), with its running counters (<see cref="ToolTraceroute.Sent"/> is the round), as the router
+        /// sends them. net10.0 only; needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <remarks>Nothing is sent until the enumeration starts, and leaving the loop or cancelling
+        /// <paramref name="cancellationToken"/> cancels the command on the router. REST refuses it with
+        /// <see cref="TikConnectionCapabilityNotSupportedException"/>: it answers a command only once it has ended, and this
+        /// one does not end.</remarks>
+        /// <param name="connection">Connection to the router the trace starts from.</param>
+        /// <param name="address">Address to trace.</param>
+        /// <param name="cancellationToken">Stops the traceroute.</param>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static IAsyncEnumerable<ToolTraceroute> TracerouteStreamAsync(this ITikConnection connection, string address,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return TikConnectionAsyncExtensions.LoadMonitorAsync<ToolTraceroute>(connection, cancellationToken,
+                connection.CreateParameter("address", address, TikCommandParameterFormat.NameValue));
+        }
+#endif
     }
 }

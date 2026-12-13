@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using System.Threading;
+using tik4net.Helpers;
 using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.Globalization;
@@ -150,6 +151,48 @@ namespace tik4net.Objects.Tool
                 connection.CreateParameter("address", address, TikCommandParameterFormat.NameValue),
                 connection.CreateParameter("count", count.ToString(CultureInfo.InvariantCulture), TikCommandParameterFormat.NameValue));
         }
+
+#if NET8_0_OR_GREATER
+        /// <summary>
+        /// Pings <paramref name="address"/> until <paramref name="cancellationToken"/> stops it, one row per echo as it
+        /// arrives. net10.0 only; needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <remarks>Nothing is sent until the enumeration starts, and leaving the loop or cancelling
+        /// <paramref name="cancellationToken"/> cancels the command on the router. REST refuses it with
+        /// <see cref="TikConnectionCapabilityNotSupportedException"/>: it answers a command only once it has ended, and this
+        /// one does not end. Give a count there.</remarks>
+        /// <param name="connection">Connection to the router the pings leave from.</param>
+        /// <param name="address">Address to ping.</param>
+        /// <param name="cancellationToken">Stops the ping.</param>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static IAsyncEnumerable<ToolPing> PingStreamAsync(this ITikConnection connection, string address,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return TikConnectionAsyncExtensions.LoadMonitorAsync<ToolPing>(connection, cancellationToken,
+                connection.CreateParameter("address", address, TikCommandParameterFormat.NameValue));
+        }
+
+        /// <summary>
+        /// Pings <paramref name="address"/> <paramref name="count"/> times, one row per echo as it arrives. net10.0 only;
+        /// needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <remarks>Nothing is sent until the enumeration starts, and leaving the loop or cancelling
+        /// <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+        /// <param name="connection">Connection to the router the pings leave from.</param>
+        /// <param name="address">Address to ping.</param>
+        /// <param name="count">Number of pings.</param>
+        /// <param name="cancellationToken">Stops the ping.</param>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static IAsyncEnumerable<ToolPing> PingStreamAsync(this ITikConnection connection, string address, int count,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return TikConnectionAsyncExtensions.LoadMonitorAsync<ToolPing>(connection, cancellationToken,
+                connection.CreateParameter("address", address, TikCommandParameterFormat.NameValue),
+                connection.CreateParameter("count", count.ToString(CultureInfo.InvariantCulture), TikCommandParameterFormat.NameValue));
+        }
+#endif
     }
 
 }

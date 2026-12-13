@@ -1,4 +1,4 @@
-// The /routing branch of the TikLink tree (TikLink v4 §4). Hand-maintained; LinkTreeTests holds it to the entities'
+// The /routing branch of the TikLink tree (ARCHITECTURE rule 13). Hand-maintained; LinkTreeTests holds it to the entities'
 // [TikEntity] attributes and Docs/link-tree.md records it.
 
 using tik4net.Objects.Routing;
@@ -123,7 +123,7 @@ namespace tik4net.Link
             public TikLinkOrderedList<OspfInterfaceTemplate> InterfaceTemplate => new(ospf.InnerConnection);
 
             /// <summary>The <c>/routing/ospf/neighbor</c> menu, rows of <see cref="OspfNeighbor"/>.</summary>
-            public TikLinkList<OspfNeighbor> Neighbor => new(ospf.InnerConnection);
+            public TikLinkSettableList<OspfNeighbor> Neighbor => new(ospf.InnerConnection);
         }
     }
 }

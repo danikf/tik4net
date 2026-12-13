@@ -1,4 +1,4 @@
-// The /ip branch of the TikLink tree (TikLink v4 §4). Hand-maintained; LinkTreeTests holds it to the entities'
+// The /ip branch of the TikLink tree (ARCHITECTURE rule 13). Hand-maintained; LinkTreeTests holds it to the entities'
 // [TikEntity] attributes and Docs/link-tree.md records it.
 
 using tik4net.Objects.Ip;
@@ -119,7 +119,7 @@ namespace tik4net.Link
             public TikLinkList<IpRoute> Route => new(ip.InnerConnection);
 
             /// <summary>The <c>/ip/service</c> menu, rows of <see cref="IpService"/>.</summary>
-            public TikLinkList<IpService> Service => new(ip.InnerConnection);
+            public TikLinkSettableList<IpService> Service => new(ip.InnerConnection);
 
             /// <summary>The <c>/ip/settings</c> settings, <see cref="IpSettings"/>.</summary>
             public TikLinkSingleton<IpSettings> Settings => new(ip.InnerConnection);
@@ -202,7 +202,7 @@ namespace tik4net.Link
             public TikLinkOrderedList<FirewallRaw> Raw => new(firewall.InnerConnection);
 
             /// <summary>The <c>/ip/firewall/service-port</c> menu, rows of <see cref="FirewalServicePort"/>.</summary>
-            public TikLinkList<FirewalServicePort> ServicePort => new(firewall.InnerConnection);
+            public TikLinkSettableList<FirewalServicePort> ServicePort => new(firewall.InnerConnection);
         }
 
         /// <summary>The children of <c>/ip/firewall/connection</c>.</summary>

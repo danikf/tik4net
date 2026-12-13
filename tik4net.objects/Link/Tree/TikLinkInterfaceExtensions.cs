@@ -1,4 +1,4 @@
-// The /interface branch of the TikLink tree (TikLink v4 §4). Hand-maintained; LinkTreeTests holds it to the entities'
+// The /interface branch of the TikLink tree (ARCHITECTURE rule 13). Hand-maintained; LinkTreeTests holds it to the entities'
 // [TikEntity] attributes and Docs/link-tree.md records it.
 
 using System;
@@ -26,12 +26,12 @@ namespace tik4net.Link
         extension(TikLink link)
         {
             /// <summary>The <c>/interface</c> menu, rows of <see cref="Interface"/>.</summary>
-            public TikLinkList<Interface> Interface => new(link.InnerConnection);
+            public TikLinkSettableList<Interface> Interface => new(link.InnerConnection);
         }
 
         /// <summary>The children of <c>/interface</c>.</summary>
         /// <param name="interfaceMenu">The parent node.</param>
-        extension(TikLinkList<Interface> interfaceMenu)
+        extension(TikLinkSettableList<Interface> interfaceMenu)
         {
             /// <summary>The <c>/interface/bonding</c> menu, rows of <see cref="InterfaceBonding"/>.</summary>
             public TikLinkList<InterfaceBonding> Bonding => new(interfaceMenu.InnerConnection);
@@ -43,7 +43,7 @@ namespace tik4net.Link
             public TikLinkList<InterfaceEoip> Eoip => new(interfaceMenu.InnerConnection);
 
             /// <summary>The <c>/interface/ethernet</c> menu, rows of <see cref="InterfaceEthernet"/>.</summary>
-            public TikLinkList<InterfaceEthernet> Ethernet => new(interfaceMenu.InnerConnection);
+            public TikLinkSettableList<InterfaceEthernet> Ethernet => new(interfaceMenu.InnerConnection);
 
             /// <summary>The <c>/interface/gre</c> menu, rows of <see cref="InterfaceGre"/>.</summary>
             public TikLinkList<InterfaceGre> Gre => new(interfaceMenu.InnerConnection);
@@ -131,7 +131,7 @@ namespace tik4net.Link
 
         /// <summary>The children of <c>/interface/ethernet</c>.</summary>
         /// <param name="ethernet">The parent node.</param>
-        extension(TikLinkList<InterfaceEthernet> ethernet)
+        extension(TikLinkSettableList<InterfaceEthernet> ethernet)
         {
             /// <summary>The <c>/interface/ethernet/monitor</c> command; a result row is <see cref="EthernetMonitor"/>.</summary>
             public TikLinkCommand<EthernetMonitor> Monitor => new(ethernet.InnerConnection);
@@ -275,8 +275,7 @@ namespace tik4net.Link
             [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IAsyncEnumerable<EthernetMonitor> StreamAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
-                => TikConnectionAsyncExtensions.LoadMonitorAsync<EthernetMonitor>(monitor.InnerConnection, cancellationToken,
-                    monitor.InnerConnection.CreateParameter("numbers", interfaceName, TikCommandParameterFormat.NameValue));
+                => monitor.InnerConnection.EthernetMonitorStreamAsync(interfaceName, cancellationToken);
 #endif
         }
 
@@ -308,8 +307,7 @@ namespace tik4net.Link
             [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IAsyncEnumerable<InterfaceMonitorTraffic> StreamAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
-                => TikConnectionAsyncExtensions.LoadMonitorAsync<InterfaceMonitorTraffic>(monitorTraffic.InnerConnection, cancellationToken,
-                    monitorTraffic.InnerConnection.CreateParameter("interface", interfaceName, TikCommandParameterFormat.NameValue));
+                => monitorTraffic.InnerConnection.InterfaceMonitorTrafficStreamAsync(interfaceName, cancellationToken);
 #endif
         }
 
@@ -341,8 +339,7 @@ namespace tik4net.Link
             [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IAsyncEnumerable<InterfacePppoeClientMonitor> StreamAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
-                => TikConnectionAsyncExtensions.LoadMonitorAsync<InterfacePppoeClientMonitor>(pppoeMonitor.InnerConnection, cancellationToken,
-                    pppoeMonitor.InnerConnection.CreateParameter("numbers", interfaceName, TikCommandParameterFormat.NameValue));
+                => pppoeMonitor.InnerConnection.InterfacePppoeClientMonitorStreamAsync(interfaceName, cancellationToken);
 #endif
         }
     }

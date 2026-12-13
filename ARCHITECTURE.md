@@ -684,21 +684,25 @@ same parameters.
 
 - **Nodes** (`Link/`, namespace `tik4net.Link`) hold only their connection (`InnerConnection`) and cost nothing to make.
   `TikLinkReadOnlyList<T>` ⊂ `TikLinkDeletableList<T>` ⊂ `TikLinkList<T>` ⊂ `TikLinkOrderedList<T>`;
+  `TikLinkReadOnlyList<T>` ⊂ `TikLinkSettableList<T>` (update-only `Save`, no `Delete`);
   `TikLinkReadOnlySingleton<T>` ⊂ `TikLinkSingleton<T>`; `TikLinkCommand<T>` for a command with result rows;
   `TikLinkMenu` for a menu with no rows of its own. A node is not `IEnumerable<T>` on purpose, so `.Where(…)` cannot
   silently download a whole table; a filter goes to the router through `LoadList(x => …)`.
 - **A node's type comes from the entity's attributes** (rule 13 below), so `IsOrdered`, `IsSingleton`,
-  `SupportedOperations` and `LoadCommand` decide public return types. A menu with `set` and no `add` is still a
-  `TikLinkList<T>`, and the mapper's fail-closed check refuses the insert at run time.
+  `SupportedOperations` and `LoadCommand` decide public return types. A menu with `set` alone is a
+  `TikLinkSettableList<T>`; one with `set` and `remove` but no `add` (`/interface/lte`) is a `TikLinkList<T>`, and the
+  mapper's fail-closed check refuses the insert at run time.
 - **The tree** (`Link/Tree/TikLink<Top>Extensions.cs`, one per top-level menu) is C# 14 extension members: an
   `extension(Parent p)` block per parent, a property per child, and a menu that has rows and children (`/interface`,
-  `/ip/dhcp-server`) gets its children on the closed node type (`extension(TikLinkList<Interface> …)`). It mirrors
-  the latest RouterOS 7, and an entity only RouterOS 6 has is reached through `connection.Link.Of<T>()`.
+  `/ip/dhcp-server`) gets its children on the closed node type (`extension(TikLinkSettableList<Interface> …)`). It
+  mirrors the latest RouterOS 7. An entity with no place in it (the caller's own, or one only RouterOS 6 has) is
+  reached through `connection.Link.OfList<T>()`, `OfOrderedList<T>()` or `OfSingle<T>()`, each of which refuses an
+  entity of another shape (`IsSingleton`, `IsOrdered`) when called.
   `Tool.Ping` sends `/ping` (RouterOS 6 has no `/tool/ping`); it is the one alias, listed in `LinkTreeTests`.
 - **Command verbs** are extension methods on the closed `TikLinkCommand<T>`, in the same tree file: `Execute` /
-  `ExecuteAsync` forward to the entity's `*ConnectionExtensions` helper; `StreamAsync` (net10.0) runs the command as a
-  monitor through the internal `TikConnectionAsyncExtensions.LoadMonitorAsync`, which needs `Listen`. A missing helper
-  is added to the mapper first.
+  `ExecuteAsync` / `StreamAsync` forward to the entity's `*ConnectionExtensions` helper (`Ping`, `PingAsync`,
+  `PingStreamAsync`). A `…StreamAsync` helper (net10.0) runs the command as a monitor through the internal
+  `TikConnectionAsyncExtensions.LoadMonitorAsync`, which needs `Listen`. A missing helper is added to the mapper first.
 - **Compilers.** The library builds on `netstandard2.0`. A consumer needs C# 14 for the property syntax. An older
   compiler, down to the C# 5 `csc.exe` of .NET Framework, sees a property as a static call
   (`TikLinkExtensions.get_Link(c)`) and a block's method as an ordinary extension method.
@@ -783,7 +787,7 @@ same parameters.
     `tik4net.objects/Link/Tree/TikLink<TopMenu>Extensions.cs`, on the node of its parent menu, named for the last
     path segment in PascalCase and returning the type its attributes give (`LoadCommand == ""` a command;
     `IsSingleton` a singleton, read-only without `Set`; no Add/Set/Remove a read-only list, Remove alone a deletable
-    list, `IsOrdered` an ordered list, else a list). A missing parent menu is a sealed `TikLink<Path>Menu : TikLinkMenu`
+    list, Set alone a settable list, `IsOrdered` an ordered list, else a list). A missing parent menu is a sealed `TikLink<Path>Menu : TikLinkMenu`
     in the same file. `LinkTreeTests` holds all of it, and `Docs/link-tree.md` is regenerated with
     `TIK4NET_UPDATE_DOCS=1`. The node type is public API, so the attributes are measured before the entity ships.
 
