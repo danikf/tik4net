@@ -71,7 +71,32 @@ namespace tik4net.WinboxNative
             catch (WinboxM2OperationException ex) { throw _host.TranslateM2Error(ex, descriptor.CommandText); }
         }
 
+        // The verbs that write rows of the path, every one of which the API spells with 'numbers' and runs on a list.
+        private static readonly HashSet<string> RowWriteVerbs = new HashSet<string>(StringComparer.Ordinal)
+            { "set", "remove", "enable", "disable", "unset", "comment", "move" };
+
+        // A row write names its rows with .id or numbers — one, or a comma-separated list. M2 names one row per request,
+        // so each row gets its own, in the caller's order (as webfig's Enable/Disable/Remove buttons send them); every row
+        // is resolved before the first is written, so a list naming a missing row changes nothing.
         private async Task RunVerbAsync(string verb, string apiPath, WinboxHandler handler, WinboxFieldResolver resolver,
+            TikCommandDescriptor descriptor, CancellationToken cancellationToken)
+        {
+            if (RowWriteVerbs.Contains(verb) && !_host.IsSingletonWindow(apiPath, handler))
+            {
+                var targets = await _host.ResolveRecordTargetsAsync(apiPath, handler, resolver, resolver, descriptor, cancellationToken)
+                    .ConfigureAwait(false);
+                if (targets != null)
+                {
+                    foreach (int id in targets)
+                        await RunVerbOnRowAsync(verb, apiPath, handler, resolver, WinboxRecordSelector.ForRow(descriptor, resolver, id),
+                            cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+            }
+            await RunVerbOnRowAsync(verb, apiPath, handler, resolver, descriptor, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task RunVerbOnRowAsync(string verb, string apiPath, WinboxHandler handler, WinboxFieldResolver resolver,
             TikCommandDescriptor descriptor, CancellationToken cancellationToken)
         {
             switch (verb)

@@ -91,6 +91,13 @@ namespace tik4net.WinboxNative
         Task<IList<TikRecordSentence>> RunActionWindowAsync(string apiPath, WinboxHandler handler, TikCommandDescriptor descriptor,
             CancellationToken cancellationToken);
 
+        /// <summary>
+        /// The rows a command names with <c>.id</c>, <c>number</c> or <c>numbers</c> (a handle, print position or name, or
+        /// a comma-separated list of them), or <c>null</c> when it names none.
+        /// </summary>
+        Task<IReadOnlyList<int>?> ResolveRecordTargetsAsync(string apiPath, WinboxHandler handler, WinboxFieldResolver resolver,
+            WinboxFieldResolver selectorFields, TikCommandDescriptor descriptor, CancellationToken cancellationToken);
+
         /// <summary>Invokes an action verb's <c>.jg</c> doit on its parent handler (<c>/system/script/run</c>).</summary>
         Task DispatchActionVerbAsync(string verb, string apiPath, WinboxHandler handler, WinboxFieldResolver resolver,
             TikCommandDescriptor descriptor, CancellationToken cancellationToken);

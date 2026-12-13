@@ -308,6 +308,36 @@ namespace tik4net.integrationtests
             }
         }
 
+        /// <summary>
+        /// One command writes several rows: <c>set</c> with <c>numbers=&lt;handle&gt;,&lt;name&gt;</c>, then <c>remove</c> with
+        /// <c>.id=&lt;handle&gt;,&lt;handle&gt;</c> — a comma-separated list the API reads element by element (§25.5).
+        /// </summary>
+        [TestMethod]
+        public void SetAndRemoveSeveralScriptsInOneCommand()
+        {
+            EnsureCommandAvailable("/system/script");
+            string prefix = TestNames.Unique("t4n-list");
+            var first = SaveTracked(new SystemScript { Name = prefix + "-a", Source = ":put a" });
+            var second = SaveTracked(new SystemScript { Name = prefix + "-b", Source = ":put b" });
+            try
+            {
+                Connection.CreateCommandAndParameters("/system/script/set",
+                    "numbers", first.Id + "," + second.Name.Value, "comment", prefix).ExecuteNonQuery();
+                var written = Connection.LoadAll<SystemScript>().Where(s => s.Name.Value?.StartsWith(prefix, StringComparison.Ordinal) == true).ToList();
+                Assert.AreEqual(2, written.Count);
+                Assert.IsTrue(written.All(s => s.Comment.Value == prefix), "set numbers=<list> must write every row it names");
+
+                Connection.CreateCommandAndParameters("/system/script/remove", ".id", first.Id + "," + second.Id).ExecuteNonQuery();
+                Assert.IsFalse(Connection.LoadAll<SystemScript>().Any(s => s.Name.Value?.StartsWith(prefix, StringComparison.Ordinal) == true),
+                    "remove .id=<list> must remove every row it names");
+            }
+            finally
+            {
+                foreach (var row in Connection.LoadAll<SystemScript>().Where(s => s.Name.Value?.StartsWith(prefix, StringComparison.Ordinal) == true))
+                    Connection.Delete(row);
+            }
+        }
+
         // Filtered on the router: the log is large, and a MAC terminal cannot carry the whole of it in a read budget.
         private bool LogShows(string message, int lines)
         {
