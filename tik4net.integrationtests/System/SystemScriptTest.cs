@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.Threading;
+using tik4net.Link;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Objects;
 using tik4net.Objects.TikSystem;
@@ -246,6 +248,51 @@ namespace tik4net.integrationtests
             Assert.AreEqual(marker, loaded.Name);
 
             Connection.Delete(loaded);
+        }
+
+        /// <summary>
+        /// <c>Link.System.Script.Run</c> runs a script by its row and by its name on every transport. The proof is the router's
+        /// log: the run itself answers nothing over a terminal, so a run that reached nothing would pass otherwise.
+        /// </summary>
+        [TestMethod]
+        public void RunByRowAndByNameRunsTheScript()
+        {
+            EnsureCommandAvailable("/system/script");
+            string name = "t4n" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            var entity = new SystemScript
+            {
+                Name = name,
+                // info, not error: the marker only has to be findable. Each run adds one line, so the count tells them apart.
+                Source = ":log info \"" + name + "\"",
+            };
+            SaveTracked(entity);
+            try
+            {
+                var script = Connection.LoadByName<SystemScript>(name);
+                Connection.Link.System.Script.Run(script);
+                Assert.IsTrue(LogShows(name, 1), "the run by row left no log line: the script did not run");
+
+                Connection.Link.System.Script.Run(name);
+                Assert.IsTrue(LogShows(name, 2), "the run by name left no second log line: the script did not run");
+
+                Assert.ThrowsException<TikNoSuchItemException>(() => Connection.Link.System.Script.Run(name + "-missing"));
+            }
+            finally
+            {
+                Connection.Delete(entity);
+            }
+        }
+
+        // Filtered on the router: the log is large, and a MAC terminal cannot carry the whole of it in a read budget.
+        private bool LogShows(string message, int lines)
+        {
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                if (Connection.CreateCommandAndParameters("/log/print", "message", message).ExecuteList().Count() >= lines)
+                    return true;
+                Thread.Sleep(500);
+            }
+            return false;
         }
     }
 }

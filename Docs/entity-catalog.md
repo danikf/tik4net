@@ -251,7 +251,7 @@ Namespace `tik4net.Objects.TikSystem`.
 | `/system/resource` | `SystemResource` | ¹ ² |
 | `/system/routerboard` | `SystemRouterboard` | ¹ ² |
 | `/system/scheduler` | `SystemScheduler` |  |
-| `/system/script` | `SystemScript` |  |
+| `/system/script` | `SystemScript` | ⁶ |
 | `/system/watchdog` | `SystemWatchdog` | ¹ |
 
 ### /tool

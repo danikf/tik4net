@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
+using tik4net.Helpers;
 
 namespace tik4net.Objects.TikSystem
 {
@@ -94,6 +98,97 @@ namespace tik4net.Objects.TikSystem
         public override string ToString()
         {
             return string.Format(CultureInfo.InvariantCulture, "{0} (owner={1}, run-count={2})", Name, Owner, RunCount);
+        }
+    }
+
+    /// <summary>Connection extension methods for <see cref="SystemScript"/>: running a script.</summary>
+    /// <remarks>
+    /// A script is run by its <c>.id</c>, the one address every transport takes for <c>/system/script/run</c>; by name, the
+    /// row is found first. What the script prints is not returned: over the binary API the router answers a row per
+    /// command the script runs, over a terminal nothing, so the run is a non-query on every transport. To see what a
+    /// script did, have it log a line and read <c>/log</c>.
+    /// </remarks>
+    public static class SystemScriptConnectionExtensions
+    {
+        private const string RunCommand = "/system/script/run";
+
+        /// <summary>Runs <paramref name="script"/> (<c>/system/script/run</c>), addressed by its <c>.id</c>.</summary>
+        /// <remarks>Returns once the router has started the script; it does not wait for the script to end.</remarks>
+        /// <param name="connection">An open connection.</param>
+        /// <param name="script">A script loaded from the router, so it carries its <c>.id</c>.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="script"/> is
+        /// <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentException"><paramref name="script"/> has no <c>.id</c>: it was never saved or loaded.
+        /// Nothing is sent.</exception>
+        /// <exception cref="TikNoSuchItemException">The router has no script with that <c>.id</c> any more.</exception>
+        public static void Run(this ITikConnection connection, SystemScript script)
+            => RunInternal(connection, script);
+
+        /// <summary>Runs <paramref name="script"/>; see <see cref="Run"/>.</summary>
+        /// <param name="connection">An open connection.</param>
+        /// <param name="script">A script loaded from the router, so it carries its <c>.id</c>.</param>
+        /// <param name="cancellationToken">Cancels the command.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="script"/> is
+        /// <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentException"><paramref name="script"/> has no <c>.id</c>. Nothing is sent.</exception>
+        public static Task RunAsync(this ITikConnection connection, SystemScript script,
+            CancellationToken cancellationToken = default(CancellationToken))
+            => BuildRunCommand(connection, script).ExecuteNonQueryAsync(cancellationToken);
+
+        /// <summary>
+        /// Runs the script named <paramref name="name"/>: finds its row (<see cref="TikConnectionExtensions.LoadByName{TEntity}"/>),
+        /// then runs it by its <c>.id</c> (<see cref="Run"/>).
+        /// </summary>
+        /// <param name="connection">An open connection.</param>
+        /// <param name="name">The script's name.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentException"><paramref name="name"/> is <see langword="null"/> or empty. Nothing is sent.</exception>
+        /// <exception cref="TikNoSuchItemException">No script has that name; nothing is run.</exception>
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        public static void RunScript(this ITikConnection connection, string name)
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            Guard.ArgumentNotNullOrEmptyString(name, nameof(name));
+            RunInternal(connection, connection.LoadByName<SystemScript>(name));
+        }
+
+        /// <summary>Runs the script named <paramref name="name"/>; see <see cref="RunScript"/>.</summary>
+        /// <param name="connection">An open connection.</param>
+        /// <param name="name">The script's name.</param>
+        /// <param name="cancellationToken">Cancels the read and the run.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
+        /// <exception cref="ArgumentException"><paramref name="name"/> is <see langword="null"/> or empty. Nothing is sent.</exception>
+        /// <exception cref="TikNoSuchItemException">No script has that name; nothing is run.</exception>
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        public static Task RunScriptAsync(this ITikConnection connection, string name,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            Guard.ArgumentNotNullOrEmptyString(name, nameof(name));
+            return RunScriptInternalAsync(connection, name, cancellationToken);
+        }
+
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        private static async Task RunScriptInternalAsync(ITikConnection connection, string name, CancellationToken cancellationToken)
+        {
+            var script = await connection.LoadByNameAsync<SystemScript>(name, cancellationToken).ConfigureAwait(false);
+            await BuildRunCommand(connection, script).ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        private static void RunInternal(ITikConnection connection, SystemScript script)
+            => BuildRunCommand(connection, script).ExecuteNonQuery();
+
+        private static ITikCommand BuildRunCommand(ITikConnection connection, SystemScript script)
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            Guard.ArgumentNotNull(script, nameof(script));
+            if (string.IsNullOrEmpty(script.Id))
+                throw new ArgumentException("The script has no .id: load it from the router (or save it) before running it.",
+                    nameof(script));
+            return connection.CreateCommandAndParameters(RunCommand, TikCommandParameterFormat.NameValue, TikSpecialProperties.Id, script.Id!);
         }
     }
 }

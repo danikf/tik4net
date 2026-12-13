@@ -1,6 +1,10 @@
 // The /system branch of the TikLink tree (ARCHITECTURE rule 13). Hand-maintained; LinkTreeTests holds it to the entities'
 // [TikEntity] attributes and Docs/link-tree.md records it.
 
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using tik4net.Objects;
 using tik4net.Objects.TikSystem;
 
 namespace tik4net.Link
@@ -107,6 +111,45 @@ namespace tik4net.Link
         {
             /// <summary>The <c>/system/logging/action</c> menu, rows of <see cref="SystemLoggingAction"/>.</summary>
             public TikLinkList<SystemLoggingAction> Action => new(logging.InnerConnection);
+        }
+
+        /// <summary>The verbs of the <c>/system/script</c> menu beyond its rows: running a script.</summary>
+        /// <param name="scripts">The menu node.</param>
+        extension(TikLinkList<SystemScript> scripts)
+        {
+            /// <summary>Runs <paramref name="script"/> by its <c>.id</c>; <see cref="SystemScriptConnectionExtensions.Run"/>.</summary>
+            /// <param name="script">A script loaded from the router, so it carries its <c>.id</c>.</param>
+            /// <exception cref="System.ArgumentNullException"><paramref name="script"/> is <see langword="null"/>.</exception>
+            /// <exception cref="System.ArgumentException"><paramref name="script"/> has no <c>.id</c>. Nothing is sent.</exception>
+            public void Run(SystemScript script)
+                => scripts.InnerConnection.Run(script);
+
+            /// <summary>Runs <paramref name="script"/> by its <c>.id</c>; <see cref="SystemScriptConnectionExtensions.RunAsync"/>.</summary>
+            /// <param name="script">A script loaded from the router, so it carries its <c>.id</c>.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            /// <exception cref="System.ArgumentNullException"><paramref name="script"/> is <see langword="null"/>.</exception>
+            /// <exception cref="System.ArgumentException"><paramref name="script"/> has no <c>.id</c>. Nothing is sent.</exception>
+            public Task RunAsync(SystemScript script, CancellationToken cancellationToken = default(CancellationToken))
+                => scripts.InnerConnection.RunAsync(script, cancellationToken);
+
+            /// <summary>Runs the script named <paramref name="name"/>; <see cref="SystemScriptConnectionExtensions.RunScript"/>.</summary>
+            /// <param name="name">The script's name.</param>
+            /// <exception cref="System.ArgumentException"><paramref name="name"/> is <see langword="null"/> or empty.</exception>
+            /// <exception cref="TikNoSuchItemException">No script has that name; nothing is run.</exception>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public void Run(string name)
+                => scripts.InnerConnection.RunScript(name);
+
+            /// <summary>Runs the script named <paramref name="name"/>; <see cref="SystemScriptConnectionExtensions.RunScriptAsync"/>.</summary>
+            /// <param name="name">The script's name.</param>
+            /// <param name="cancellationToken">Cancels the read and the run.</param>
+            /// <exception cref="System.ArgumentException"><paramref name="name"/> is <see langword="null"/> or empty.</exception>
+            /// <exception cref="TikNoSuchItemException">No script has that name; nothing is run.</exception>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task RunAsync(string name, CancellationToken cancellationToken = default(CancellationToken))
+                => scripts.InnerConnection.RunScriptAsync(name, cancellationToken);
         }
 
         /// <summary>The children of <c>/system/ntp</c>.</summary>
