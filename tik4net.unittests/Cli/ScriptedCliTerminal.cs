@@ -40,6 +40,11 @@ namespace tik4net.unittests.Cli
             => onLine == null ? _send(command, ct)
              : (_streaming ?? throw new NotSupportedException("no streaming driver"))(command, onLine, ct);
 
+        /// <summary>A confirmed command (reboot) is answered as an ordinary command would be: the scripted reply, unasked.
+        /// Its question is played by <c>CliConfirmedCommandTests</c> on the real console.</summary>
+        public async Task<CliConfirmedAnswer> SendConfirmedCommandAsync(string command, string answerKey, CancellationToken ct)
+            => CliConfirmedAnswer.NotAsked(await _send(command, ct).ConfigureAwait(false));
+
         public Task<string> SendRawAndReadAsync(byte[] raw, CancellationToken ct) => _sendRaw(raw, ct);
 
         /// <summary>How many times a read was asked to send Ctrl-C.</summary>

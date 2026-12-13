@@ -547,12 +547,16 @@ namespace tik4net.Cli
 
         // Sends one command through the terminal under the caller's command lock: the receive-timeout resync, the end of a
         // RoMON relay, and a Close() on another thread are handled here once, for the plain and the streaming read alike.
-        private async Task<string> SendGuardedAsync(ICliTerminal terminal, string cliText, Action<string>? onLine,
+        private Task<string> SendGuardedAsync(ICliTerminal terminal, string cliText, Action<string>? onLine,
             CancellationToken transportToken, CancellationToken callerToken)
+            => GuardedAsync(() => terminal.SendCommandAndReadAsync(cliText, onLine, transportToken), callerToken);
+
+        // The guard of SendGuardedAsync around any one exchange with the terminal.
+        private async Task<T> GuardedAsync<T>(Func<Task<T>> exchange, CancellationToken callerToken)
         {
             try
             {
-                return await terminal.SendCommandAndReadAsync(cliText, onLine, transportToken).ConfigureAwait(false);
+                return await exchange().ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (callerToken.IsCancellationRequested)
             {
@@ -981,6 +985,12 @@ namespace tik4net.Cli
         protected override async Task RunNonQueryAsync(TikCommandDescriptor descriptor, CancellationToken cancellationToken)
         {
             EnsureOpened();
+            string? answerKey = CliConfirmedCommands.AnswerFor(descriptor.CommandText);
+            if (answerKey != null)
+            {
+                await RunConfirmedAsync(descriptor, answerKey, cancellationToken).ConfigureAwait(false);
+                return;
+            }
             string verb = TikPath.Verb(descriptor.CommandText);
 
             string cliText;
@@ -1006,6 +1016,48 @@ namespace tik4net.Cli
             // by phrase, or it is reported to the caller as success.
             CliErrorParser.ThrowIfError(output, CommandFor(descriptor),
                 silentOnSuccess: CliErrorParser.IsSilentOnSuccessVerb(verb));
+        }
+
+        /// <summary>
+        /// Runs a command RouterOS asks about at the console before it acts (<c>/system/reboot</c>,
+        /// <c>/system/shutdown</c>; <see cref="CliConfirmedCommands"/>), answering the question with its key.
+        /// </summary>
+        /// <remarks>
+        /// <paramref name="cancellationToken"/> is observed until the line is written: once the router has the command, a
+        /// cancel would only hide what it did. A router that answers with a refusal instead of the question throws as any
+        /// refused command does, and nothing is answered. After the key, the router ending the session is success; the
+        /// prompt coming back is <see cref="TikCommandUnexpectedResponseException"/> with what the router printed. The
+        /// connection is left as the router left it: the next command finds the session ended.
+        /// </remarks>
+        private async Task RunConfirmedAsync(TikCommandDescriptor descriptor, string answerKey, CancellationToken cancellationToken)
+        {
+            string cliText = CliCommandBuilder.BuildNonQuery(descriptor.CommandText, descriptor.Parameters);
+            var terminal = _terminal ?? throw NotOpen();
+            CliConfirmedAnswer answer;
+            await CommandLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();   // nothing written yet
+                FireWriteRow(cliText);
+                answer = await GuardedAsync(() => terminal.SendConfirmedCommandAsync(cliText, answerKey, CancellationToken.None),
+                    CancellationToken.None).ConfigureAwait(false);
+                FireReadRow(answer.Text);
+            }
+            finally
+            {
+                CommandLock.Release();
+            }
+
+            if (!answer.Asked)
+            {
+                CliErrorParser.ThrowIfError(answer.Text, CommandFor(descriptor), silentOnSuccess: false);
+                return;
+            }
+            if (answer.StayedUp)
+                throw new TikCommandUnexpectedResponseException(
+                    "The router asked to confirm the command and, after the answer '" + answerKey
+                        + "', returned to its prompt instead of ending the session: " + answer.Text.Trim(),
+                    CommandFor(descriptor), Array.Empty<ITikSentence>());
         }
 
         /// <summary>

@@ -10,6 +10,13 @@ namespace tik4net.Cli
         /// <summary>Types a command line and reads its cleaned answer; <paramref name="onLine"/> gets each completed line.</summary>
         Task<string> SendCommandAndReadAsync(string command, Action<string>? onLine, CancellationToken ct);
 
+        /// <summary>
+        /// Types a command RouterOS asks about before it acts (<see cref="CliConfirmedCommands"/>), answers its question
+        /// with <paramref name="answerKey"/>, and reads what follows; nothing is typed when the router answers without the
+        /// question. <paramref name="ct"/> is observed only until the key goes out.
+        /// </summary>
+        Task<CliConfirmedAnswer> SendConfirmedCommandAsync(string command, string answerKey, CancellationToken ct);
+
         /// <summary>Sends keystrokes with no line end and reads to the next prompt (Safe Mode keys).</summary>
         Task<string> SendRawAndReadAsync(byte[] raw, CancellationToken ct);
 

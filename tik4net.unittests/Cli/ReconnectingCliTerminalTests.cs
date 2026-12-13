@@ -29,6 +29,9 @@ namespace tik4net.unittests.Cli
 
             public Task<string> SendCommandAndReadAsync(string command, Action<string>? onLine, CancellationToken ct)
                 => Command(command, onLine);
+            public Task<CliConfirmedAnswer> SendConfirmedCommandAsync(string command, string answerKey, CancellationToken ct)
+                => throw new NotSupportedException("not scripted");
+
             public Task<string> SendRawAndReadAsync(byte[] raw, CancellationToken ct) => Raw(raw);
             public Task<string> SendRawAndReadUntilQuietAsync(byte[] raw, int quietMs, CancellationToken ct) => Raw(raw);
             public bool SupportsQuietRead => true;

@@ -126,9 +126,20 @@ namespace tik4net.Cli
         /// 30 s, so the answer sent after it never arrived (6.49.13, 10 takes in 34).
         /// </remarks>
         private static bool EndsWithKeyQuestion(string strippedSoFar, string? sentCommand)
+            => sentCommand == null && EndsWithQuestion(strippedSoFar);
+
+        /// <summary>
+        /// True when the text ends in a question that waits for one key: a choice list of single letters such as
+        /// <c>[y/N]:</c>, <c>[u/r]?</c> or <c>[u/r/d]:</c>, trailing spaces and line breaks aside.
+        /// </summary>
+        /// <remarks>
+        /// A control key's read ends on one (<see cref="EndsWithKeyQuestion"/>), and so does the read of a command that is
+        /// known to ask (<see cref="CliConfirmedCommands"/>): <c>/system reboot</c> answers its echo with
+        /// <c>Reboot, yes? [y/N]: </c> and no prompt (findings-cli §8). Any other command's output may end in a bracket by
+        /// chance, so a typed command is never ended by this test alone.
+        /// </remarks>
+        internal static bool EndsWithQuestion(string strippedSoFar)
         {
-            if (sentCommand != null)
-                return false;
             string t = strippedSoFar.TrimEnd(' ', '\r', '\n');
             if (t.EndsWith(":", StringComparison.Ordinal) || t.EndsWith("?", StringComparison.Ordinal))
                 t = t.Substring(0, t.Length - 1);

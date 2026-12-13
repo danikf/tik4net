@@ -73,6 +73,29 @@ namespace tik4net.unittests.Objects
         }
 
         /// <summary>
+        /// A command with no entity has its helpers in a <c>&lt;Path&gt;CommandExtensions</c> class
+        /// (<c>SystemRebootCommandExtensions</c>), which the catalog does not list. Such a class must not be named
+        /// after an entity: an entity's verbs belong in its <c>*ConnectionExtensions</c> class, or the catalog loses them.
+        /// </summary>
+        [TestMethod]
+        public void NoCommandHelperClassIsNamedAfterAnEntity()
+        {
+            var entityNames = EntityCatalogMarkdown.EntityTypes()
+                .Select(t => t.Name)
+                .ToHashSet(StringComparer.Ordinal);
+
+            var misplaced = typeof(TikEntityAttribute).Assembly.GetTypes()
+                .Where(t => t.IsClass && t.IsPublic && t.IsAbstract && t.IsSealed)   // static
+                .Where(t => t.Name.EndsWith("CommandExtensions", StringComparison.Ordinal))
+                .Where(t => entityNames.Contains(t.Name.Substring(0, t.Name.Length - "CommandExtensions".Length)))
+                .Select(t => t.Name)
+                .ToList();
+
+            Assert.AreEqual(0, misplaced.Count,
+                "An entity's verbs belong in its *ConnectionExtensions class: " + string.Join(", ", misplaced));
+        }
+
+        /// <summary>
         /// Entity paths are spelled one way. 42 of them used to omit the leading slash, which the mapper
         /// tolerates but which makes the catalog sort into two groups and reads as two conventions.
         /// </summary>

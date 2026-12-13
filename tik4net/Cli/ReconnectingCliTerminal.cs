@@ -63,6 +63,23 @@ namespace tik4net.Cli
             }
         }
 
+        // A session the router dropped while idle is rebuilt as for any command: the console reports that drop
+        // (TikConnectionSessionClosedException) only before the answer key goes out — the write refused, or the line never
+        // taken — so the command had not reached the router, and is typed again on the new session. Once the key is out,
+        // the console reports what the router did and never this exception.
+        public async Task<CliConfirmedAnswer> SendConfirmedCommandAsync(string command, string answerKey, CancellationToken ct)
+        {
+            try
+            {
+                return await _current.SendConfirmedCommandAsync(command, answerKey, ct).ConfigureAwait(false);
+            }
+            catch (TikConnectionSessionClosedException) when (_mayRebuild())
+            {
+                await RebuildAsync(ct).ConfigureAwait(false);
+                return await _current.SendConfirmedCommandAsync(command, answerKey, ct).ConfigureAwait(false);
+            }
+        }
+
         private string Vetted(string command, Action<string>? onLine, string answer)
             => onLine == null && _vet != null ? _vet(_current, command, answer) : answer;
 

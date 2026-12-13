@@ -34,6 +34,7 @@ namespace tik4net.Cli
         private readonly string? _sentCommand;
         private readonly int _settleMs;
         private readonly Action<string>? _note;
+        private readonly bool _endsOnQuestion;
         private bool _echoSeen;
         private bool _interrupted;
         private long? _settleUntilMs;
@@ -41,11 +42,14 @@ namespace tik4net.Cli
         /// <param name="sentCommand">The command being answered; <c>null</c> for a control key.</param>
         /// <param name="settleMs">How long the prompt has to stay last.</param>
         /// <param name="note">Trace sink; null when tracing is off.</param>
-        internal CliPromptSettle(string? sentCommand, int settleMs, Action<string>? note = null)
+        /// <param name="endsOnQuestion">The command is known to answer with a question (<see cref="CliConfirmedCommands"/>):
+        /// a question after its echo ends the read as a prompt would (<see cref="CliPromptText.EndsWithQuestion"/>).</param>
+        internal CliPromptSettle(string? sentCommand, int settleMs, Action<string>? note = null, bool endsOnQuestion = false)
         {
             _sentCommand = sentCommand;
             _settleMs = settleMs;
             _note = note;
+            _endsOnQuestion = endsOnQuestion;
         }
 
         /// <summary>
@@ -74,14 +78,17 @@ namespace tik4net.Cli
         {
             if (newData) _settleUntilMs = null;
             if (!_echoSeen) _echoSeen = _interrupted || CliOutputCleaner.ContainsEcho(stripped, _sentCommand);
+            // A question the command is known to ask ends the read once this command's echo is on screen: no prompt
+            // follows it until it is answered. It settles like a prompt, so a repaint that is still coming is waited for.
+            bool atQuestion = _endsOnQuestion && _echoSeen && !_interrupted && CliPromptText.EndsWithQuestion(stripped);
             // After the key the line break no longer matters: RouterOS 6 repaints its prompt on the same line.
-            if (!_echoSeen || !CliPromptText.EndsWithCompletionPrompt(stripped, _interrupted ? null : _sentCommand))
+            if (!_echoSeen || (!atQuestion && !CliPromptText.EndsWithCompletionPrompt(stripped, _interrupted ? null : _sentCommand)))
             {
                 _settleUntilMs = null;
                 return Outcome.Reading;
             }
 
-            switch (_interrupted ? CliPromptText.PromptVerdict.Settle : CliPromptText.JudgePrompt(stripped, _sentCommand))
+            switch (_interrupted || atQuestion ? CliPromptText.PromptVerdict.Settle : CliPromptText.JudgePrompt(stripped, _sentCommand))
             {
                 case CliPromptText.PromptVerdict.Complete:
                     _note?.Invoke("count line + prompt -> return @" + elapsedMs + "ms (bytes=" + rawLength + ")");

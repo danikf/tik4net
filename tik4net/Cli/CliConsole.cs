@@ -63,6 +63,35 @@ namespace tik4net.Cli
         /// editor acts on a control byte, and on a C1 byte inside a UTF-8 character, even there.</remarks>
         public async Task<string> SendCommandAndReadAsync(string command, Action<string>? onLine, CancellationToken ct)
         {
+            string cmd = await SendLineAsync(command, ct).ConfigureAwait(false);
+            string stripped = await ReadCommandResponseAsync(cmd, ct, onLine).ConfigureAwait(false);
+            return CliOutputCleaner.CleanOutput(stripped, cmd);
+        }
+
+        /// <inheritdoc cref="ICliTerminal.SendConfirmedCommandAsync"/>
+        /// <remarks>
+        /// The command's read ends on its question as on a prompt (<see cref="CliPromptSettle"/>, <c>endsOnQuestion</c>).
+        /// When the router answered with a prompt instead — a refusal, or a router that did not ask — that answer is
+        /// returned, cleaned, and nothing is typed. Otherwise <paramref name="answerKey"/> goes out alone, with no Enter
+        /// (the question takes one key), and the read goes on until the router ends the session or a prompt comes back
+        /// (<see cref="ReadAfterAnswerAsync"/>). From the key on, the caller's token is no longer observed: the router has
+        /// been told, and an abandoned read would only hide what it did.
+        /// </remarks>
+        public async Task<CliConfirmedAnswer> SendConfirmedCommandAsync(string command, string answerKey, CancellationToken ct)
+        {
+            string cmd = await SendLineAsync(command, ct).ConfigureAwait(false);
+            string stripped = await ReadCommandResponseAsync(cmd, ct, endsOnQuestion: true).ConfigureAwait(false);
+            if (!CliPromptText.EndsWithQuestion(stripped))
+                return CliConfirmedAnswer.NotAsked(CliOutputCleaner.CleanOutput(stripped, cmd));
+
+            TraceNote("question after " + cmd + " -> answering " + answerKey);
+            await _carrier.SendAsync(_carrier.Encoding.GetBytes(answerKey), CancellationToken.None).ConfigureAwait(false);
+            return await ReadAfterAnswerAsync().ConfigureAwait(false);
+        }
+
+        // The command prologue (see SendCommandAndReadAsync): returns the line as typed, the one its echo is matched against.
+        private async Task<string> SendLineAsync(string command, CancellationToken ct)
+        {
             ct.ThrowIfCancellationRequested();
             string cmd = CliTerminalLine.ForTerminal(CliEndMarker.InjectWithoutPaging(command), _carrier.Encoding);
             _interrupt.Clear();
@@ -79,9 +108,45 @@ namespace tik4net.Cli
             {
                 throw CliReadTimeout.CreateClosedBeforeWrite(Transport, ReceiveTimeoutMs, cmd, ex);
             }
+            return cmd;
+        }
 
-            string stripped = await ReadCommandResponseAsync(cmd, ct, onLine).ConfigureAwait(false);
-            return CliOutputCleaner.CleanOutput(stripped, cmd);
+        /// <summary>
+        /// Reads what follows the key that answered a confirmed command's question: the router ending the session is the
+        /// command carried out, and a prompt that settles is the router staying up (the text is then in the answer). The
+        /// receive deadline with neither is taken as carried out — the question was the router's acceptance, the key was
+        /// ours, and a router on its way down may stop answering before it closes — and noted in the trace.
+        /// </summary>
+        private async Task<CliConfirmedAnswer> ReadAfterAnswerAsync()
+        {
+            var sw = Stopwatch.StartNew();
+            var settle = new CliPromptSettle(null, _carrier.SettleMs, TikWireTrace.Enabled ? TraceNote : (Action<string>?)null);
+            ICliCarrierRead read = _carrier.BeginRead(CliReadKind.Command);
+            while (true)
+            {
+                CliCarrierPoll poll = await read.PollAsync(settle.AtPrompt, sw.ElapsedMilliseconds, CancellationToken.None)
+                    .ConfigureAwait(false);
+                string stripped = Stripped(read.Text);
+                if (poll.EndSeen || poll.MidFrame != null)
+                {
+                    TraceNote("session ended after the answer @" + sw.ElapsedMilliseconds + "ms -> carried out");
+                    return CliConfirmedAnswer.CarriedOut(stripped);
+                }
+                switch (settle.Observe(stripped, poll.Received, sw.ElapsedMilliseconds, read.Text.Length))
+                {
+                    case CliPromptSettle.Outcome.Complete:
+                    case CliPromptSettle.Outcome.Settled:
+                        if (!CliPromptText.EndsWithQuestion(stripped))
+                            return CliConfirmedAnswer.ReturnedToPrompt(stripped);
+                        break;
+                }
+                if (sw.ElapsedMilliseconds >= ReceiveTimeoutMs)
+                {
+                    TraceNote("no end and no prompt " + sw.ElapsedMilliseconds + "ms after the answer -> taken as carried out");
+                    return CliConfirmedAnswer.CarriedOut(stripped);
+                }
+                await read.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+            }
         }
 
         /// <summary>
@@ -177,11 +242,14 @@ namespace tik4net.Cli
         /// still the only terminator.
         /// </param>
         /// <returns>The text read, ANSI-stripped.</returns>
+        /// <param name="endsOnQuestion">The command is known to ask a question before it acts
+        /// (<see cref="CliConfirmedCommands"/>): the question ends the read as a prompt would.</param>
         private async Task<string> ReadCommandResponseAsync(string? sentCommand, CancellationToken ct,
-            Action<string>? onLine = null)
+            Action<string>? onLine = null, bool endsOnQuestion = false)
         {
             var sw = Stopwatch.StartNew();
-            var settle = new CliPromptSettle(sentCommand, _carrier.SettleMs, TikWireTrace.Enabled ? TraceNote : (Action<string>?)null);
+            var settle = new CliPromptSettle(sentCommand, _carrier.SettleMs, TikWireTrace.Enabled ? TraceNote : (Action<string>?)null,
+                endsOnQuestion);
             var streamer = new CliLineStreamer(onLine);
             ICliCarrierRead read = _carrier.BeginRead(CliReadKind.Command);
 
