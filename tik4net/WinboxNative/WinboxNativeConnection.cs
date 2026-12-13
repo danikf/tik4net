@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -846,30 +847,81 @@ namespace tik4net.WinboxNative
                     "other CLI connection for this command.");
             }
 
-            // The record the action targets is named by '.id' or (as RouterOS spells it for menu commands)
-            // 'numbers'; both are resolved against the RECORD window, so this keeps the path's own resolver.
-            int id = await _writer.ResolveRecordIdAsync(handler, resolver, descriptor, required: false,
-                cancellationToken: cancellationToken, alternateIdParam: "numbers").ConfigureAwait(false);
-
-            // Everything else the caller passed is an argument of the action. allowReadOnly/includeFilters
-            // mirror RunActionWindow: an action's inputs are often .jg-marked read-only (they are display
-            // widgets in the GUI) yet are exactly the values to send, and a caller reaching an action through
-            // a read method has had its parameters rewritten to Filter format.
+            // Everything the caller passed that does not name the target record is an argument of the action,
+            // encoded against the action's own fields (see the remarks).
             var argResolver = MakeResolver(apiPath, handler, actionLabel);
-            var fields = await _writer.EncodeNameValueFieldsAsync(handler, WithoutRecordSelector(descriptor), argResolver,
+            int id = await ResolveActionTargetAsync(apiPath, handler, resolver, argResolver, descriptor, cancellationToken)
+                .ConfigureAwait(false);
+
+            // allowReadOnly/includeFilters mirror RunActionWindow: an action's inputs are often .jg-marked read-only
+            // (they are display widgets in the GUI) yet are exactly the values to send, and a caller reaching an
+            // action through a read method has had its parameters rewritten to Filter format.
+            var fields = await _writer.EncodeNameValueFieldsAsync(handler, WithoutRecordSelector(descriptor, argResolver), argResolver,
                 skipId: true, cancellationToken, allowReadOnly: true, includeFilters: true).ConfigureAwait(false);
 
             try { await Ops.InvokeActionAsync(handler, cmd, id, fields, cancellationToken: cancellationToken).ConfigureAwait(false); }
             catch (WinboxM2OperationException ex) { throw TranslateM2Error(ex, descriptor.CommandText); }
         }
 
+        // The parameters that name the record an action runs on, as the API spells them: 'number' on a command that
+        // takes one row (/system/script/run), 'numbers' on one that takes several (/interface/ethernet/reset-counters).
+        // Neither is a router field, so encoding one as an action argument fails ("unknown parameter number").
+        private static readonly string[] RecordSelectorParams = { "number", "numbers" };
+
+        // A selector name is the selector only when the action has no field of that name: an action argument
+        // called 'number' stays an argument.
+        private static bool IsRecordSelector(string parameterName, WinboxFieldResolver argResolver)
+            => RecordSelectorParams.Contains(parameterName, StringComparer.Ordinal) && !argResolver.HasField(parameterName);
+
+        /// <summary>
+        /// The M2 <c>.id</c> of the record an action verb runs on, or <c>-1</c> when the command names none.
+        /// </summary>
+        /// <remarks>
+        /// The selector's value is read as the binary API reads it (measured on 7.25.3): a <c>*HEX</c> handle; a decimal,
+        /// which is the row's POSITION in print order — even when another row is named that number; or a row name. A
+        /// selector that names no row is "no such item", as over the API, rather than an action sent with no target.
+        /// Without a selector the target is <c>.id</c>, when given.
+        /// </remarks>
+        private async Task<int> ResolveActionTargetAsync(string apiPath, WinboxHandler handler, WinboxFieldResolver resolver,
+            WinboxFieldResolver argResolver, TikCommandDescriptor descriptor, CancellationToken cancellationToken)
+        {
+            foreach (string selector in RecordSelectorParams)
+            {
+                string? value = FindParam(descriptor, selector);
+                if (string.IsNullOrEmpty(value) || !IsRecordSelector(selector, argResolver)) continue;
+
+                if (!TryParsePrintPosition(value!, out int position))
+                    return await _writer.ResolveRecordIdAsync(handler, resolver, descriptor, required: true,
+                        cancellationToken, alternateIdParam: selector).ConfigureAwait(false);
+
+                // The rows as this connection prints the path, so a subtype path counts its own rows only.
+                var rows = await RunPrintCoreAsync(descriptor.With(commandText: TikPath.Child(apiPath, "print"),
+                    parameters: new List<ITikCommandParameter>()), cancellationToken).ConfigureAwait(false);
+                if (position < rows.Count
+                    && WinboxRecordId.TryParse(rows[position].GetResponseFieldOrDefault(TikSpecialProperties.Id, null), out int id))
+                    return id;
+                throw new TikNoSuchItemException(CommandFor(descriptor.CommandText), new TikTrapSentenceResult(
+                    $"no such item: '{apiPath}' has {rows.Count} row(s), so {selector}={value} names none."));
+            }
+            return await _writer.ResolveRecordIdAsync(handler, resolver, descriptor, required: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        // A print position: plain ASCII digits, no sign — what RouterOS reads as a row number rather than a name.
+        private static bool TryParsePrintPosition(string value, out int position)
+        {
+            position = -1;
+            foreach (char c in value)
+                if (c < '0' || c > '9') return false;
+            return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out position);
+        }
+
         // The same descriptor without the parameters that NAME the target record rather than carry a value —
-        // they were already spent on the .id and are not fields of the action ('numbers' is not a router field
-        // at all, so encoding it would fail resolution on something the caller never meant as data).
-        private static TikCommandDescriptor WithoutRecordSelector(TikCommandDescriptor descriptor)
+        // they were already spent on the .id and are not fields of the action.
+        private static TikCommandDescriptor WithoutRecordSelector(TikCommandDescriptor descriptor, WinboxFieldResolver argResolver)
         {
             var kept = descriptor.Parameters
-                .Where(p => !string.Equals(p.Name, "numbers", StringComparison.OrdinalIgnoreCase))
+                .Where(p => !IsRecordSelector(p.Name, argResolver))
                 .ToList();
             return kept.Count == descriptor.Parameters.Count
                 ? descriptor

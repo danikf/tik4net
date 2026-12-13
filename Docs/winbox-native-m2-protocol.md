@@ -560,6 +560,36 @@ command reads as a success like any other action:
 Measured on 7.25.3 (2026-12-13), the reboot through the library: the reply came at once, the router was unreachable a
 second later and answered again after about 20 s.
 
+### 25.4 The record an action runs on is the request's `.id`, named by `number` or `numbers`
+
+An action on a record (`Run Script`, cmd 1 on `/system/script` `[48,101]`) carries its target as the request's
+`.id` (`0xFE0001`), beside the action's arguments. M2 has no other way to name the row: the router answers a
+`number` field with `unknown parameter number`, because it is not a field of the window or of the action.
+
+The binary API names the target with a parameter whose spelling is per command: `number` on a command that takes
+one row (`/system/script/run`), `numbers` on one that takes several (`/interface/ethernet/reset-counters`). Each
+refuses the other's spelling (`unknown parameter numbers` / `unknown parameter number`). Measured on 7.25.3, the
+value is read as:
+
+| Value | Names | API, `run number=…` with rows `*2 "1"`, `*3 "t4n"` |
+|---|---|---|
+| `*HEX` | that handle | `*2` → runs `*2` |
+| decimal | the row at that position in print order, counted from 0 — even when another row is **named** that number | `1` → runs `*3`, not the row named `1` |
+| anything else | the row of that name | `t4n` → runs `*3` |
+| a position past the end, an unknown name | nothing — trap `no such item` | `5`, `nosuch` |
+
+`numbers` reads the same way: `/system/script/remove numbers=1` over the same two rows removes `*3`.
+
+The native transport resolves the selector client-side the same way and sends the result as the `.id`
+(`WinboxNativeConnection.ResolveActionTargetAsync`); `.id` itself is used when no selector is given. A position
+counts the rows this connection prints for the path, so a subtype path (`/interface/ethernet`) counts its own
+rows. A selector that names no row is refused as `no such item` and no action is sent. A name the action declares
+as its own field stays an argument. One record per action: an `.id` list (`numbers=*a,*b`) is refused as
+`no such item`, as `move` refuses it (§10).
+
+**Coverage:** `WinboxActionTargetSelectorTests` pins the reading router-free; `SystemScriptTest.RunByNumberParameterRunsTheScript`
+runs `number=<name>` on whatever transport is under test.
+
 ---
 
 ## 26. Enum maps can nest under wrappers, and "not set" is an absent field

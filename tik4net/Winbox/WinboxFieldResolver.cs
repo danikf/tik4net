@@ -939,6 +939,12 @@ namespace tik4net.Winbox
         // ── apiName → key (forward; for writes / filters) ──────────────────────
 
         /// <summary>
+        /// Whether <paramref name="apiName"/> is a field of this window (or action) — the resolution
+        /// <see cref="ResolveKey"/> makes, without the GUI-name retry and without throwing.
+        /// </summary>
+        internal bool HasField(string apiName) => TryResolveKey(apiName, out _);
+
+        /// <summary>
         /// Resolves an API field name to its M2 key. Throws <see cref="WinboxFieldResolutionException"/>
         /// when the name is unknown or ambiguous, with guidance to add a session override or use WinboxCli.
         /// </summary>
