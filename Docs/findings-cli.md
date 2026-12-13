@@ -1219,6 +1219,21 @@ carry no `.id`, so as-value gives `name=add;node-type=cmd;type=self;name=blackho
 round again (`CliOutputParser.ParseAsValue`). RouterOS 6.49.13 has no `inspect` (`bad command name inspect`); its
 grammar is reachable only by Tab completion (§14).
 
+**`/system reboot` and `/system shutdown` ask before they act.** Typed at the console, each answers its echo with a
+question and no prompt, and waits:
+
+```
+/system reboot\r\n\rReboot, yes? [y/N]: \r\n
+/system shutdown\r\n\rShutdown, yes? [y/N]: \r\n
+```
+
+`n` answers `action cancelled` and the prompt returns; the router does not go down. The line break that ends the
+command line does not answer the question: the console still waits for the key after it. Measured over Telnet on
+6.49.21, 7.21.5 and 7.25.3 (2026-12-13), the same text byte for byte; the uptime read after it showed no reboot.
+A read that waits for the shell prompt therefore runs to its receive deadline on either command. The question has the
+choice-list shape `CliPromptText.EndsWithKeyQuestion` already recognises after a control key (`[y/N]` with the
+trailing `: `).
+
 ---
 
 ## 9. Monitor and streaming commands
