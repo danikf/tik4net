@@ -97,8 +97,17 @@ namespace tik4net.Ssh
             catch (ObjectDisposedException) { _shellClosed = true; return false; }
         }
 
-        // The channel has closed and nothing it delivered is left to read.
-        private bool ShellClosedAndDrained => _shellClosed && !ShellHasData();
+        // The session has ended and nothing it delivered is left to read.
+        private bool ShellClosedAndDrained => (_shellClosed || SessionGone()) && !ShellHasData();
+
+        // The SSH session's TCP connection has ended. RouterOS closes it on a reboot without closing the channel first, so
+        // the shell's Closed event never comes and the read waited out its whole deadline: measured on 7.25.3 (2026-12-13),
+        // IsConnected false within 250 ms of "system will reboot shortly", and neither Closed nor ErrorOccurred within 45 s.
+        private bool SessionGone()
+        {
+            try { return _ssh?.IsConnected != true; }
+            catch (ObjectDisposedException) { return true; }
+        }
 
         // PTY modes that make the server pass bytes through untouched (see Connect). Value 0 = off.
         private static readonly IDictionary<TerminalModes, uint> RawTerminalModes = new Dictionary<TerminalModes, uint>

@@ -113,13 +113,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "& 'Tools/probes/run-inte
 | The lightest parallel load: two lanes per router | `-Pairs` |
 | Is a failure a collision between parallel tests? | the same selection with `-LockAll` |
 | Explicit selection | `-Filter "ClassName=tik4net.integrationtests.IpRouteTest"` |
-| Reboot the router once per transport | `TIK4NET_ALLOW_REBOOT=1` in the environment, then `-Router default -Sequential -Filter "ClassName=tik4net.integrationtests.SystemRebootTest"` — see below |
+| Reboot the router once per transport | comment out `[Ignore]` on `SystemRebootTest`, then `-Router default -Sequential -Filter "ClassName=tik4net.integrationtests.SystemRebootTest"` — see below |
 
-**`SystemRebootTest` (category `Reboot`) reboots the lab router.** It is Inconclusive unless `TIK4NET_ALLOW_REBOOT=1`,
-so a normal run skips it. Run it only on its own, sequentially, on a router nothing else is using: it holds the router
-exclusive, but a reboot also ends every other connection, MCP sessions and other machines included. Each leg costs
-about a minute (the CHR is back in ~15–25 s; the test waits for an uptime shorter than the time since the reboot, which
-a router still on its way down cannot give).
+**`SystemRebootTest` and `SystemShutdownTest` (category `Reboot`) take the lab router down**, so both are `[Ignore]`d:
+comment the attribute out to run one, and put it back. Run them only on their own, sequentially, on a router nothing
+else is using: they hold the router exclusive, but a reboot also ends every other connection, MCP sessions and other
+machines included. A reboot leg costs about a minute (the CHR is back in ~15–35 s; the test waits for an uptime shorter
+than the time since the reboot, which a router still on its way down cannot give). The shutdown test needs someone at
+the VM host: it checks the router stays off for a minute, then asks for it to be powered on and waits up to ten. Both
+also fail when the command returns later than 10 s — a transport that took its receive deadline for the session's end
+(SSH did, until its carrier also read the TCP connection ending).
 
 **The legs.** One leg per router and transport, plus one leg named `independent` per router: the classes in
 category `LegIndependent` never read `tik.connectionType` (RomonRelayTest, the protocol PoC tests,

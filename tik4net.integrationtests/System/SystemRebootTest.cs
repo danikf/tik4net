@@ -15,10 +15,10 @@ namespace tik4net.integrationtests
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Opt-in: Inconclusive unless the environment variable <c>TIK4NET_ALLOW_REBOOT</c> is <c>1</c>, because a reboot
-    /// takes the router away from every other test and leg running against it. Run it on its own, one transport at a time
+    /// <c>[Ignore]</c>d, because a reboot takes the router away from every other test and leg running against it, and from
+    /// everyone else using it. To run it, comment the attribute out and run it on its own, one transport at a time
     /// (<c>-Sequential -Filter "ClassName=tik4net.integrationtests.SystemRebootTest"</c>), on a router no one else is
-    /// using. It also holds the router exclusive, so in a parallel run it waits for every other test on the router.
+    /// using; a filter alone cannot run an ignored test. It holds the router exclusive as well.
     /// </para>
     /// <para>
     /// The uptime is the proof, not the connection dropping: a router still on its way down accepts a new login, and
@@ -26,23 +26,21 @@ namespace tik4net.integrationtests
     /// </para>
     /// </remarks>
     [TestClass]
+    [Ignore("Reboots the lab router: run by hand, on its own (see the remarks).")]
     [TestCategory(Reboot)]
     [TestLock(TestLockScope.Router)]
     public class SystemRebootTest : TestBase
     {
-        /// <summary>The category of tests that reboot the lab router.</summary>
+        /// <summary>The category of tests that reboot or shut down the lab router.</summary>
         public const string Reboot = "Reboot";
 
-        private const string AllowVariable = "TIK4NET_ALLOW_REBOOT";
-
         private static readonly TimeSpan BackWithin = TimeSpan.FromMinutes(3);
+
+        private static readonly TimeSpan ReturnsWithin = TimeSpan.FromSeconds(10);
 
         [TestMethod]
         public void RebootClosesTheConnectionAndTheRouterComesBack()
         {
-            if (Environment.GetEnvironmentVariable(AllowVariable) != "1")
-                Assert.Inconclusive(AllowVariable + " is not 1: this test reboots the lab router.");
-
             TimeSpan before = Uptime(Connection);
             Console.WriteLine("uptime before: " + before);
 
@@ -52,6 +50,11 @@ namespace tik4net.integrationtests
                 connection.Link.System.Reboot.Execute();
                 Console.WriteLine("Reboot returned after " + sw.ElapsedMilliseconds + " ms");
                 Assert.IsFalse(connection.IsOpened, "Reboot closes the connection once the router has taken the command");
+                // Every transport sees the router take the command within about a second. One that returns only at its
+                // receive deadline did not see the session end, and took the deadline as success: SSH did, until its
+                // carrier also read the session's TCP connection ending.
+                Assert.IsTrue(sw.Elapsed < ReturnsWithin, "Reboot returned after " + sw.ElapsedMilliseconds
+                    + " ms, not within " + ReturnsWithin.TotalSeconds + " s: the transport did not see the session end");
             }
 
             TimeSpan? after = null;
@@ -85,7 +88,7 @@ namespace tik4net.integrationtests
             RecreateConnection(retryTimeoutSeconds: 60);
         }
 
-        private static TimeSpan Uptime(ITikConnection connection)
+        internal static TimeSpan Uptime(ITikConnection connection)
             => connection.LoadSingle<SystemResource>().Uptime.Value?.Value
                ?? throw new AssertFailedException("/system/resource printed no uptime");
     }
