@@ -1,6 +1,11 @@
 tik4net
 ====
 
+[![Build](https://github.com/danikf/tik4net/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/danikf/tik4net/actions/workflows/build.yml)
+[![NuGet downloads](https://img.shields.io/nuget/dt/tik4net.svg)](https://www.nuget.org/packages/tik4net)
+[![License](https://img.shields.io/github/license/danikf/tik4net.svg)](https://github.com/danikf/tik4net/blob/master/LICENSE)
+[![Context7](https://img.shields.io/badge/Context7-docs_for_AI_agents-059669)](https://context7.com/danikf/tik4net)
+
 **tik4net is the most complete .NET library for MikroTik RouterOS.** One connection contract covers every way into a
 router — the binary API, REST, Telnet, SSH, MAC-Telnet and the WinBox channel, over IP or straight over the MAC
 layer — so you use whatever the router already has enabled, and switching transport is one enum value. On top of it
@@ -25,7 +30,8 @@ dotnet add package tik4net
 The packages target `netstandard2.0` and `net10.0`: .NET Framework 4.6.1+, .NET Core / .NET 5+, Xamarin and Unity. The `IAsyncEnumerable` streaming reads are on the `net10.0` build;
 a `net8.0` or `net9.0` application gets the `netstandard2.0` one, without them.
 
-> **Upgrading from 3.x?** Remove any `tik4net.objects` package reference — the O/R mapper is part of `tik4net`. See
+> **Upgrading from 3.x?** Remove any `tik4net.entities` package reference (the 3.6.0 mapper package) — the O/R
+> mapper is part of `tik4net`. See
 > [Upgrading from 3.x to 4.0](https://github.com/danikf/tik4net/wiki/Upgrading-from-3.x-to-4.0).
 
 ## Quick start

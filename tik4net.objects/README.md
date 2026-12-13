@@ -10,8 +10,10 @@ entities with full CRUD, change tracking and list merging.
 | Packable on its own | **No** — `IsPackable=false`; [`tik4net.package`](../tik4net.package/README.md) assembles the package |
 | Runtime namespaces | `tik4net.Objects` — note the capital **O**, which differs from the project folder name; `tik4net.Link` for TikLink |
 
-Until 4.0 this shipped as a separate `tik4net.objects` package. It is now part of `tik4net` itself;
-consumers upgrading from 3.x must **remove** any `PackageReference` to `tik4net.objects`.
+In 3.6.0 this shipped as a separate `tik4net.entities` package (the assembly was already
+`tik4net.objects.dll`). Since 4.0 it is part of `tik4net` itself; consumers upgrading from 3.6.0 must **remove**
+any `PackageReference` to `tik4net.entities`. The `tik4net.objects` ID on nuget.org is a third-party
+republication, not this project.
 
 ## What is in here
 
