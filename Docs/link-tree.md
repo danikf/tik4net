@@ -227,10 +227,12 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | `/system/ntp/client` | `Link.System.Ntp.Client` | `TikLinkSingleton<SystemNtpClient>` |
 | `/system/ntp/server` | `Link.System.Ntp.Server` | `TikLinkSingleton<SystemNtpServer>` |
 | `/system/package` | `Link.System.Package` | `TikLinkReadOnlyList<SystemPackage>` |
+| `/system/reboot` | `Link.System.Reboot` | `TikLinkCommand` |
 | `/system/resource` | `Link.System.Resource` | `TikLinkReadOnlySingleton<SystemResource>` |
 | `/system/routerboard` | `Link.System.Routerboard` | `TikLinkReadOnlySingleton<SystemRouterboard>` |
 | `/system/scheduler` | `Link.System.Scheduler` | `TikLinkList<SystemScheduler>` |
 | `/system/script` | `Link.System.Script` | `TikLinkList<SystemScript>` |
+| `/system/shutdown` | `Link.System.Shutdown` | `TikLinkCommand` |
 | `/system/watchdog` | `Link.System.Watchdog` | `TikLinkSingleton<SystemWatchdog>` |
 
 ## Link.Tool
@@ -254,6 +256,7 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | `/tool/romon/port` | `Link.Tool.Romon.Port` | `TikLinkList<ToolRomonPort>` |
 | `/tool/torch` | `Link.Tool.Torch` | `TikLinkCommand<ToolTorch>` |
 | `/tool/traceroute` | `Link.Tool.Traceroute` | `TikLinkCommand<ToolTraceroute>` |
+| `/tool/wol` | `Link.Tool.Wol` | `TikLinkToolWolCommand` |
 
 ## Link.User
 

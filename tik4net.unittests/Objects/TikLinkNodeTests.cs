@@ -167,8 +167,8 @@ namespace tik4net.unittests.Objects
             Assert.ThrowsException<ArgumentNullException>(() => new TikLinkReadOnlySingleton<SystemIdentity>(null!));
             Assert.ThrowsException<ArgumentNullException>(() => new TikLinkSingleton<SystemIdentity>(null!));
             Assert.ThrowsException<ArgumentNullException>(() => new TikLinkCommand<Log>(null!));
-            Assert.ThrowsException<ArgumentNullException>(() => new TikLinkCommand(null!, "/system/reboot"));
-            Assert.ThrowsException<ArgumentException>(() => new TikLinkCommand(new TikFakeConnection(), ""));
+            Assert.ThrowsException<ArgumentNullException>(() => new TikLinkCommand(null!, "/system/reboot", _ => { }, (_, _) => Task.CompletedTask));
+            Assert.ThrowsException<ArgumentNullException>(() => new TikLinkToolWolCommand(null!));
         }
 
         [TestMethod]
@@ -182,7 +182,8 @@ namespace tik4net.unittests.Objects
             Assert.IsInstanceOfType(fake.Link.OfOrderedList<FirewallFilter>(), typeof(TikLinkOrderedList<FirewallFilter>));
             Assert.IsInstanceOfType(fake.Link.OfSingle<SystemIdentity>(), typeof(TikLinkSingleton<SystemIdentity>));
             Assert.AreSame(fake, fake.Link.OfSingle<SystemIdentity>().InnerConnection);
-            Assert.AreEqual("/system/reboot", new TikLinkCommand(fake, "/system/reboot").CommandPath);
+            Assert.AreSame(fake, fake.Link.System.Reboot.InnerConnection);
+            Assert.AreSame(fake, fake.Link.Tool.Wol.InnerConnection);
         }
 
         [TestMethod]

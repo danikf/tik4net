@@ -15,6 +15,7 @@ using tik4net.Objects.Interface;
 using tik4net.Objects.Interface.Ethernet;
 using tik4net.Objects.Tool;
 using tik4net.Objects.Tool.Romon;
+using tik4net.Objects.TikSystem;
 using tik4net.Testing;
 
 namespace tik4net.unittests.Objects
@@ -98,6 +99,96 @@ namespace tik4net.unittests.Objects
             AssertSameAsTheHelper(Answering("/interface/pppoe-client/monitor", Row("status", "connected")),
                 c => c.GetInterfacePppoeClientMonitorSnapshotAsync("pppoe-out1").GetAwaiter().GetResult(),
                 l => l.Interface.PppoeClient.Monitor.ExecuteAsync("pppoe-out1").GetAwaiter().GetResult(), m => m.Status.ToString());
+        }
+
+        // ── Commands with no entity ─────────────────────────────────────────────
+
+        private static TikFakeConnection Done(string path)
+            => new TikFakeConnection().WithResponse(r => r.First() == path, new ITikSentence[] { new TikFakeDoneSentence() });
+
+        [DataTestMethod]
+        [DataRow("/system/reboot", false)]
+        [DataRow("/system/reboot", true)]
+        [DataRow("/system/shutdown", false)]
+        [DataRow("/system/shutdown", true)]
+        public void RebootAndShutdownSendWhatTheMapperHelperSends_AndClose(string path, bool awaited)
+        {
+            var helper = Done(path);
+            var node = Done(path);
+            bool reboot = path == "/system/reboot";
+
+            if (reboot) helper.Reboot(); else helper.Shutdown();
+            var command = reboot ? node.Link.System.Reboot : node.Link.System.Shutdown;
+            if (awaited) command.ExecuteAsync().GetAwaiter().GetResult(); else command.Execute();
+
+            CollectionAssert.AreEqual(helper.SentCommands.Single(), node.SentCommands.Single());
+            CollectionAssert.AreEqual(new[] { path }, node.SentCommands.Single());
+            Assert.IsFalse(node.IsOpened, "the helper closes the connection, and the node is the helper");
+        }
+
+        [TestMethod]
+        public void WolSendsWhatTheMapperHelperSends()
+        {
+            var mac = new MacAddress("AA:BB:CC:DD:EE:FF");
+            var helper = Done("/tool/wol");
+            var node = Done("/tool/wol");
+
+            helper.ExecuteWol(mac, "ether1");
+            helper.ExecuteWol("AA:BB:CC:DD:EE:FF");
+            helper.ExecuteWolAsync(mac, "ether1").GetAwaiter().GetResult();
+            helper.ExecuteWolAsync("AA:BB:CC:DD:EE:FF").GetAwaiter().GetResult();
+            node.Link.Tool.Wol.Execute(mac, "ether1");
+            node.Link.Tool.Wol.Execute("AA:BB:CC:DD:EE:FF");
+            node.Link.Tool.Wol.ExecuteAsync(mac, "ether1").GetAwaiter().GetResult();
+            node.Link.Tool.Wol.ExecuteAsync("AA:BB:CC:DD:EE:FF").GetAwaiter().GetResult();
+
+            Assert.AreEqual(4, node.SentCommands.Count);
+            for (int i = 0; i < 4; i++)
+                CollectionAssert.AreEqual(helper.SentCommands[i], node.SentCommands[i]);
+            CollectionAssert.AreEqual(new[] { "/tool/wol", "=mac=AA:BB:CC:DD:EE:FF", "=interface=ether1" }, node.SentCommands[0]);
+            CollectionAssert.AreEqual(new[] { "/tool/wol", "=mac=AA:BB:CC:DD:EE:FF" }, node.SentCommands[1]);
+        }
+
+        [TestMethod]
+        public void WolAsyncRefusesABadMacBeforeSendingAnything()
+        {
+            var fake = Done("/tool/wol");
+            Assert.ThrowsException<ArgumentException>(() => fake.ExecuteWolAsync("not-a-mac").GetAwaiter().GetResult());
+            Assert.ThrowsException<ArgumentNullException>(() => fake.ExecuteWolAsync((MacAddress)null!).GetAwaiter().GetResult());
+            Assert.AreEqual(0, fake.SentCommands.Count);
+        }
+
+        [TestMethod]
+        public void TheLambdaNodeRunsItsDelegatesOnItsConnection()
+        {
+            var fake = new TikFakeConnection();
+            ITikConnection? ranOn = null, ranAsyncOn = null;
+            CancellationToken seen = default;
+            using var cts = new CancellationTokenSource();
+            var node = new TikLinkCommand(fake, "/system/reboot",
+                c => ranOn = c,
+                (c, ct) => { ranAsyncOn = c; seen = ct; return Task.CompletedTask; });
+
+            node.Execute();
+            node.ExecuteAsync(cts.Token).GetAwaiter().GetResult();
+
+            Assert.AreSame(fake, ranOn);
+            Assert.AreSame(fake, ranAsyncOn);
+            Assert.AreEqual(cts.Token, seen);
+            Assert.AreEqual("/system/reboot", node.CommandPath);
+        }
+
+        [TestMethod]
+        public void TheLambdaNodeGuardsItsArguments()
+        {
+            var fake = new TikFakeConnection();
+            Action<ITikConnection> run = _ => { };
+            Func<ITikConnection, CancellationToken, Task> runAsync = (_, _) => Task.CompletedTask;
+
+            Assert.ThrowsException<ArgumentNullException>(() => new TikLinkCommand(null!, "/system/reboot", run, runAsync));
+            Assert.ThrowsException<ArgumentException>(() => new TikLinkCommand(fake, "", run, runAsync));
+            Assert.ThrowsException<ArgumentNullException>(() => new TikLinkCommand(fake, "/system/reboot", null!, runAsync));
+            Assert.ThrowsException<ArgumentNullException>(() => new TikLinkCommand(fake, "/system/reboot", run, null!));
         }
 
         // ── Torch, new in the mapper ───────────────────────────────────────────

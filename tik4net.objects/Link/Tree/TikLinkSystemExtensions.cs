@@ -65,6 +65,15 @@ namespace tik4net.Link
             /// <summary>The <c>/system/ntp</c> menu.</summary>
             public TikLinkSystemNtpMenu Ntp => new(system.InnerConnection);
 
+            /// <summary>
+            /// The <c>/system/reboot</c> command: <see cref="TikLinkCommand.Execute"/> reboots the router and closes the
+            /// connection, as <see cref="SystemRebootCommandExtensions.Reboot"/> does — it returns once the router has taken
+            /// the command, a held Safe Mode loses its unapplied changes, and <see cref="TikLinkCommand.ExecuteAsync"/>
+            /// observes its token only until the command is sent.
+            /// </summary>
+            public TikLinkCommand Reboot => new(system.InnerConnection, "/system/reboot",
+                static c => c.Reboot(), static (c, ct) => c.RebootAsync(ct));
+
             /// <summary>The <c>/system/package</c> menu, rows of <see cref="SystemPackage"/>.</summary>
             public TikLinkReadOnlyList<SystemPackage> Package => new(system.InnerConnection);
 
@@ -79,6 +88,14 @@ namespace tik4net.Link
 
             /// <summary>The <c>/system/script</c> menu, rows of <see cref="SystemScript"/>.</summary>
             public TikLinkList<SystemScript> Script => new(system.InnerConnection);
+
+            /// <summary>
+            /// The <c>/system/shutdown</c> command: <see cref="TikLinkCommand.Execute"/> shuts the router down and closes
+            /// the connection, as <see cref="SystemShutdownCommandExtensions.Shutdown"/> does — the router stays off until it
+            /// is powered on, and <see cref="TikLinkCommand.ExecuteAsync"/> observes its token only until the command is sent.
+            /// </summary>
+            public TikLinkCommand Shutdown => new(system.InnerConnection, "/system/shutdown",
+                static c => c.Shutdown(), static (c, ct) => c.ShutdownAsync(ct));
 
             /// <summary>The <c>/system/watchdog</c> settings, <see cref="SystemWatchdog"/>.</summary>
             public TikLinkSingleton<SystemWatchdog> Watchdog => new(system.InnerConnection);

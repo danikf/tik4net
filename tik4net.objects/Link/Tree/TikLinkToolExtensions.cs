@@ -39,6 +39,28 @@ namespace tik4net.Link
         }
     }
 
+    /// <summary>
+    /// The <c>/tool/wol</c> command of the TikLink tree: sends a Wake-on-LAN magic packet. It has no entity and no result;
+    /// its verbs are <c>Execute</c> and <c>ExecuteAsync</c>, forwarding to <see cref="ToolWol"/>.
+    /// </summary>
+    public sealed class TikLinkToolWolCommand
+    {
+        /// <summary>The command over <paramref name="connection"/>.</summary>
+        /// <param name="connection">The connection the command is sent over.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
+        public TikLinkToolWolCommand(ITikConnection connection)
+        {
+            tik4net.Helpers.Guard.ArgumentNotNull(connection, nameof(connection));
+            InnerConnection = connection;
+        }
+
+        /// <summary>The connection the command is sent over.</summary>
+        public ITikConnection InnerConnection { get; }
+
+        /// <summary>The command in API form.</summary>
+        internal string CommandPath => "/tool/wol";
+    }
+
     /// <summary>The <c>/tool</c> branch of the TikLink tree.</summary>
     public static class TikLinkToolExtensions
     {
@@ -80,6 +102,9 @@ namespace tik4net.Link
 
             /// <summary>The <c>/tool/traceroute</c> command; a result row is <see cref="ToolTraceroute"/>.</summary>
             public TikLinkCommand<ToolTraceroute> Traceroute => new(tool.InnerConnection);
+
+            /// <summary>The <c>/tool/wol</c> command: sends a Wake-on-LAN magic packet.</summary>
+            public TikLinkToolWolCommand Wol => new(tool.InnerConnection);
         }
 
         /// <summary>The children of <c>/tool/graphing</c>.</summary>
@@ -116,6 +141,43 @@ namespace tik4net.Link
 
             /// <summary>The <c>/tool/romon/port</c> menu, rows of <see cref="ToolRomonPort"/>.</summary>
             public TikLinkList<ToolRomonPort> Port => new(romon.InnerConnection);
+        }
+
+        /// <summary>The verbs of the <c>/tool/wol</c> command.</summary>
+        /// <param name="wol">The command node.</param>
+        extension(TikLinkToolWolCommand wol)
+        {
+            /// <summary>Sends a Wake-on-LAN magic packet to <paramref name="macAddress"/>; <see cref="ToolWol.ExecuteWol(ITikConnection, MacAddress, string?)"/>.</summary>
+            /// <param name="macAddress">The MAC address of the device to wake.</param>
+            /// <param name="iface">The interface to send the packet from; <see langword="null"/> sends it out of the default gateway's interface.</param>
+            /// <exception cref="ArgumentNullException"><paramref name="macAddress"/> is <see langword="null"/>; nothing is sent.</exception>
+            public void Execute(MacAddress macAddress, string? iface = null)
+                => wol.InnerConnection.ExecuteWol(macAddress, iface);
+
+            /// <summary>Sends a Wake-on-LAN magic packet to <paramref name="macAddress"/>; <see cref="ToolWol.ExecuteWol(ITikConnection, string, string?)"/>.</summary>
+            /// <param name="macAddress">The MAC address of the device to wake, <c>AA:BB:CC:DD:EE:FF</c>.</param>
+            /// <param name="iface">The interface to send the packet from; <see langword="null"/> sends it out of the default gateway's interface.</param>
+            /// <exception cref="ArgumentNullException"><paramref name="macAddress"/> is <see langword="null"/>; nothing is sent.</exception>
+            /// <exception cref="ArgumentException"><paramref name="macAddress"/> is not a MAC address; nothing is sent.</exception>
+            public void Execute(string macAddress, string? iface = null)
+                => wol.InnerConnection.ExecuteWol(macAddress, iface);
+
+            /// <summary>Sends a Wake-on-LAN magic packet to <paramref name="macAddress"/>; <see cref="ToolWol.ExecuteWolAsync(ITikConnection, MacAddress, string?, CancellationToken)"/>.</summary>
+            /// <param name="macAddress">The MAC address of the device to wake.</param>
+            /// <param name="iface">The interface to send the packet from; <see langword="null"/> sends it out of the default gateway's interface.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            /// <exception cref="ArgumentNullException"><paramref name="macAddress"/> is <see langword="null"/>; nothing is sent.</exception>
+            public Task ExecuteAsync(MacAddress macAddress, string? iface = null, CancellationToken cancellationToken = default(CancellationToken))
+                => wol.InnerConnection.ExecuteWolAsync(macAddress, iface, cancellationToken);
+
+            /// <summary>Sends a Wake-on-LAN magic packet to <paramref name="macAddress"/>; <see cref="ToolWol.ExecuteWolAsync(ITikConnection, string, string?, CancellationToken)"/>.</summary>
+            /// <param name="macAddress">The MAC address of the device to wake, <c>AA:BB:CC:DD:EE:FF</c>.</param>
+            /// <param name="iface">The interface to send the packet from; <see langword="null"/> sends it out of the default gateway's interface.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            /// <exception cref="ArgumentNullException"><paramref name="macAddress"/> is <see langword="null"/>; nothing is sent.</exception>
+            /// <exception cref="ArgumentException"><paramref name="macAddress"/> is not a MAC address; nothing is sent.</exception>
+            public Task ExecuteAsync(string macAddress, string? iface = null, CancellationToken cancellationToken = default(CancellationToken))
+                => wol.InnerConnection.ExecuteWolAsync(macAddress, iface, cancellationToken);
         }
 
         /// <summary>The verbs of the <c>/ping</c> command.</summary>

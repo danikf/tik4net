@@ -36,10 +36,10 @@ namespace tik4net.unittests.Objects
         private static readonly Type[] NotYet = Array.Empty<Type>();
 
         /// <summary>
-        /// Commands with no entity (<see cref="TikLinkCommand"/>): nothing else finds them, so each is named here with its
-        /// path in the tree.
+        /// Commands with no entity — a <see cref="TikLinkCommand"/> (no parameters, no result) or a
+        /// <c>TikLink{Chain}Command</c> type of its own: no attribute finds them, so each is named here by its router path.
         /// </summary>
-        private static readonly string[] EntitylessCommands = Array.Empty<string>();
+        private static readonly string[] EntitylessCommands = { "/system/reboot", "/system/shutdown", "/tool/wol" };
 
         // ── The rules ──────────────────────────────────────────────────────────
 
@@ -117,9 +117,63 @@ namespace tik4net.unittests.Objects
         [TestMethod]
         public void EveryEntitylessCommandIsListed()
         {
-            var found = Walk().Where(n => n.Type == typeof(TikLinkCommand)).Select(n => n.Chain).OrderBy(c => c, StringComparer.Ordinal).ToArray();
+            var found = Walk().Where(n => IsEntitylessCommand(n.Type)).Select(n => n.Chain).OrderBy(c => c, StringComparer.Ordinal).ToArray();
             var listed = EntitylessCommands.Select(Chain).OrderBy(c => c, StringComparer.Ordinal).ToArray();
             CollectionAssert.AreEqual(listed, found, "Entity-less commands in the tree: " + string.Join(", ", found));
+        }
+
+        [TestMethod]
+        public void EachEntitylessCommandIsAtItsOwnPath()
+        {
+            // The check an entity node gets from [TikEntity]: the node sends the command its place in the tree names.
+            var problems = Walk().Where(n => IsEntitylessCommand(n.Type))
+                .Select(n => new { n.Chain, Path = CommandPathOf(n) })
+                .Where(x => Chain(x.Path) != x.Chain)
+                .Select(x => "Link." + x.Chain + " sends " + x.Path + ", which is Link." + Chain(x.Path))
+                .ToList();
+
+            Assert.AreEqual(0, problems.Count, string.Join(Environment.NewLine, problems));
+        }
+
+        [TestMethod]
+        public void EachCommandTypeIsNamedForItsPathAndInTheTreeOnce()
+        {
+            var tree = Walk();
+            var problems = new List<string>();
+            foreach (var node in tree.Where(n => IsEntitylessCommand(n.Type) && n.Type != typeof(TikLinkCommand)))
+            {
+                string want = "TikLink" + node.Chain.Replace(".", "") + "Command";
+                if (node.Type.Name != want)
+                    problems.Add("Link." + node.Chain + ": " + node.Type.Name + ", expected " + want);
+            }
+
+            foreach (var type in typeof(TikLinkCommand).Assembly.GetTypes().Where(t => t.IsPublic && IsEntitylessCommand(t) && t != typeof(TikLinkCommand)))
+            {
+                int count = tree.Count(n => n.Type == type);
+                if (count != 1)
+                    problems.Add(type.Name + ": in the tree " + count + " times");
+            }
+
+            Assert.AreEqual(0, problems.Count, string.Join(Environment.NewLine, problems));
+        }
+
+        [TestMethod]
+        public void EveryCommandHelperClassHasItsNode()
+        {
+            // SystemRebootCommandExtensions serves /system/reboot: a command helper the tree does not reach is either
+            // misnamed or missing its node, and a TikLink caller never finds it.
+            var commandChains = Walk().Where(n => IsEntitylessCommand(n.Type))
+                .Select(n => n.Chain.Replace(".", ""))
+                .ToHashSet(StringComparer.Ordinal);
+
+            var orphans = typeof(TikEntityAttribute).Assembly.GetTypes()
+                .Where(t => t.IsClass && t.IsPublic && t.IsAbstract && t.IsSealed)   // static
+                .Where(t => t.Name.EndsWith("CommandExtensions", StringComparison.Ordinal) && !t.Name.StartsWith("Tik", StringComparison.Ordinal))
+                .Where(t => !commandChains.Contains(t.Name.Substring(0, t.Name.Length - "CommandExtensions".Length)))
+                .Select(t => t.Name)
+                .ToList();
+
+            Assert.AreEqual(0, orphans.Count, "Command helpers with no node in the tree: " + string.Join(", ", orphans));
         }
 
         [TestMethod]
@@ -234,6 +288,34 @@ namespace tik4net.unittests.Objects
             return nodes;
         }
 
+        /// <summary>A node for a command with no entity: <see cref="TikLinkCommand"/>, or a <c>TikLink…Command</c> type of its own.</summary>
+        private static bool IsEntitylessCommand(Type type)
+            => type == typeof(TikLinkCommand)
+               || (!type.IsGenericType && type.Namespace == "tik4net.Link"
+                   && type.Name.StartsWith("TikLink", StringComparison.Ordinal) && type.Name.EndsWith("Command", StringComparison.Ordinal));
+
+        /// <summary>
+        /// The command a node with no entity sends: its internal <c>CommandPath</c>, read from a node built down its chain
+        /// over a fake connection (each node is created by its parent's property, as a caller's would be).
+        /// </summary>
+        private static string CommandPathOf(Node node)
+        {
+            object current = new TikLink(new tik4net.Testing.TikFakeConnection());
+            var edges = Edges();
+            foreach (string name in node.Chain.Split('.'))
+            {
+                var edge = edges.Single(e => e.Receiver == current.GetType() && e.Name == name);
+                var getter = ExtensionClasses()
+                    .SelectMany(c => c.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+                    .Single(m => m.Name == "get_" + name && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == edge.Receiver);
+                current = getter.Invoke(null, new[] { current })!;
+            }
+
+            var property = current.GetType().GetProperty("CommandPath", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.IsNotNull(property, "Link." + node.Chain + ": " + current.GetType().Name + " has no CommandPath");
+            return (string)property!.GetValue(current)!;
+        }
+
         private static IEnumerable<Type> Entities()
             => typeof(TikEntityAttribute).Assembly.GetTypes()
                 .Where(t => t.IsPublic && t.GetCustomAttribute<TikEntityAttribute>() != null);
@@ -340,6 +422,8 @@ namespace tik4net.unittests.Objects
         {
             if (node.Entity != null)
                 return TreePath(node.Entity);
+            if (IsEntitylessCommand(node.Type))
+                return CommandPathOf(node);
 
             int depth = node.Chain.Split('.').Length;
             var below = tree.First(n => n.Entity != null && n.Chain.StartsWith(node.Chain + ".", StringComparison.Ordinal));
