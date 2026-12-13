@@ -29,29 +29,47 @@ namespace tik4net.Cli
 
         private readonly int _quietMs;
         private readonly bool _requireData;
-        private readonly Stopwatch _sinceData = Stopwatch.StartNew();
+        private readonly Func<long> _nowMs;
+        private long _dataAtMs;
         private int _lastLength;
 
         /// <param name="quietMs">How long nothing new must arrive.</param>
         /// <param name="requireData">When <c>true</c> (Tab-completion) the quiet only counts once something has arrived;
         /// when <c>false</c> a silent terminal is quiet too — for draining a repaint that may not come.</param>
         internal CliQuietWindow(int quietMs, bool requireData = true)
+            : this(quietMs, requireData, StartClock())
+        {
+        }
+
+        /// <param name="quietMs">How long nothing new must arrive.</param>
+        /// <param name="requireData">See the other constructor.</param>
+        /// <param name="nowMs">The clock, in milliseconds: the tests give their own, so the rule is judged without sleeping.</param>
+        internal CliQuietWindow(int quietMs, bool requireData, Func<long> nowMs)
         {
             _quietMs = quietMs;
             _requireData = requireData;
+            _nowMs = nowMs;
+            _dataAtMs = nowMs();
+        }
+
+        private static Func<long> StartClock()
+        {
+            var sw = Stopwatch.StartNew();
+            return () => sw.ElapsedMilliseconds;
         }
 
         /// <summary>Judges the read with <paramref name="length"/> characters received so far.</summary>
         internal Outcome Observe(int length)
         {
+            long now = _nowMs();
             if (length != _lastLength)
             {
                 _lastLength = length;
-                _sinceData.Restart();
+                _dataAtMs = now;
                 return Outcome.Continue;
             }
 
-            long quiet = _sinceData.ElapsedMilliseconds;
+            long quiet = now - _dataAtMs;
             if ((_lastLength > 0 || !_requireData) && quiet >= _quietMs)
                 return Outcome.Settled;
             if (_lastLength == 0 && quiet >= (long)_quietMs * CliCompletionParser.NoReactionQuietFactor)

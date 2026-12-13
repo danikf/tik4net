@@ -1,4 +1,3 @@
-using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Cli;
 
@@ -50,31 +49,56 @@ namespace tik4net.unittests.Cli
             Assert.AreEqual(CliLoginScreen.Step.Continue, new CliLoginScreen().Feed("  MMM      MMM       KKK"));
         }
 
+        // The quiet window is judged on a clock the test moves: a sleeping test measured the machine's load as much as the
+        // rule (a 60 ms sleep overran the 120 ms "no reaction" bound once, in a unit run beside an integration leg).
+
         [TestMethod]
         public void QuietWindow_SettlesAfterData_AndNotBefore()
         {
-            var quiet = new CliQuietWindow(50);
+            long now = 0;
+            var quiet = new CliQuietWindow(50, requireData: true, () => now);
             Assert.AreEqual(CliQuietWindow.Outcome.Continue, quiet.Observe(10));
+            now = 49;
             Assert.AreEqual(CliQuietWindow.Outcome.Continue, quiet.Observe(10));
-            Thread.Sleep(80);
+            now = 50;
             Assert.AreEqual(CliQuietWindow.Outcome.Settled, quiet.Observe(10));
+        }
+
+        [TestMethod]
+        public void QuietWindow_NewData_StartsTheWindowAgain()
+        {
+            long now = 0;
+            var quiet = new CliQuietWindow(50, requireData: true, () => now);
+            Assert.AreEqual(CliQuietWindow.Outcome.Continue, quiet.Observe(10));
+            now = 40;
+            Assert.AreEqual(CliQuietWindow.Outcome.Continue, quiet.Observe(20));
+            now = 80;
+            Assert.AreEqual(CliQuietWindow.Outcome.Continue, quiet.Observe(20), "40 ms since the new data, not 80");
+            now = 90;
+            Assert.AreEqual(CliQuietWindow.Outcome.Settled, quiet.Observe(20));
         }
 
         [TestMethod]
         public void QuietWindow_NothingAtAll_IsNoReaction_AfterFourWindows()
         {
-            var quiet = new CliQuietWindow(30);
-            Thread.Sleep(60);
-            Assert.AreEqual(CliQuietWindow.Outcome.Continue, quiet.Observe(0), "one window of silence is not yet no reaction");
-            Thread.Sleep(100);
+            long now = 0;
+            var quiet = new CliQuietWindow(30, requireData: true, () => now);
+            now = 60;
+            Assert.AreEqual(CliQuietWindow.Outcome.Continue, quiet.Observe(0), "two windows of silence are not yet no reaction");
+            now = 119;
+            Assert.AreEqual(CliQuietWindow.Outcome.Continue, quiet.Observe(0));
+            now = 120;
             Assert.AreEqual(CliQuietWindow.Outcome.NoReaction, quiet.Observe(0));
         }
 
         [TestMethod]
         public void QuietWindow_WithoutRequiredData_SettlesOnSilence()
         {
-            var quiet = new CliQuietWindow(30, requireData: false);
-            Thread.Sleep(50);
+            long now = 0;
+            var quiet = new CliQuietWindow(30, requireData: false, () => now);
+            now = 29;
+            Assert.AreEqual(CliQuietWindow.Outcome.Continue, quiet.Observe(0));
+            now = 30;
             Assert.AreEqual(CliQuietWindow.Outcome.Settled, quiet.Observe(0));
         }
     }
