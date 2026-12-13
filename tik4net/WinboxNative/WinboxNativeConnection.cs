@@ -900,8 +900,7 @@ namespace tik4net.WinboxNative
 
             string[] elements = WinboxRecordSelector.Elements(value);
             if (elements.Length > 1 && selector.Name == WinboxRecordSelector.SingleRowParam)
-                throw NoSuchTarget(descriptor, $"{selector.Name}={value} names several rows, and '{selector.Name}' " +
-                    "is the selector of a command that runs on one row (a list goes under 'numbers').");
+                throw ListUnderSingleRowSelector(descriptor, selector.Name, value);
 
             IList<TikRecordSentence>? rows = null;
             var ids = new List<int>();
@@ -930,6 +929,21 @@ namespace tik4net.WinboxNative
                     ids.Add(id.Value);
             }
             return ids;
+        }
+
+        // 'number' is the selector of a command that runs on ONE row, and the API refuses a list there before it runs
+        // anything (7.25.3): the router reads the whole value as one item, so a value that starts with '*' is a handle
+        // that does not parse — 'invalid internal item number', a plain trap — and any other is a name or position that
+        // names no row — 'no such item'. The caller's own spelling says which kind of command it is; a list under
+        // 'numbers' or '.id' is one request per row (see WinboxRecordSelector).
+        private TikCommandTrapException ListUnderSingleRowSelector(TikCommandDescriptor descriptor, string selectorName, string value)
+        {
+            string why = $"{selectorName}={value} names several rows, and '{selectorName}' is the selector of a command " +
+                "that runs on one row (a list goes under 'numbers').";
+            return value.StartsWith("*", StringComparison.Ordinal)
+                ? new TikCommandTrapException(CommandFor(descriptor.CommandText),
+                    new TikTrapSentenceResult("invalid internal item number: " + why))
+                : NoSuchTarget(descriptor, why);
         }
 
         private TikNoSuchItemException NoSuchTarget(TikCommandDescriptor descriptor, string detail)

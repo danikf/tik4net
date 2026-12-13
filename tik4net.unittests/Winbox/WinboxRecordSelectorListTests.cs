@@ -171,13 +171,32 @@ namespace tik4net.unittests.Winbox
             }
         }
 
-        [TestMethod]
-        public void AListUnderNumber_IsRefused_AsTheApiRefusesIt()
+        // API, 7.25.3: a single-row command reads its whole 'number' value as ONE item. A value that starts with '*' is a
+        // handle that does not parse — 'invalid internal item number', a plain trap — and any other is a name or a
+        // position that names nothing — 'no such item'. A list is refused even when it names one row twice.
+        [DataTestMethod]
+        [DataRow("*2,*3", DisplayName = "handles")]
+        [DataRow("*2,*2", DisplayName = "one handle twice")]
+        [DataRow("*2,s-b", DisplayName = "a handle first")]
+        public void AListUnderNumber_StartingWithAHandle_IsTheApisInvalidItemNumberTrap(string value)
         {
-            // API, 7.25.3: run number=*1,*2 → 'invalid internal item number'; number=name1,name2 → 'no such item'.
             using (var h = ScriptHarness())
             {
-                Assert.ThrowsException<TikNoSuchItemException>(() => Run(h, "/system/script/run", "number", "*2,*3"));
+                var ex = Assert.ThrowsException<TikCommandTrapException>(() => Run(h, "/system/script/run", "number", value));
+                StringAssert.StartsWith(ex.Message, "invalid internal item number");
+                Assert.AreEqual(0, h.RequestsWithCommand(1).Count);
+            }
+        }
+
+        [DataTestMethod]
+        [DataRow("s-a,s-b", DisplayName = "names")]
+        [DataRow("0,1", DisplayName = "positions")]
+        [DataRow("s-a,*2", DisplayName = "a name first")]
+        public void AListUnderNumber_StartingWithANameOrPosition_IsNoSuchItem(string value)
+        {
+            using (var h = ScriptHarness())
+            {
+                Assert.ThrowsException<TikNoSuchItemException>(() => Run(h, "/system/script/run", "number", value));
                 Assert.AreEqual(0, h.RequestsWithCommand(1).Count);
             }
         }

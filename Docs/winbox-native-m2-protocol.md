@@ -591,20 +591,25 @@ runs `number=<name>` on whatever transport is under test.
 
 ### 25.5 `number` names one row, `numbers` a list, and M2 sends one request per row
 
-**Which spelling a command takes.** The router answers it per command, and only the router does: `/console/inspect
-request=child path=<menu>,<command>` lists the command's arguments, `number` or `numbers` among them. A sweep of every
-command on 7.25.3 (2026-12-14, 5149 commands, 2854 with a selector) splits them by what the command can work on:
+**The rule.** `number` is the selector of a **single-item** command, one where several rows make no sense — `get`,
+`edit`, `run`, `copy`, `scan`, … — and the API refuses a list under it. `numbers` is the selector of a **multi-select**
+command — `set`, `remove`, `enable`/`disable`, `move`, `reset-counters`, … — and it takes a list.
+
+**Where it can be read.** Only from the router's own grammar: `/console/inspect request=child path=<menu>,<command>`
+lists the command's arguments, `number` or `numbers` among them, and CLI Tab completion offers the same name. Neither
+the `.jg` catalog nor webfig marks it (below), which is why the native transport cannot apply it per command. A sweep of
+every command on 7.25.3 (2026-12-14, 5149 commands, 2854 with a selector) bears the rule out:
 
 | Spelling | Commands (count on 7.25.3) | A list |
 |---|---|---|
-| `number` | `get` (421), `edit` (331), and 49 other commands that can only work on one row: `/system/script/run`, `/file/copy`, `/file/head`, `/certificate/sign`, `/container/shell`, the wireless/wifi `scan`/`sniffer`/`spectral-*`, `/interface/wireguard/wg-export` … | refused: `run number=*1,*2` → `invalid internal item number`, `number=a,b` → `no such item` |
+| `number` | `get` (421), `edit` (331), and 49 other commands that can only work on one row: `/system/script/run`, `/file/copy`, `/file/head`, `/certificate/sign`, `/container/shell`, the wireless/wifi `scan`/`sniffer`/`spectral-*`, `/interface/wireguard/wg-export` … | refused — the router reads the whole value as one item: one that starts with `*` (`*1,*2`, `*1,*1`, `*1,name`) is `invalid internal item number`, any other (`a,b`, `0,1`, `a,*2`) is `no such item` |
 | `numbers` | `set` (326), `remove` (320), `reset` (335), `comment` (253), `enable`/`disable` (242), `unset` (146), `move` (50), `monitor` (33), `reset-counters` (29), and the multi-row actions: `/ip/dhcp-client/renew`, `/interface/ethernet/blink`, `/container/start`, `/disk/format`, `/routing/bgp/session/clear` … | taken |
 
 Three commands use the other spelling from their siblings with the same verb (`/container/restart`, `/update`, `/kill`
 take `number`, `/app/restart`, `/app/update`, `/routing/stats/process/kill` take `numbers`), and
 `/system/keymat-provider/qkd-get-key` takes both. `request=syntax` on the selector gives `ItemName` for both spellings,
-and CLI completion offers the same name as `inspect` (`run ` completes to `number=`, `reset-counters ` lists `numbers`
-beside the row names), so neither says more.
+so it says nothing more; CLI completion agrees with `inspect` (`run ` completes to `number=`, `reset-counters ` lists
+`numbers` beside the row names).
 
 **No `.jg` key predicts it.** `Run Script` (`number`) and `Renew`/`Release`/`Reset Counters` (`numbers`) are the same
 `{name:…,type:'doit',cmd:N}` node; `global`, `nonglobal` and `icon` vary independently of the spelling, and webfig never
@@ -620,32 +625,13 @@ a position past the end) traps `no such item` and no row changes. A row named tw
 in the given order, to just before the destination (`m3,m1,m0`); without a destination each goes to the end in turn.
 A move stops at the first row the router refuses (`can not move object before itself`), leaving the rows before it moved.
 
-**M2 has no multi-row request.** webfig's list buttons loop over the selected rows and send one request each — Enable
-and Disable a `set` (`0xfe0003`) of `bfe000a`, Remove a `remove` (`0xfe0006`), Move one `move` (`0xfe0007`) per row
-sorted by print order, all with the row's own `ufe0001`; an action button sits on a record's form and invokes the doit
-with that one record's `ufe0001`. Asked directly (7.25.3, `/ip/firewall/address-list` `[20,35]`, `/system/script`
-`[48,101]`):
-
-| Request | Answer |
-|---|---|
-| `set` with `.id` as `u32[]` `[a,b]` (webfig's `Ufe0001` spelling), and with a one-element `u32[]` | `0xFE0004` object doesn't exist; nothing written |
-| `set` with `.id` as the string `"*a,*b"` | `0xFE0004`; nothing written |
-| `set` with two `u32` `.id` fields | success, **only `b` written** — the last field wins |
-| `remove` with `.id` as `u32[]` `[b,c]` | `0xFE0004`; nothing removed |
-| Run Script (cmd 1) with `.id` as `u32[]` `[a]` | `0xFE0004`; the script did not run |
-
-webfig's own multi-row move (the Move button turns on a move mode; a drop on a row moves the selection) sorts the
-selected rows by print order and sends each a `move` whose next-id is the row after the drop target — so the rows land
-in **table order**, where the API's `move numbers=…` keeps the **caller's** order. That is read from the JS, not
-watched on the wire; the transport follows the API.
-
-`Ufe0001` appears in webfig only as an alternative id form `copyIdTags` carries through for records whose id is an
-array; it is not a selection.
+**M2 has no multi-row request** — an accepted gap, with its evidence and what would reopen it, under
+[Accepted gaps](#accepted-gaps). A command over several rows is one M2 request per row, as webfig sends it.
 
 **The native transport** reads the selector the API's way (`WinboxRecordSelector`,
 `WinboxNativeConnection.ResolveRecordTargetsAsync`): `.id`, `number` or `numbers`, the last one given; each element a
 handle, a print position or a name; every element resolved before anything is sent, one that names no row refused as
-`no such item` with nothing sent; duplicates dropped; a list under `number` refused. It then sends one request per row
+`no such item` with nothing sent; duplicates dropped. It then sends one request per row
 in the caller's order — `set`, `remove`, `enable`, `disable`, `comment`, `unset` (`WinboxNativeWriter.RunVerbAsync`)
 and actions (`DispatchActionVerbAsync`, the arguments encoded once) — and `move` sends each row's move with the same
 next-id, which gives the API's order. A failure stops the list there, as the API's move does. Measured on 7.25.3 with
@@ -655,14 +641,20 @@ leave the same order after every step — `numbers=m3,m1 destination=m0` → `m3
 before the router refuses `m3` (`can not move object before itself`, `0xFE0006` on native), on all three. A singleton window's
 `.id` keeps its own meaning (§10, the holder id).
 
-Because the catalog cannot say which actions take several rows, native accepts a list under `numbers` or `.id` on any
-action. Over the API, `run numbers=…` is `unknown parameter numbers` and `run .id=*a,*b` is `invalid internal item
-number`; native runs each row.
+The caller's own spelling carries the rule, so native applies it without asking the router:
 
-**Still unknown.** Whether WinBox (the desktop client, not webfig) sends anything other than one request per row for a
-multi-row selection — webfig is the only client whose source was read. Whether a router-side failure in the middle of a
-`set`/`remove` list leaves the rows before it written over the API, as `move` does — the probes failed only on
-resolution, which the router checks before it writes.
+- **`number=<list>`** is refused before anything is sent, as the API refuses it, with the API's split: a value that
+  starts with `*` is a `TikCommandTrapException` (`invalid internal item number`), any other a `TikNoSuchItemException`.
+- **`numbers=<list>`** is one request per row.
+- **`.id=<list>`** is one request per row too, on every command. Over the API `.id` is the command's own selector, so a
+  single-item command refuses the list (`run .id=*a,*b` → `invalid internal item number`) — but which commands are
+  single-item can only be read from the router's grammar, which native does not have. Native accepts the list rather
+  than refuse it on the multi-select actions as well; on a single-item action (`run`) it runs each row where the API
+  refuses. `numbers` on a single-item action is accepted the same way (§25.4), where the API answers `unknown parameter
+  numbers`.
+
+**Still unknown.** Whether a router-side failure in the middle of a `set`/`remove` list leaves the rows before it
+written over the API, as `move` does — the probes failed only on resolution, which the router checks before it writes.
 
 **Coverage:** `WinboxRecordSelectorListTests` pins the selector reading and the per-row requests router-free;
 `SystemScriptTest.SetAndRemoveSeveralScriptsInOneCommand` writes and removes two scripts with one command each on
@@ -2723,14 +2715,54 @@ leaf or a `name:''` leaf after it is present: `{u1, u5=1, U8=[1]}` is `192.168.4
 absent, so `via ` stands before an empty list), `{u3, u5=1}` is `ether1 reachable`. Kept apart from the element's
 editable parts (`WinboxJgField.ElementStatusParts`), because the write side counts those. 7.x declares no such half.
 
+## Accepted gaps
+
+What the protocol does not offer, as far as the evidence reaches. Each entry is **accepted until evidence against it is
+found**, and says what would reopen it.
+
+### M2 has no request that names several rows (§25.5)
+
+**Accepted on 7.25.3 (2026-12-14).** The native transport sends a command over several rows as one request per row.
+
+webfig's list buttons loop over the selected rows and send one request each — Enable
+and Disable a `set` (`0xfe0003`) of `bfe000a`, Remove a `remove` (`0xfe0006`), Move one `move` (`0xfe0007`) per row
+sorted by print order, all with the row's own `ufe0001`; an action button sits on a record's form and invokes the doit
+with that one record's `ufe0001`. Asked directly (7.25.3, `/ip/firewall/address-list` `[20,35]`, `/system/script`
+`[48,101]`):
+
+| Request | Answer |
+|---|---|
+| `set` with `.id` as `u32[]` `[a,b]` (webfig's `Ufe0001` spelling), and with a one-element `u32[]` | `0xFE0004` object doesn't exist; nothing written |
+| `set` with `.id` as the string `"*a,*b"` | `0xFE0004`; nothing written |
+| `set` with two `u32` `.id` fields | success, **only `b` written** — the last field wins |
+| `remove` with `.id` as `u32[]` `[b,c]` | `0xFE0004`; nothing removed |
+| Run Script (cmd 1) with `.id` as `u32[]` `[a]` | `0xFE0004`; the script did not run |
+
+webfig's own multi-row move (the Move button turns on a move mode; a drop on a row moves the selection) sorts the
+selected rows by print order and sends each a `move` whose next-id is the row after the drop target — so the rows land
+in **table order**, where the API's `move numbers=…` keeps the **caller's** order. That is read from the JS, not
+watched on the wire; the transport follows the API.
+
+`Ufe0001` appears in webfig only as an alternative id form `copyIdTags` carries through for records whose id is an
+array; it is not a selection.
+
+**What would reopen it:**
+
+- **A capture of the WinBox desktop client** (`winbox.exe`, WinBox 4) acting on several selected rows — Enable,
+  Disable, Remove, a drag-move, Reset Counters — that shows one request carrying several rows. Not made: webfig is the
+  only client whose source was read, and nothing here has watched the desktop client's frames.
+- A webfig version whose list buttons or move mode build one request from the selection instead of looping over it.
+- A `.jg` window or action attribute that marks a command as taking several rows, or a key other than `0xFE0001` that a
+  router answers with a multi-row write.
+- Any other `.id` encoding the router accepts for several rows — the probes tried a `u32[]`, a string and a repeated
+  `u32` field, on `set`, `remove` and one action.
+
 ## Settled questions — do not re-investigate
 
 - **Black-box M2 probing without the webfig source is not the way to recover the CRUD command
   catalog.** Sweeping command numbers against a live handler produces a plausible but wrong model
   (§10) — the webfig client (`master*.js`) hands over the complete command catalog directly and is
   the source of truth for every wire encoding.
-- **M2 has no request that names several rows** (§25.5): a `u32[]` or string `.id` is `0xFE0004`, a repeated `.id`
-  field takes the last one. A multi-row command is one request per row, as webfig sends it.
 - **Streaming monitors are not server push.** RouterOS never sends a monitor row unsolicited; the
   client re-polls on a timer over the ordinary request/reply channel (§20). No async reader or
   dispatch on subscription-id is needed for `type:'query'`/`type:'action'` windows.

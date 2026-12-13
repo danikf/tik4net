@@ -17,6 +17,12 @@ namespace tik4net.WinboxNative
     /// <c>reset-counters</c>); <c>.id</c> is an alias of either, and when several are given the last one wins. Its value is
     /// one element or a comma-separated list, each element a <c>*HEX</c> handle, a decimal print position or a row name.
     /// M2 has no request that names several rows, so the native transport resolves the list and sends one request per row.
+    /// <para>
+    /// The caller's spelling carries the single-item/multi-select rule: a list under <c>number</c> is refused, as the API
+    /// refuses it. A list under <c>.id</c> is accepted on every command, although the API refuses it on a single-item one:
+    /// which commands those are only the router's grammar (<c>/console/inspect</c>) says, and neither the <c>.jg</c> catalog
+    /// nor webfig marks it.
+    /// </para>
     /// </remarks>
     internal static class WinboxRecordSelector
     {
