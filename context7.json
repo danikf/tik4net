@@ -1,0 +1,36 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "tik4net",
+  "description": ".NET library for MikroTik RouterOS: binary API, REST, SSH, Telnet, MAC-Telnet and WinBox transports behind one connection contract, plus an attribute-driven O/R mapper.",
+  "excludeFolders": [
+    ".claude",
+    ".github",
+    "Assets",
+    "Tools",
+    "tik4net.benchmarks",
+    "tik4net.integrationtests",
+    "tik4net.unittests"
+  ],
+  "excludeFiles": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "HISTORY.md",
+    "findings-cli-history.md",
+    "findings-mepty-byte-ack-history.md",
+    "findings-rest-api-history.md",
+    "findings-winbox-history.md",
+    "winbox-m2-multiplexing-design-history.md",
+    "winbox-native-m2-protocol-history.md"
+  ],
+  "rules": [
+    "End-user usage documentation is the tik4net GitHub wiki: https://github.com/danikf/tik4net/wiki",
+    "Install the single `tik4net` NuGet package: since 4.0 it contains both tik4net.dll and the O/R mapper tik4net.objects.dll. Do not add `tik4net.entities` (the 3.6.0 mapper package) or `tik4net.objects` (a third-party republication, not published by this project).",
+    "Open connections through `TikConnectionSetup` (`new TikConnectionSetup(host, user, password)`, then `setup.Create(TikConnectionType.Api)` or another transport). The `ConnectionFactory` create/open members are obsolete.",
+    "Transports differ in capabilities: check `connection.Supports(TikConnectionCapability.X)` before using a transport-specific feature rather than assuming it works everywhere."
+  ],
+  "previousVersions": [
+    { "tag": "v5.0.1" },
+    { "tag": "v4.0.4" },
+    { "tag": "v3.6.0" }
+  ]
+}
