@@ -113,6 +113,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "& 'Tools/probes/run-inte
 | The lightest parallel load: two lanes per router | `-Pairs` |
 | Is a failure a collision between parallel tests? | the same selection with `-LockAll` |
 | Explicit selection | `-Filter "ClassName=tik4net.integrationtests.IpRouteTest"` |
+| Reboot the router once per transport | `TIK4NET_ALLOW_REBOOT=1` in the environment, then `-Router default -Sequential -Filter "ClassName=tik4net.integrationtests.SystemRebootTest"` — see below |
+
+**`SystemRebootTest` (category `Reboot`) reboots the lab router.** It is Inconclusive unless `TIK4NET_ALLOW_REBOOT=1`,
+so a normal run skips it. Run it only on its own, sequentially, on a router nothing else is using: it holds the router
+exclusive, but a reboot also ends every other connection, MCP sessions and other machines included. Each leg costs
+about a minute (the CHR is back in ~15–25 s; the test waits for an uptime shorter than the time since the reboot, which
+a router still on its way down cannot give).
 
 **The legs.** One leg per router and transport, plus one leg named `independent` per router: the classes in
 category `LegIndependent` never read `tik.connectionType` (RomonRelayTest, the protocol PoC tests,
