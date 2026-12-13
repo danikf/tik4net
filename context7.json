@@ -24,7 +24,8 @@
   ],
   "rules": [
     "End-user usage documentation is the tik4net GitHub wiki: https://github.com/danikf/tik4net/wiki",
-    "Install the single `tik4net` NuGet package: since 4.0 it contains both tik4net.dll and the O/R mapper tik4net.objects.dll. Do not add `tik4net.entities` (the 3.6.0 mapper package) or `tik4net.objects` (a third-party republication, not published by this project).",
+    "Install the single `tik4net` NuGet package: since 4.0 it contains both tik4net.dll and the O/R mapper tik4net.objects.dll.",
+    "Do not add `tik4net.entities` (the 3.6.0 mapper package) or `tik4net.objects` (a third-party republication, not published by this project) to a 4.x or later project.",
     "Open connections through `TikConnectionSetup` (`new TikConnectionSetup(host, user, password)`, then `setup.Create(TikConnectionType.Api)` or another transport). The `ConnectionFactory` create/open members are obsolete.",
     "Transports differ in capabilities: check `connection.Supports(TikConnectionCapability.X)` before using a transport-specific feature rather than assuming it works everywhere."
   ],
