@@ -302,6 +302,55 @@ namespace tik4net.unittests.Cli
             }
         }
 
+        // ── /execute ─────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// <c>/execute … as-string</c> is read as base64 of the script's output, so the text comes back byte for byte.
+        /// </summary>
+        /// <remarks>
+        /// The output is the script's own text, which the generic read would parse: a line like <c>.id=*1;name=x</c> as a
+        /// record, <c>failure: x</c> as an error, and the terminal rewrites line ends. <c>:serialize to=json</c> is no
+        /// way round it: it prints the output <c>2</c> as the number <c>2.000000</c> (7.25.3). <c>:convert to=base64</c>
+        /// is exact on 7.25.3 and 7.21.5, CR LF and UTF-8 included, and the API's <c>=ret=</c> holds the same bytes.
+        /// </remarks>
+        [DataTestMethod]
+        [DataRow("YQ0KYg==", "a\r\nb", DisplayName = "two lines, CR LF")]
+        [DataRow("LmlkPSoxO25hbWU9eA==", ".id=*1;name=x", DisplayName = "a line that looks like a record")]
+        [DataRow("ZmFpbHVyZTogeA==", "failure: x", DisplayName = "a line that looks like an error")]
+        [DataRow("Mg==", "2", DisplayName = "a number stays text")]
+        [DataRow("", "", DisplayName = "no output")]
+        public void ExecuteAsStringReadsTheOutputThroughBase64(string answer, string expected)
+        {
+            using (var conn = Open(answer))
+            {
+                string output = conn.CreateCommandAndParameters("/execute", "script", ":put \"a\"", "as-string", "").ExecuteScalar();
+
+                Assert.AreEqual(":put [:convert to=base64 [/execute script=\":put \\\"a\\\"\" as-string]]", conn.Sent.Single());
+                Assert.AreEqual(expected, output);
+            }
+        }
+
+        [TestMethod]
+        public void ExecuteAsStringOnARouterWithoutItIsAnError()
+        {
+            // RouterOS 6 has neither 'as-string' nor ':convert'; whatever the console answers is not base64.
+            using (var conn = Open("expected end of command (line 1 column 38)"))
+                Assert.ThrowsException<TikNoSuchCommandException>(() =>
+                    conn.CreateCommandAndParameters("/execute", "script", ":put 1", "as-string", "").ExecuteScalar());
+        }
+
+        [TestMethod]
+        public void ExecuteWithoutAsStringAnswersTheJobId()
+        {
+            using (var conn = Open("*15"))
+            {
+                string job = conn.CreateCommandAndParameters("/execute", "script", ":put 1").ExecuteScalar();
+
+                Assert.AreEqual(":put [/execute script=\":put 1\"]", conn.Sent.Single());
+                Assert.AreEqual("*15", job);
+            }
+        }
+
         [TestMethod]
         public void UnsetNamesItsTargetField()
         {

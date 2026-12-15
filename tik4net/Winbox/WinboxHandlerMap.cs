@@ -415,7 +415,34 @@ namespace tik4net.Winbox
             //    A standalone type:'doit' window: no records, one action (cmd 1) taking the MAC address and
             //    an optional interface as fields. Invoked via ExecuteNonQuery, see RunActionWindow.
             ["/tool/wol"]                    = "/tools/wol/wake-on-lan",
+
+            // ── Configuration backup (roteros.jg, the Files group, handler [67]) ──
+            //    /system/backup has no window of its own: WinBox saves a backup from Files ▸ Backup, a hidden doit
+            //    titled 'Backup Config' (cmd 1) beside 'Restore' (cmd 2) on the same handler. Its arguments carry the
+            //    API's names; the verb 'save' names the doit through ActionVerbAlias. 6.49 titles it 'Backup'.
+            ["/system/backup"]               = "/files/backup-config",
         };
+
+        /// <summary>
+        /// The <c>.jg</c> action an API verb invokes where no label spells the verb: <c>/path/verb</c> → the action labels,
+        /// the first one the handler declares wins. Without an entry a verb names the action whose label it is, or whose
+        /// label's first word it is (<c>run</c> ↔ <c>Run Script</c>).
+        /// </summary>
+        /// <remarks>
+        /// <c>/system/backup/save</c> is the Files window's <c>Backup Config</c> doit (<c>Backup</c> on 6.49); the handler's
+        /// other doit is <c>Restore</c>, which <c>/system/backup/load</c> would be and which no alias names, so it stays
+        /// refused rather than restoring and rebooting a router by a near miss.
+        /// </remarks>
+        internal static readonly Dictionary<string, string[]> ActionVerbAlias =
+            new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["/system/backup/save"] = new[] { "backup-config", "backup" },
+        };
+
+        /// <summary>The action labels <paramref name="verb"/> names under <paramref name="apiPath"/>, or <see langword="null"/>
+        /// when no alias is shipped for it (<see cref="ActionVerbAlias"/>).</summary>
+        internal static string[]? ActionLabelsFor(string apiPath, string verb)
+            => ActionVerbAlias.TryGetValue(TikPath.Normalize(apiPath) + "/" + verb, out var labels) ? labels : null;
 
         // Where an older RouterOS keeps the same window under another menu label: apiPath → menu-label paths,
         // tried in order ONLY when the ShippedAlias target is not in this router's catalog. A fallback, never a
@@ -468,6 +495,8 @@ namespace tik4net.Winbox
             ["/routing/bgp/peer"]         = new[] { "/routing/bgp/bgp-peer" },
             // Without the ntp package, 6.x has the SNTP client under the API's /system/ntp/client.
             ["/system/ntp/client"]        = new[] { "/system/sntp-client/sntp-client" },               // singleton
+            // 6.49 titles the Files window's backup doit 'Backup' rather than 'Backup Config'.
+            ["/system/backup"]            = new[] { "/files/backup" },
         };
 
         /// <summary>

@@ -39,7 +39,7 @@ namespace tik4net.unittests.Objects
         /// Commands with no entity — a <see cref="TikLinkCommand"/> (no parameters, no result) or a
         /// <c>TikLink{Chain}Command</c> type of its own: no attribute finds them, so each is named here by its router path.
         /// </summary>
-        private static readonly string[] EntitylessCommands = { "/system/reboot", "/system/shutdown", "/tool/wol" };
+        private static readonly string[] EntitylessCommands = { "/execute", "/system/backup/save", "/system/reboot", "/system/shutdown", "/tool/wol" };
 
         // ── The rules ──────────────────────────────────────────────────────────
 
@@ -90,7 +90,7 @@ namespace tik4net.unittests.Objects
         }
 
         [TestMethod]
-        public void EachPureMenuIsNamedForItsPathAndLeadsToAnEntity()
+        public void EachPureMenuIsNamedForItsPathAndLeadsToAnEntityOrACommand()
         {
             var tree = Walk();
             var problems = new List<string>();
@@ -99,8 +99,9 @@ namespace tik4net.unittests.Objects
                 string want = "TikLink" + menu.Chain.Replace(".", "") + "Menu";
                 if (menu.Type.Name != want)
                     problems.Add("Link." + menu.Chain + ": " + menu.Type.Name + ", expected " + want);
-                if (!tree.Any(n => n.Entity != null && n.Chain.StartsWith(menu.Chain + ".", StringComparison.Ordinal)))
-                    problems.Add("Link." + menu.Chain + ": no entity under it");
+                // An empty menu is a dead end; /system/backup leads to a command with no entity (backup save).
+                if (!tree.Any(n => (n.Entity != null || IsEntitylessCommand(n.Type)) && n.Chain.StartsWith(menu.Chain + ".", StringComparison.Ordinal)))
+                    problems.Add("Link." + menu.Chain + ": no entity and no command under it");
             }
 
             var menuTypes = typeof(TikLinkMenu).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(TikLinkMenu)));
@@ -417,7 +418,7 @@ namespace tik4net.unittests.Objects
             return sb.ToString();
         }
 
-        /// <summary>A node's router path: its entity's, or for a pure menu the prefix of an entity under it.</summary>
+        /// <summary>A node's router path: its entity's or its command's, or for a pure menu the prefix of either under it.</summary>
         private static string RouterPath(Node node, List<Node> tree)
         {
             if (node.Entity != null)
@@ -426,8 +427,9 @@ namespace tik4net.unittests.Objects
                 return CommandPathOf(node);
 
             int depth = node.Chain.Split('.').Length;
-            var below = tree.First(n => n.Entity != null && n.Chain.StartsWith(node.Chain + ".", StringComparison.Ordinal));
-            return "/" + string.Join("/", TreePath(below.Entity!).Trim('/').Split('/').Take(depth));
+            var below = tree.First(n => (n.Entity != null || IsEntitylessCommand(n.Type)) && n.Chain.StartsWith(node.Chain + ".", StringComparison.Ordinal));
+            string belowPath = below.Entity != null ? TreePath(below.Entity) : CommandPathOf(below);
+            return "/" + string.Join("/", belowPath.Trim('/').Split('/').Take(depth));
         }
 
         private static string Display(Type type)

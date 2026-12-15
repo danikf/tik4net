@@ -5,12 +5,46 @@ using tik4net.Objects;
 using tik4net.Objects.Ip.Dns;
 using System.Linq;
 using System.Diagnostics;
+using tik4net.Link;
+using tik4net.Connection;
 
 namespace tik4net.integrationtests
 {
     [TestClass]
     public class IpDnsTest : TestBase
     {
+        /// <summary>
+        /// The flush empties the cache: a name resolved first (over a side API connection, as WinBox native cannot run
+        /// <c>:resolve</c>) is gone after the transport under test flushed it.
+        /// </summary>
+        [TestMethod]
+        [TestLock("/ip/dns/cache")]
+        public void FlushDnsCacheEmptiesTheCache()
+        {
+            using (var api = TikConnectionRegistry.Create(TikConnectionType.Api))
+            {
+                api.Open(LabConfig.Get("host"), LabConfig.Get("user"), LabConfig.Get("pass") ?? "");
+                string Cached() => api.ExecuteScript(":put [:len [/ip dns cache find]]");
+                void Resolve()
+                {
+                    if (api.ExecuteScript(":do { :resolve mikrotik.com; :put ok } on-error={ :put failed }") != "ok" || Cached() == "0")
+                        Assert.Inconclusive("The router cannot resolve a name, so its DNS cache stays empty and a flush shows nothing.");
+                }
+
+                Resolve();
+                Connection.FlushDnsCache();
+                Assert.AreEqual("0", Cached(), "FlushDnsCache");
+
+                Resolve();
+                Connection.FlushDnsCacheAsync().GetAwaiter().GetResult();
+                Assert.AreEqual("0", Cached(), "FlushDnsCacheAsync");
+
+                Resolve();
+                Connection.Link.Ip.Dns.Cache.Flush();
+                Assert.AreEqual("0", Cached(), "Link.Ip.Dns.Cache.Flush");
+            }
+        }
+
         [TestMethod]
         public void LoadIpDnsSettingsWillNotFail()
         {

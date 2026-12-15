@@ -1,6 +1,8 @@
 // The /ip branch of the TikLink tree (ARCHITECTURE rule 13). Hand-maintained; LinkTreeTests holds it to the entities'
 // [TikEntity] attributes and Docs/link-tree.md records it.
 
+using System.Threading;
+using System.Threading.Tasks;
 using tik4net.Objects.Ip;
 using tik4net.Objects.Ip.DhcpServer;
 using tik4net.Objects.Ip.Dns;
@@ -174,6 +176,15 @@ namespace tik4net.Link
         {
             /// <summary>The <c>/ip/dns/cache/all</c> menu, rows of <see cref="DnsCacheAll"/>.</summary>
             public TikLinkReadOnlyList<DnsCacheAll> All => new(cache.InnerConnection);
+
+            /// <summary>Clears the router's DNS cache; <see cref="DnsCacheConnectionExtensions.FlushDnsCache"/>.</summary>
+            public void Flush()
+                => cache.InnerConnection.FlushDnsCache();
+
+            /// <summary>Clears the router's DNS cache; <see cref="DnsCacheConnectionExtensions.FlushDnsCacheAsync"/>.</summary>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            public Task FlushAsync(CancellationToken cancellationToken = default(CancellationToken))
+                => cache.InnerConnection.FlushDnsCacheAsync(cancellationToken);
         }
 
         /// <summary>The children of <c>/ip/firewall</c>.</summary>

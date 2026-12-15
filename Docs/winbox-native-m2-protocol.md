@@ -560,6 +560,21 @@ command reads as a success like any other action:
 Measured on 7.25.3 (2026-12-13), the reboot through the library: the reply came at once, the router was unreachable a
 second later and answered again after about 20 s.
 
+### 25.3b Backup save is the Files window's doit
+
+`/system/backup/save` has no window of its own. WinBox saves a backup from Files ▸ Backup, a hidden `doit` in the Files
+group on handler `[67]`: cmd 1, titled `Backup Config` on 7.x and `Backup` on 6.49.21, beside `Restore` (cmd 2) on the
+same handler. Its arguments are labelled with the API's names — `Name` `s1`, `Password` `s2` (secret), `Encryption`
+`u5` (enum `aes-sha256`, `rc4`), `Don't Encrypt` `b3` — so they resolve without a field alias. The catalog derives the
+label path `/files/backup-config` (`/files/backup` on 6.49) and registers the action under its title.
+
+Neither the path nor the verb names it, so both are shipped: `WinboxHandlerMap.ShippedAlias` maps `/system/backup` to
+`/files/backup-config`, with `OlderCatalogAlias` falling back to `/files/backup`, and `WinboxHandlerMap.ActionVerbAlias`
+maps `/system/backup/save` to the action labels `backup-config`, `backup`. `load` has no alias: it would be `Restore`,
+which restores and reboots, so it stays refused rather than reached by a near miss. Measured 2026-12-15: a save with a
+name, and with a name and a password, writes `<name>.backup` on 7.25.3 and on 6.49.21 alike (the API's own file sizes);
+`WinboxBackupSaveTests` pins the request router-free on both catalogs.
+
 ### 25.4 The record an action runs on is the request's `.id`, named by `number` or `numbers`
 
 An action on a record (`Run Script`, cmd 1 on `/system/script` `[48,101]`) carries its target as the request's
@@ -2756,6 +2771,24 @@ array; it is not a selection.
   router answers with a multi-row write.
 - Any other `.id` encoding the router accepts for several rows — the probes tried a `u32[]`, a string and a repeated
   `u32` field, on `set`, `remove` and one action.
+
+### No window runs script text: `/execute` (2026-12-15)
+
+**Accepted on 7.25.3 and 6.49.21.** WinBox native refuses `/execute` as an unmapped path
+(`TikPathNotMappedException`), so `ExecuteScript` and `StartScript` do not run on it.
+
+`/execute` takes script text and runs it, returning its output with `as-string` or a job id without. No window of the
+7.25.3 or the 6.49.21 catalog takes script text to run: every `type:'script'` field in them (13 on 7.25.3, 9 on 6.49.21
+— a script's `Source`, a scheduler's or a VRRP's `On Event`, a layer-7 `Regexp`, the `Note`, the console `History`) is
+a stored setting of a record, never the argument of an action, and the one action that runs a script is the Scripts
+window's `Run Script` (cmd 1 on `[48,101]`), by the stored script's `.id`.
+WinBox's terminal is the CLI transport (`WinboxCli`), not an M2 window. A stored script can still be run natively, but
+its output is not returned on any transport, so there is no way to the answer `/execute as-string` gives.
+
+**What would reopen it:**
+
+- A `.jg` window or action whose argument is script text (a `type:'script'` field on a `doit`, not on a record).
+- A WinBox desktop client capture that runs script text and shows its output without the terminal.
 
 ## Settled questions — do not re-investigate
 

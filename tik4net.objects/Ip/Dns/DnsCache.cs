@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using tik4net.Helpers;
 
 namespace tik4net.Objects.Ip.Dns
 {
@@ -51,13 +54,29 @@ namespace tik4net.Objects.Ip.Dns
     /// </summary>
     public static class DnsCacheConnectionExtensions
     {
+        private const string FlushCommand = "/ip/dns/cache/flush";
+
         /// <summary>
-        /// Clears the router's internal DNS cache (/ip/dns/cache/flush).
+        /// Clears the router's DNS cache (<c>/ip/dns/cache/flush</c>).
         /// </summary>
+        /// <param name="connection">An open connection.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public static void FlushDnsCache(this ITikConnection connection)
         {
-            var cmd = connection.CreateCommand("/ip/dns/cache/flush");
-            cmd.ExecuteNonQuery();
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            connection.CreateCommand(FlushCommand).ExecuteNonQuery();
+        }
+
+        /// <summary>
+        /// Clears the router's DNS cache (<c>/ip/dns/cache/flush</c>); see <see cref="FlushDnsCache"/>.
+        /// </summary>
+        /// <param name="connection">An open connection.</param>
+        /// <param name="cancellationToken">Cancels the command.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
+        public static Task FlushDnsCacheAsync(this ITikConnection connection, CancellationToken cancellationToken = default(CancellationToken))
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return connection.CreateCommand(FlushCommand).ExecuteNonQueryAsync(cancellationToken);
         }
     }
 }

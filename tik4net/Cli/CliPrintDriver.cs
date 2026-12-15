@@ -332,6 +332,8 @@ namespace tik4net.Cli
         // what the binary API puts in =ret=, unless it is the router's complaint. Nothing at all is no rows.
         private async Task<IList<TikRecordSentence>> RunOtherVerbAsync(TikCommandDescriptor descriptor, CancellationToken cancellationToken)
         {
+            if (CliCommandBuilder.IsExecuteAsString(descriptor.CommandText, descriptor.Parameters))
+                return await RunExecuteAsStringAsync(descriptor, cancellationToken).ConfigureAwait(false);
             string output = await _host.ExecuteAsync(CliCommandBuilder.BuildOtherVerbRead(
                 descriptor.CommandText, descriptor.Parameters), cancellationToken).ConfigureAwait(false);
             string value = output.Trim();
@@ -343,6 +345,20 @@ namespace tik4net.Cli
             CliErrorParser.ThrowIfError(output, _host.CommandFor(descriptor));
             CliErrorParser.ThrowIfSyntaxError(output, _host.CommandFor(descriptor));
             return TikGetResult.One(TikSpecialProperties.Ret, value);
+        }
+
+        // /execute as-string: the script's output, read as base64 so that no line of it is taken for a record or an error
+        // (CliCommandBuilder.BuildExecuteAsString). The API's =ret=, whatever it holds.
+        private async Task<IList<TikRecordSentence>> RunExecuteAsStringAsync(TikCommandDescriptor descriptor, CancellationToken cancellationToken)
+        {
+            string output = await _host.ExecuteAsync(CliCommandBuilder.BuildExecuteAsString(
+                descriptor.CommandText, descriptor.Parameters), cancellationToken).ConfigureAwait(false);
+            if (CliCommandBuilder.TryDecodeBase64(output, _host.Encoding, out string text))
+                return TikGetResult.One(TikSpecialProperties.Ret, text);
+            ITikCommand command = _host.CommandFor(descriptor);
+            CliErrorParser.ThrowIfError(output, command);
+            CliErrorParser.ThrowIfSyntaxError(output, command);
+            throw new TikCommandTrapException(command, new TikTrapSentenceResult(output.Trim()));
         }
 
         /// <summary>

@@ -33,6 +33,41 @@ namespace tik4net.Link
         }
     }
 
+    /// <summary>The <c>/system/backup</c> menu of the TikLink tree.</summary>
+    public sealed class TikLinkSystemBackupMenu : TikLinkMenu
+    {
+        /// <summary>The menu over <paramref name="connection"/>.</summary>
+        /// <param name="connection">The connection the menu's children send their commands over.</param>
+        /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
+        public TikLinkSystemBackupMenu(ITikConnection connection)
+            : base(connection)
+        {
+        }
+    }
+
+    /// <summary>
+    /// The <c>/system/backup/save</c> command of the TikLink tree: saves the configuration to a <c>.backup</c> file. It has
+    /// no entity and no result; its verbs are <c>Execute</c> and <c>ExecuteAsync</c>, forwarding to
+    /// <see cref="SystemBackupSaveCommandExtensions"/>.
+    /// </summary>
+    public sealed class TikLinkSystemBackupSaveCommand
+    {
+        /// <summary>The command over <paramref name="connection"/>.</summary>
+        /// <param name="connection">The connection the command is sent over.</param>
+        /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
+        public TikLinkSystemBackupSaveCommand(ITikConnection connection)
+        {
+            tik4net.Helpers.Guard.ArgumentNotNull(connection, nameof(connection));
+            InnerConnection = connection;
+        }
+
+        /// <summary>The connection the command is sent over.</summary>
+        public ITikConnection InnerConnection { get; }
+
+        /// <summary>The command in API form.</summary>
+        internal string CommandPath => "/system/backup/save";
+    }
+
     /// <summary>The <c>/system</c> branch of the TikLink tree.</summary>
     public static class TikLinkSystemExtensions
     {
@@ -48,6 +83,9 @@ namespace tik4net.Link
         /// <param name="system">The parent node.</param>
         extension(TikLinkSystemMenu system)
         {
+            /// <summary>The <c>/system/backup</c> menu.</summary>
+            public TikLinkSystemBackupMenu Backup => new(system.InnerConnection);
+
             /// <summary>The <c>/system/clock</c> settings, <see cref="SystemClock"/>.</summary>
             public TikLinkSingleton<SystemClock> Clock => new(system.InnerConnection);
 
@@ -103,6 +141,33 @@ namespace tik4net.Link
 
             /// <summary>The <c>/system/watchdog</c> settings, <see cref="SystemWatchdog"/>.</summary>
             public TikLinkSingleton<SystemWatchdog> Watchdog => new(system.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/system/backup</c>.</summary>
+        /// <param name="backup">The parent node.</param>
+        extension(TikLinkSystemBackupMenu backup)
+        {
+            /// <summary>The <c>/system/backup/save</c> command: saves the configuration to a <c>.backup</c> file.</summary>
+            public TikLinkSystemBackupSaveCommand Save => new(backup.InnerConnection);
+        }
+
+        /// <summary>The verbs of the <c>/system/backup/save</c> command.</summary>
+        /// <param name="save">The command node.</param>
+        extension(TikLinkSystemBackupSaveCommand save)
+        {
+            /// <summary>Saves the configuration to <c><paramref name="name"/>.backup</c>; <see cref="SystemBackupSaveCommandExtensions.SaveBackup"/>.</summary>
+            /// <param name="name">The file name without <c>.backup</c>; <see langword="null"/> lets the router name it after its
+            /// identity and the date.</param>
+            /// <param name="password">The password that encrypts the file; <see langword="null"/> leaves it unencrypted.</param>
+            public void Execute(string? name = null, string? password = null)
+                => save.InnerConnection.SaveBackup(name, password);
+
+            /// <summary>Saves the configuration to <c><paramref name="name"/>.backup</c>; <see cref="SystemBackupSaveCommandExtensions.SaveBackupAsync"/>.</summary>
+            /// <param name="name">The file name without <c>.backup</c>; <see langword="null"/> lets the router name it.</param>
+            /// <param name="password">The password that encrypts the file; <see langword="null"/> leaves it unencrypted.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            public Task ExecuteAsync(string? name = null, string? password = null, CancellationToken cancellationToken = default(CancellationToken))
+                => save.InnerConnection.SaveBackupAsync(name, password, cancellationToken);
         }
 
         /// <summary>The children of <c>/system/logging</c>.</summary>

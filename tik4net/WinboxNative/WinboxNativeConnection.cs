@@ -801,17 +801,26 @@ namespace tik4net.WinboxNative
         // misuse; the non-query path dispatches the SYS_CMD via DispatchActionVerb.
         private bool IsActionVerbPath(TikCommandDescriptor descriptor)
         {
-            WinboxHandler? handler = _handlerMap.Resolve(TikPath.Parent(descriptor.CommandText));
-            return handler != null && TryFindAction(handler.Value, TikPath.Verb(descriptor.CommandText), out _, out _);
+            string parent = TikPath.Parent(descriptor.CommandText);
+            WinboxHandler? handler = _handlerMap.Resolve(parent);
+            return handler != null && TryFindAction(handler.Value, parent, TikPath.Verb(descriptor.CommandText), out _, out _);
         }
 
-        // The .jg action of a handler that a command verb names (see ActionMatchesVerb): its SYS_CMD and its label.
-        private bool TryFindAction(WinboxHandler handler, string verb, out int cmd, out string actionLabel)
+        // The .jg action of a handler that a command verb names: a shipped alias's labels (WinboxHandlerMap.ActionVerbAlias)
+        // where there is one, otherwise by ActionMatchesVerb. Its SYS_CMD and its label.
+        private bool TryFindAction(WinboxHandler handler, string apiPath, string verb, out int cmd, out string actionLabel)
         {
             var actions = _catalog.GetHandlerActions(handler);
             if (actions != null)
-                foreach (var kv in actions)
-                    if (ActionMatchesVerb(kv.Key, verb)) { cmd = kv.Value; actionLabel = kv.Key; return true; }
+            {
+                string[]? aliased = WinboxHandlerMap.ActionLabelsFor(apiPath, verb);
+                foreach (string label in aliased ?? Array.Empty<string>())
+                    foreach (var kv in actions)
+                        if (string.Equals(kv.Key, label, StringComparison.OrdinalIgnoreCase)) { cmd = kv.Value; actionLabel = kv.Key; return true; }
+                if (aliased == null)
+                    foreach (var kv in actions)
+                        if (ActionMatchesVerb(kv.Key, verb)) { cmd = kv.Value; actionLabel = kv.Key; return true; }
+            }
             cmd = -1;
             actionLabel = "";
             return false;
@@ -831,7 +840,7 @@ namespace tik4net.WinboxNative
         private async Task DispatchActionVerbAsync(string verb, string apiPath, WinboxHandler handler,
             WinboxFieldResolver resolver, TikCommandDescriptor descriptor, CancellationToken cancellationToken)
         {
-            if (!TryFindAction(handler, verb, out int cmd, out string actionLabel))
+            if (!TryFindAction(handler, apiPath, verb, out int cmd, out string actionLabel))
             {
                 var actions = _catalog.GetHandlerActions(handler);
                 // Say WHAT was looked for and WHAT the handler actually offers. A message naming only the

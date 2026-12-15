@@ -27,6 +27,12 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 |---|---|---|
 | `/certificate` | `Link.Certificate` | `TikLinkList<Certificate>` |
 
+## Link.Execute
+
+| Router path | Property | Node |
+|---|---|---|
+| `/execute` | `Link.Execute` | `TikLinkExecuteCommand` |
+
 ## Link.File
 
 | Router path | Property | Node |
@@ -216,6 +222,8 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | Router path | Property | Node |
 |---|---|---|
 | `/system` | `Link.System` | `TikLinkSystemMenu` |
+| `/system/backup` | `Link.System.Backup` | `TikLinkSystemBackupMenu` |
+| `/system/backup/save` | `Link.System.Backup.Save` | `TikLinkSystemBackupSaveCommand` |
 | `/system/clock` | `Link.System.Clock` | `TikLinkSingleton<SystemClock>` |
 | `/system/health` | `Link.System.Health` | `TikLinkSingleton<SystemHealth>` |
 | `/system/identity` | `Link.System.Identity` | `TikLinkSingleton<SystemIdentity>` |

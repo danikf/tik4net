@@ -66,6 +66,7 @@ The path becomes the CLI menu by joining its segments with spaces (`/ip/firewall
 | `set`, `remove`, `enable`, `disable`, `move`, `unset`, `comment` | `/path verb numbers=*N k=v …`; any other `.id` quoted, `numbers="a,*2"` | §8 |
 | `run`, and any other command given an `.id` | the rows as the quoted positional argument: `/path run "*N"` | §8 |
 | `get` | `:put [/path get number=*N value-name=x]` | §8 |
+| `/execute … as-string` | `:put [:convert to=base64 [/execute script="…" as-string]]`, the output decoded from base64 | §8 |
 | a monitor verb | a `once` snapshot, or the bare interactive form for `ping`/`traceroute` | §9 |
 | anything else | `/path verb k=v …` | |
 
@@ -1230,6 +1231,18 @@ and `:put [/console inspect as-value]` answers nothing at all — an empty resul
 carry no `.id`, so as-value gives `name=add;node-type=cmd;type=self;name=blackhole;…`: a row ends where a field comes
 round again (`CliOutputParser.ParseAsValue`). RouterOS 6.49.13 has no `inspect` (`bad command name inspect`); its
 grammar is reachable only by Tab completion (§14).
+
+**`/execute … as-string` is read as base64.** Its answer is the script's own output, which the generic read
+(`:put [/execute …]`) would take apart: a line like `.id=*1;name=x` parses as a record, `failure: x` raises as an
+error, and the terminal rewrites line ends. `:serialize to=json` is no way round it: it prints an output of `2` as the
+number `2.000000` (7.25.3). `:put [:convert to=base64 [/execute script="…" as-string]]` is exact — measured on 7.25.3 and
+7.21.5 with CR LF, a quote, a backslash and UTF-8 `é` — and the bytes decoded in the connection's encoding equal the
+API's `=ret=`: lines joined by CR LF, none after the last, an empty output an empty line. A script's `:error` is output
+too (`t4n-boom (:error; line 1)`), over the API and REST alike. RouterOS 6 has neither `as-string` nor `:convert`, and
+any refusal of the line is text that is not base64, raised as the console's error
+(`CliPrintDriver.RunExecuteAsStringAsync`). Without `as-string` the answer is the job id (`*15`), read as any other
+verb's. An empty script is answered `*FFFFFFFF` over the API and the CLI alike; `ExecuteScript` refuses one before
+sending it.
 
 **`/system reboot` and `/system shutdown` ask before they act.** Typed at the console, each answers its echo with a
 question and no prompt, and waits:

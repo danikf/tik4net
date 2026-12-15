@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using tik4net.Connection;
 using tik4net.WireTextFormats;
@@ -677,6 +678,61 @@ namespace tik4net.Cli
             AppendInputs(sb, parameters, includeFilters: true);
             sb.Append(']');
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// True for <c>/execute</c> with <c>as-string</c>: a read whose answer is the script's own output, read by
+        /// <see cref="BuildExecuteAsString"/> rather than as <see cref="BuildOtherVerbRead"/>.
+        /// </summary>
+        internal static bool IsExecuteAsString(string apiPath, IList<ITikCommandParameter> parameters)
+            => string.Equals(TikPath.Normalize(apiPath), "/execute", StringComparison.OrdinalIgnoreCase)
+               && parameters.Any(p => string.Equals(p.Name, "as-string", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        /// <c>:put [:convert to=base64 [/execute inputs]]</c>: the output of a script run with <c>as-string</c>, as base64
+        /// (<see cref="TryDecodeBase64"/>).
+        /// </summary>
+        /// <remarks>
+        /// The output is the script's text, which a terminal cannot carry as it is: a line like <c>.id=*1;name=x</c> reads
+        /// as a record, <c>failure: x</c> as an error, and line ends are rewritten. <c>:serialize to=json</c> does not help:
+        /// it prints the output <c>2</c> as the number <c>2.000000</c>. Base64 is exact - CR LF and UTF-8 included,
+        /// measured on 7.25.3 and 7.21.5 - and a refusal of the line itself (RouterOS 6 has neither <c>as-string</c> nor
+        /// <c>:convert</c>) is text that is not base64.
+        /// </remarks>
+        internal static string BuildExecuteAsString(string apiPath, IList<ITikCommandParameter> parameters)
+        {
+            var sb = new StringBuilder(":put [:convert to=base64 [");
+            sb.Append(ApiPathToCli(apiPath));
+            AppendInputs(sb, parameters, includeFilters: true);
+            sb.Append("]]");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// Decodes the answer of <see cref="BuildExecuteAsString"/>: the text, in <paramref name="encoding"/>; false when the
+        /// answer is not base64, which makes it the console's complaint.
+        /// </summary>
+        internal static bool TryDecodeBase64(string answer, System.Text.Encoding encoding, out string text)
+        {
+            text = string.Empty;
+            string trimmed = answer.Trim();
+            if (trimmed.Length % 4 != 0)
+                return false;
+            foreach (char c in trimmed)
+            {
+                bool valid = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/' || c == '=';
+                if (!valid)
+                    return false;
+            }
+            try
+            {
+                text = encoding.GetString(Convert.FromBase64String(trimmed));
+                return true;
+            }
+            catch (FormatException)
+            {
+                return false;
+            }
         }
 
         // ── Torch (freeze-frame) ──────────────────────────────────────────────
