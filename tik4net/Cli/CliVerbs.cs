@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using tik4net.Connection;
 
 namespace tik4net.Cli
@@ -39,7 +39,7 @@ namespace tik4net.Cli
         /// <summary>
         /// The verbs that address a row with <c>numbers=</c> and print nothing when they succeed. Each was measured: an
         /// action verb refuses <c>numbers=</c> (<c>/system/script/run numbers=*B</c> answers <i>bad parameter numbers
-        /// (line 1 column 30)</i> on 7.24 where <c>run [find where .id=*B]</c> runs the script), and a verb that prints is
+        /// (line 1 column 30)</i> on 7.24, where <c>run "*B"</c> runs the script), and a verb that prints is
         /// reported as refused if it is listed here, so an unmeasured verb stays out.
         /// </summary>
         internal static bool IsRowWrite(string? verb)

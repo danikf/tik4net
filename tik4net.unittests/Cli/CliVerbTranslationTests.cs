@@ -1,4 +1,4 @@
-// CliVerbTranslationTests.cs — what each verb actually puts on the wire.
+﻿// CliVerbTranslationTests.cs — what each verb actually puts on the wire.
 //
 // This is the coverage that was missing, and its absence is why `get` stayed broken: the O/R mapper never
 // issues `get` (every entity loads through `/print`), ExecuteScalar reads through `print … where .id=` as
@@ -169,8 +169,8 @@ namespace tik4net.unittests.Cli
         /// away was therefore a silent no-op on all five CLI transports, where the binary API and REST
         /// both raise <see cref="TikNoSuchItemException"/>. Measured on RouterOS 7.24:
         /// <c>remove [find where .id=*7FFFFFFF]</c> prints nothing, <c>remove numbers=*7FFFFFFF</c>
-        /// answers <c>no such item (4)</c>. See <c>CliCommandBuilder.AppendFindIdentifier</c> for the
-        /// menus where <c>[find]</c> is still the only option (a NAME rather than an <c>.id</c>).
+        /// answers <c>no such item (4)</c>. <c>CliCommandBuilder.AppendRowSelector</c> holds the rule for every
+        /// other way of naming rows.
         /// </remarks>
         [DataTestMethod]
         [DataRow("set", "=comment=lan", "/ip address set numbers=*1 comment=lan")]
@@ -195,50 +195,110 @@ namespace tik4net.unittests.Cli
         }
 
         /// <summary>
-        /// A row addressed by NAME rather than by <c>.id</c> keeps the <c>[find]</c> form — the one place
-        /// it survives.
+        /// A row addressed by anything but one <c>*N</c> handle - a name, a print position, a comma-separated list of
+        /// any of them - is selected with a QUOTED <c>numbers=</c>, which the router resolves element by element as the
+        /// binary API does.
         /// </summary>
         /// <remarks>
-        /// <c>numbers=</c> takes a name only on a menu that HAS a <c>name</c> field
-        /// (<c>/interface set numbers=ether1</c> works, and an unknown name answers <i>no such item</i>),
-        /// but on a nameless menu it is a syntax error — <c>/ip firewall filter remove
-        /// numbers=nosuchname</c> answers <i>syntax error (line 1 column 36)</i> — and the builder cannot
-        /// know which kind of menu it has. The O/R mapper never reaches this branch: it addresses rows by
-        /// <c>.id</c>.
+        /// Measured on 7.25.3 over Telnet: <c>set numbers="*2,*3"</c>, <c>numbers="t4nprobe-a,*3"</c> and
+        /// <c>numbers="1"</c> (the second row in print order) write exactly those rows; <c>numbers="*1,*7FFFFF"</c>
+        /// changes nothing and answers <i>no such item (4)</i>. Quoted, an unknown name answers <i>no such item</i> even on
+        /// a menu with no <c>name</c> field (<c>/ip firewall filter set numbers="nosuchname"</c>), where the bare word is a
+        /// syntax error. A <c>[find where .id=X or name=X]</c> matches nothing for a list, a position or an unknown name,
+        /// and a <c>[find]</c> that matches nothing is not an error: the write would report success and change no row.
         /// </remarks>
-        [TestMethod]
-        public void ANameStillSelectsWithFindSoItResolvesOnEitherKindOfMenu()
+        [DataTestMethod]
+        [DataRow("/interface/set", "ether1", "/interface set numbers=\"ether1\" comment=lan")]
+        [DataRow("/ip/address/set", "*1,*2", "/ip address set numbers=\"*1,*2\" comment=lan")]
+        [DataRow("/system/script/set", "*1,second", "/system script set numbers=\"*1,second\" comment=lan")]
+        [DataRow("/ip/address/set", "0", "/ip address set numbers=\"0\" comment=lan")]
+        public void ARowNamedByAnythingButOneHandleSelectsWithQuotedNumbers(string path, string id, string expected)
         {
             using (var conn = Open())
             {
-                conn.CreateCommand("/interface/set",
-                    NameValue(conn, ".id", "ether1"),
-                    NameValue(conn, "comment", "lan")).ExecuteNonQuery();
+                conn.CreateCommand(path, NameValue(conn, ".id", id), NameValue(conn, "comment", "lan")).ExecuteNonQuery();
 
-                Assert.AreEqual("/interface set [find where .id=ether1 or name=ether1] comment=lan",
-                    conn.Sent.Single());
+                Assert.AreEqual(expected, conn.Sent.Single());
+            }
+        }
+
+        [TestMethod]
+        public void RemoveOfAListOfIdsSelectsEveryRow()
+        {
+            using (var conn = Open())
+            {
+                conn.CreateCommand("/system/script/remove", NameValue(conn, ".id", "*9,*A")).ExecuteNonQuery();
+
+                Assert.AreEqual("/system script remove numbers=\"*9,*A\"", conn.Sent.Single());
             }
         }
 
         /// <summary>
-        /// An <b>action</b> verb keeps the <c>[find]</c> selector — <c>run</c> does not take
-        /// <c>numbers=</c>.
+        /// An <b>action</b> takes its row as its quoted positional argument, not <c>numbers=</c> and not <c>[find]</c>.
         /// </summary>
         /// <remarks>
-        /// Measured on 7.24: <c>/system script run numbers=*B</c> answers <i>bad parameter numbers
-        /// (line 1 column 30)</i>, while <c>run [find where .id=*B]</c> runs the script (run-count 0 → 1).
-        /// The full Telnet leg caught this — <c>RunScript_Issue53_WillNotFail</c> went red — after the
-        /// first version of the fix switched every verb at once.
+        /// The first unnamed argument is the command's own selector, whichever of <c>number</c> (one row: <c>run</c>) and
+        /// <c>numbers</c> (several: <c>reset-counters</c>) it spells: <c>/system script run numbers=*B</c> answers <i>bad
+        /// parameter numbers</i>, while <c>run "t4nprobe-r1"</c> runs it (7.25.3). A missing row answers <i>no such item
+        /// (4)</i> (<c>reset-counters "*7FFFFF"</c>), where a <c>[find where .id=*B]</c> matches nothing and runs
+        /// nothing in silence; and a list under a single-row command is refused the API's way, <i>invalid internal
+        /// item number</i> or <i>no such item</i>.
         /// </remarks>
-        [TestMethod]
-        public void AnActionVerbKeepsTheFindSelector()
+        [DataTestMethod]
+        [DataRow("*1", "/system script run \"*1\"")]
+        [DataRow("my-script", "/system script run \"my-script\"")]
+        [DataRow("*1,*2", "/system script run \"*1,*2\"")]
+        public void AnActionVerbTakesItsRowAsTheQuotedPositionalArgument(string id, string expected)
         {
             using (var conn = Open())
             {
-                conn.CreateCommand("/system/script/run",
-                    NameValue(conn, ".id", "*1")).ExecuteNonQuery();
+                conn.CreateCommand("/system/script/run", NameValue(conn, ".id", id)).ExecuteNonQuery();
 
-                Assert.AreEqual("/system script run [find where .id=*1]", conn.Sent.Single());
+                Assert.AreEqual(expected, conn.Sent.Single());
+            }
+        }
+
+        /// <summary>
+        /// The router's refusal of the rows an action names is an error, although an action's answer is otherwise its own
+        /// output: <c>run</c> answers whatever the script prints.
+        /// </summary>
+        /// <remarks>
+        /// The binary API traps the same text: <c>run .id=*1,*2</c> is <i>invalid internal item number</i> (7.25.3), and
+        /// <c>run .id=*7FFFFF</c> is <i>script not found</i> on 6.49.21. Only the whole answer counts, so a script that prints
+        /// those words among others still runs as a success.
+        /// </remarks>
+        [DataTestMethod]
+        [DataRow("invalid internal item number")]
+        [DataRow("script not found")]
+        public void AnActionsRefusalOfItsRowsIsAnError(string answer)
+        {
+            using (var conn = Open(answer))
+            {
+                var ex = Assert.ThrowsException<TikCommandTrapException>(() =>
+                    conn.CreateCommand("/system/script/run", NameValue(conn, ".id", "*1,*2")).ExecuteNonQuery());
+                StringAssert.Contains(ex.Message, answer);
+            }
+        }
+
+        [TestMethod]
+        public void AScriptThatPrintsTheRefusalAmongOtherOutputStillSucceeds()
+        {
+            using (var conn = Open("checking\r\nscript not found"))
+                conn.CreateCommand("/system/script/run", NameValue(conn, ".id", "*1")).ExecuteNonQuery();
+        }
+
+        /// <summary>
+        /// A command that is no row write names its rows the same way, where it typed <c>.id=</c>, which no CLI command
+        /// takes (<i>expected end of command</i>).
+        /// </summary>
+        [TestMethod]
+        public void AnyOtherCommandTakesItsRowsAsTheQuotedPositionalArgument()
+        {
+            using (var conn = Open())
+            {
+                conn.CreateCommand("/interface/ethernet/reset-counters", NameValue(conn, ".id", "*1,ether2")).ExecuteNonQuery();
+
+                Assert.AreEqual("/interface ethernet reset-counters \"*1,ether2\"", conn.Sent.Single());
             }
         }
 

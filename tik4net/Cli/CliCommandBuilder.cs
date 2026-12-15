@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -748,8 +748,8 @@ namespace tik4net.Cli
         // ── Row verbs ──────────────────────────────────────────────────────────
 
         /// <summary>
-        /// Builds <c>/path verb &lt;record selector&gt; [k=v …]</c> for the verbs that address one row: <c>numbers=*N</c>
-        /// on a row write (<see cref="CliVerbs.IsRowWrite"/>), <c>[find]</c> on any other.
+        /// Builds <c>/path verb &lt;record selector&gt; [k=v …]</c> for the verbs that address rows: <c>numbers=</c> on a row
+        /// write (<see cref="CliVerbs.IsRowWrite"/>), the quoted positional argument on any other (<see cref="AppendRowSelector"/>).
         /// </summary>
         /// <param name="apiPath">The path, the verb its last segment.</param>
         /// <param name="verb">The verb; it chooses the record selector.</param>
@@ -758,7 +758,7 @@ namespace tik4net.Cli
         internal static string BuildRowVerb(string apiPath, string verb, IList<ITikCommandParameter> parameters, bool includeFilters = false)
         {
             var sb = new StringBuilder(ApiPathToCli(apiPath));
-            AppendFindIdentifier(sb, FindIdParam(parameters), CliVerbs.IsRowWrite(verb));
+            AppendRowSelector(sb, FindIdParam(parameters), CliVerbs.IsRowWrite(verb));
             AppendNameValueParams(sb, parameters, skipId: true, includeFilters: includeFilters);
             return sb.ToString();
         }
@@ -832,7 +832,9 @@ namespace tik4net.Cli
         {
             string cliBase = ApiPathToCli(apiPath);
             var sb = new StringBuilder(cliBase);
-            AppendNameValueParams(sb, parameters, includeFilters: includeFilters);
+            // No CLI command takes '.id=' ("expected end of command"): the rows it names are the positional argument.
+            AppendRowSelector(sb, FindIdParam(parameters), useNumbers: false);
+            AppendNameValueParams(sb, parameters, skipId: true, includeFilters: includeFilters);
             return sb.ToString();
         }
 
@@ -1050,65 +1052,37 @@ namespace tik4net.Cli
         }
 
         /// <summary>
-        /// Appends the record identifier for set/remove/enable/disable/move/unset. A real <c>.id</c>
-        /// (<c>*N</c>) uses <c>numbers=*N</c>; any other value uses <c>[find where .id=X or name=X]</c> so a
-        /// NAME works too (<c>.id=ether1</c> alone matches nothing — the literal <c>.id</c> is <c>*N</c> —
-        /// but <c>name=ether1</c> resolves it). Names-as-id are accepted directly by the binary
-        /// API/native transports; this bridges the CLI gap. The <c>or name=…</c> clause is harmless on
-        /// tables without a <c>name</c> field (it simply never matches).
+        /// Appends the rows a command runs on, from its <c>.id</c>: <c>numbers=X</c> on a row write, the positional
+        /// argument <c>X</c> on any other command. A single <c>*N</c> handle is typed bare; anything else - a name, a
+        /// print position, a comma-separated list of any of them - is quoted, and the router resolves it element by element
+        /// as the binary API does (Docs/findings-cli.md, <i>Naming the rows a command runs on</i>).
         /// <para>
-        /// <b><c>numbers=</c> rather than <c>[find where .id=…]</c>, because a <c>[find]</c> that matches
-        /// nothing is not an error.</b> Measured on RouterOS 7.24: <c>remove [find where .id=*7FFFFFFF]</c>
-        /// prints nothing and the CLI reports success, while <c>remove numbers=*7FFFFFFF</c> answers
-        /// <c>no such item (4)</c> — the same thing the binary API and REST say. A terminal has no error
-        /// channel other than the text it prints, so under <c>[find]</c> there is nothing for
-        /// <c>CliErrorParser</c> to raise on and a <c>Save</c> or <c>Delete</c> against a row that has
-        /// gone away <b>would report success</b> on all five CLI transports — worst on the menus whose
-        /// rows come and go on their own, where that is the expected case. <c>numbers=</c> takes an
-        /// <c>.id</c> despite being named for the ordinal — the same thing that makes the <c>get</c>
-        /// translation above possible.
+        /// <b>Never <c>[find where .id=…]</c>: a <c>[find]</c> that matches nothing is not an error.</b> <c>remove [find
+        /// where .id=*7FFFFFFF]</c> prints nothing and the CLI reports success, while <c>remove numbers=*7FFFFFFF</c> answers
+        /// <c>no such item (4)</c>, as the API and REST do; a terminal has no error channel but the text it prints, so a write
+        /// to a row that has gone away, or to a list, a position or a name the <c>[find]</c> could not match, would report
+        /// success on all five CLI transports.
         /// </para>
         /// <para>
-        /// The name branch keeps <c>[find]</c>: <c>numbers=</c> only accepts a name on a menu that HAS a
-        /// <c>name</c> field (<c>/interface set numbers=ether1</c> works, and an unknown name answers
-        /// <i>no such item</i>), but on a nameless menu it is a syntax error
-        /// (<c>/ip firewall filter remove numbers=nosuchname</c> → <i>syntax error (line 1 column 36)</i>),
-        /// and the builder cannot know which kind of menu it is addressing. A name that resolves to
-        /// nothing is consequently still silent — the O/R mapper never takes this branch, since it always
-        /// addresses a row by <c>.id</c>.
+        /// <b>Quoted, because bare a name is typed by the menu's grammar.</b> <c>/ip firewall filter set numbers=nosuchname</c>
+        /// is a syntax error on a menu with no <c>name</c> field; <c>numbers="nosuchname"</c> answers <i>no such item</i> on
+        /// every menu, and <c>numbers="*2,*3"</c>, <c>numbers="t4nprobe-a,*3"</c> and <c>numbers="1"</c> write exactly those
+        /// rows (7.25.3). A list is resolved before any row changes: <c>numbers="*1,*7FFFFF"</c> changes nothing.
         /// </para>
         /// <para>
-        /// Where <c>[find]</c> is still emitted, the explicit <c>where</c> keyword is required as of
-        /// RouterOS 7.24 — a bare <c>[find .id=X]</c> is rejected with "bad parameter .id"/"bad parameter
-        /// name" even for a well-formed <c>*N</c> id. Earlier versions (confirmed on 7.21.4) accepted both
-        /// forms, so always emitting <c>where</c> keeps compatibility across the range.
+        /// <b>Positional on any other command</b>, because the first unnamed argument is the command's own selector, whichever
+        /// of <c>number</c> (one row) and <c>numbers</c> (several) it spells: <c>/system script run numbers=*B</c> is <i>bad
+        /// parameter numbers</i>, <c>run "my-script"</c> runs it, <c>/interface ethernet reset-counters "*7FFFFF"</c> answers
+        /// <i>no such item (4)</i>, and a list under a one-row command is refused the API's way.
         /// </para>
         /// </summary>
-        private static void AppendFindIdentifier(StringBuilder sb, string? idValue, bool useNumbers)
+        private static void AppendRowSelector(StringBuilder sb, string? idValue, bool useNumbers)
         {
             if (string.IsNullOrEmpty(idValue))
                 return;
+            sb.Append(useNumbers ? " numbers=" : " ");
             // netstandard2.0's string.IsNullOrEmpty isn't annotated NotNullWhen, so the compiler can't narrow.
-            if (useNumbers && CliValueNormalizer.IsRecordId(idValue))
-            {
-                sb.Append(" numbers=");
-                sb.Append(idValue);
-            }
-            else if (CliValueNormalizer.IsRecordId(idValue))
-            {
-                sb.Append(" [find where .id=");
-                sb.Append(idValue);
-                sb.Append(']');
-            }
-            else
-            {
-                string q = QuoteIfNeeded(idValue)!; // idValue is non-null/non-empty here (guarded above), so QuoteIfNeeded's null-input branch cannot apply
-                sb.Append(" [find where .id=");
-                sb.Append(q);
-                sb.Append(" or name=");
-                sb.Append(q);
-                sb.Append(']');
-            }
+            sb.Append(useNumbers && CliValueNormalizer.IsRecordId(idValue) ? idValue! : "\"" + EscapeInsideQuotes(idValue!) + "\"");
         }
 
         private static string? FindIdParam(IList<ITikCommandParameter> parameters)

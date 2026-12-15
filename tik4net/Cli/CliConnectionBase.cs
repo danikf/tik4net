@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -961,8 +961,8 @@ namespace tik4net.Cli
         /// <para>
         /// <c>null</c> means <b>no line was an id</b>, and the caller reports that rather than substituting
         /// something for it. A fallback to the last non-empty line would turn a read that had gone wrong into
-        /// an id-shaped string, stored on the entity and sent in the <c>[find where .id=…]</c> of the next set
-        /// or remove, where it matches nothing.
+        /// an id-shaped string, stored on the entity and sent as the row of the next set or remove, which then
+        /// writes some other row or none.
         /// </para>
         /// </summary>
         private static string? ExtractAddId(string output)
@@ -998,7 +998,7 @@ namespace tik4net.Cli
             {
                 case "run":
                     // An action verb: fire-and-forget over the terminal, no result set. ExecuteNonQuery is the supported
-                    // entry point (ExecuteList throws). It addresses a row, by [find].
+                    // entry point (ExecuteList throws). It names its row as the positional argument.
                     cliText = CliCommandBuilder.BuildRowVerb(descriptor.CommandText, verb, descriptor.Parameters);
                     break;
                 default:
@@ -1016,6 +1016,8 @@ namespace tik4net.Cli
             // by phrase, or it is reported to the caller as success.
             CliErrorParser.ThrowIfError(output, CommandFor(descriptor),
                 silentOnSuccess: CliErrorParser.IsSilentOnSuccessVerb(verb));
+            if (descriptor.Parameters.Any(p => p.Name == TikSpecialProperties.Id))
+                CliErrorParser.ThrowIfRowsRefused(output, CommandFor(descriptor));
         }
 
         /// <summary>

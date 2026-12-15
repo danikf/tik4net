@@ -658,8 +658,8 @@ written over the API, as `move` does — the probes failed only on resolution, w
 
 **Coverage:** `WinboxRecordSelectorListTests` pins the selector reading and the per-row requests router-free;
 `SystemScriptTest.SetAndRemoveSeveralScriptsInOneCommand` writes and removes two scripts with one command each on
-whatever transport is under test. It fails on the CLI transports, which send an `.id` list as
-`[find where .id="*a,*b"]` — a `find` that matches nothing and reports success.
+whatever transport is under test; the CLI transports send the list as a quoted `numbers=` (`findings-cli.md`,
+*Naming the rows a command runs on*).
 
 ---
 

@@ -63,8 +63,8 @@ The path becomes the CLI menu by joining its segments with spaces (`/ip/firewall
 |---|---|---|
 | `print` | a counted read: per-row DSV on RouterOS 7, `:serialize to=json` for an `IsFreeText` entity, plain as-value otherwise — whole-table or in `:pick`/`from=` windows | §1 |
 | `add` | `:put [/path add k=v …]` — the answer is the new `.id` | §8 |
-| `set`, `remove`, `enable`, `disable`, `move`, `unset`, `comment` | `/path verb numbers=*N k=v …` | §8 |
-| `run` (an action verb) | `/path run [find where .id=*N]` | §8 |
+| `set`, `remove`, `enable`, `disable`, `move`, `unset`, `comment` | `/path verb numbers=*N k=v …`; any other `.id` quoted, `numbers="a,*2"` | §8 |
+| `run`, and any other command given an `.id` | the rows as the quoted positional argument: `/path run "*N"` | §8 |
 | `get` | `:put [/path get number=*N value-name=x]` | §8 |
 | a monitor verb | a `once` snapshot, or the bare interactive form for `ping`/`traceroute` | §9 |
 | anything else | `/path verb k=v …` | |
@@ -1156,17 +1156,29 @@ a RoMON relay, whose session is gone.
   transports, whose per-command latency is highest. That is raised as `TikAddIdNotReadException`, carrying
   what the router did print: an empty id gives the caller nothing to clean up with, and a non-id line would
   travel into the record selector of the next `set` or `remove` and match nothing there.
-- **A row is addressed with `numbers=*N`, not `[find]`, because a `[find]` that matches nothing is not an
-  error.** Measured on 7.24: `remove [find where .id=*7FFFFFFF]` prints nothing — indistinguishable from
-  success — while `remove numbers=*7FFFFFFF` answers `no such item (4)`, as the API and REST do. `set`,
-  `remove`, `enable`, `disable`, `move`, `unset` and `comment` all take `numbers=` and all report a missing
-  row that way; the `.id` is accepted despite the parameter being named for the ordinal. Two cases keep
-  `[find where …]`: **action verbs** — `/system/script/run numbers=*B` answers `bad parameter numbers`, and
-  `CliCommandBuilder.TakesNumbers` is an allow-list, so an unmeasured verb keeps the form that works for
-  every verb — and **a row addressed by name** (`[find where .id=X or name=X]`), because `numbers=` takes a
-  name only on a menu that has a `name` field and is a `syntax error` on one that does not. The O/R mapper
-  always addresses by `.id`. Where `[find]` is emitted, the `where` keyword is required on 7.24 (a bare
-  `[find .id=X]` is `bad parameter .id`).
+- **Naming the rows a command runs on: `numbers=` on a row write, the positional argument on any other
+  command, never `[find]`, because a `[find]` that matches nothing is not an error.** Measured on 7.24:
+  `remove [find where .id=*7FFFFFFF]` prints nothing — indistinguishable from success — while
+  `remove numbers=*7FFFFFFF` answers `no such item (4)`, as the API and REST do. `set`, `remove`, `enable`,
+  `disable`, `move`, `unset` and `comment` all take `numbers=` (`CliVerbs.IsRowWrite`) and all report a missing
+  row that way; the `.id` is accepted despite the parameter being named for the ordinal. No CLI command takes
+  `.id=` itself (`expected end of command`), so `CliCommandBuilder.AppendRowSelector` translates it.
+  - **The value reads as over the API** (7.25.3 and 6.49.21, Telnet): one element or a comma-separated list, each
+    element a `*HEX` handle, a print position counted from 0 over the whole table, or a row name.
+    `set numbers="*2,*3"`, `numbers="t4nprobe-a,*3"` and `numbers="1"` write exactly those rows; a plain `print
+    where …` in the same session does not renumber the positions. Every element is resolved before any row
+    changes: `numbers="*1,*7FFFFF"` changes nothing and answers `no such item (4)`.
+  - **Anything but one `*HEX` handle is quoted.** Bare, a name is typed by the menu's grammar:
+    `/ip firewall filter set numbers=nosuchname` is a `syntax error` on a menu with no `name` field, while
+    `numbers="nosuchname"` answers `no such item` there and on every other menu. A quoted list works as a bare one.
+  - **Any other command takes its rows as its first unnamed argument**, which is the command's own selector
+    whichever of `number` (one row: `/system script run`) and `numbers` (several: `reset-counters`) it spells:
+    `/system script run numbers=*B` answers `bad parameter numbers`, `run "t4nprobe-r1"` runs the script, and
+    `/interface ethernet reset-counters "*7FFFFF"` answers `no such item (4)`. A list under a one-row command is
+    refused as the API refuses it: `run "*1,*2"` is `invalid internal item number`, `run "name,*2"` is
+    `no such item`. A missing script under `run` is `script not found` on 6.49.21 and a silent success on 7.25.3,
+    over the API as over the CLI. `run` answers whatever the script prints, so those two refusals are raised
+    only when they are the whole answer (`CliErrorParser.ThrowIfRowsRefused`).
 - **Ordered menus: `add place-before=`, `move`, and rows the router made itself.** Measured on 7.24 over the
   API, REST and Telnet (WinBox native in `winbox-native-m2-protocol.md`):
   - `add place-before=*N` creates the row immediately before `*N` — one command instead of add (appended)

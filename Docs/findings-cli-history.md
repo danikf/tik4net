@@ -142,6 +142,17 @@ coverage: they were all gated on `TikConnectionCapability.Streaming`, a flag rep
 binary API, so they reported Inconclusive on ten of eleven transports and nobody had actually run this
 code path end to end.
 
+### A list of rows, a name or a position wrote nothing, through the `[find]` the 2026-09-05 fix kept (2026-12-15)
+
+The 2026-09-05 fix moved only a single `*N` handle onto `numbers=`. Any other `.id` - a comma-separated list, a
+print position, a name - still went out as `[find where .id=X or name=X]`, and on `run` even a handle did. Those
+match nothing for a list or a position, so `remove .id=*9,*A` printed nothing and reported success on all five CLI
+transports while removing no row (`SystemScriptTest.SetAndRemoveSeveralScriptsInOneCommand` caught it on Telnet).
+The name form had been kept because a bare `numbers=nosuchname` is a syntax error on a nameless menu; quoting
+the value answers `no such item` on every menu, which nobody had tried. Every other command typed `.id=`, a syntax
+error. The rows now go out as a quoted `numbers=` or as the quoted positional argument (`findings-cli.md`, *Naming
+the rows a command runs on*).
+
 ### A delete that matched nothing reported success, because `[find]` matching nothing is not an error (2026-09-05)
 
 Until 2026-09-05 the CLI builder addressed a row with `[find where .id=*N]` for every write verb. That

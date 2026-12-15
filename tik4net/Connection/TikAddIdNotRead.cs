@@ -1,4 +1,4 @@
-using tik4net.Connection;
+﻿using tik4net.Connection;
 
 namespace tik4net.Connection
 {
@@ -16,8 +16,8 @@ namespace tik4net.Connection
         /// No id in the answer, and the router did not complain, so the row is very probably on the router with nothing
         /// referring to it. It is reported rather than returned because every way of returning it was wrong: a null
         /// through the non-nullable <c>RunAdd</c> contract, a default from <c>ExecuteScalarOrDefault</c>, or (on the
-        /// terminals) the last line of the answer, which then reached the <c>[find where .id=…]</c> of the next set or
-        /// remove and matched nothing. Either way the caller's own cleanup had no id to delete with, so the row outlived
+        /// terminals) the last line of the answer, which then became the row of the next set or remove and named some
+        /// other row or none. Either way the caller's own cleanup had no id to delete with, so the row outlived
         /// the process that made it. What the router said is carried with it, because "nothing arrived" and "something
         /// arrived that was not an id" are different diagnoses.
         /// </remarks>

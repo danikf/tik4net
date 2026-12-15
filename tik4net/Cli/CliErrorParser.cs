@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using tik4net.Connection;
 
 namespace tik4net.Cli
@@ -71,6 +71,24 @@ namespace tik4net.Cli
         /// silent before it is added here, because a wrong entry turns ordinary output into a thrown error.
         /// </remarks>
         internal static bool IsSilentOnSuccessVerb(string verb) => CliVerbs.IsRowWrite(verb);
+
+        /// <summary>
+        /// The router's refusal of the rows a command names, when the whole answer is that one line: <i>invalid internal
+        /// item number</i> (a list under a one-row command, 7.25.3) and <i>script not found</i> (a missing script under
+        /// <c>run</c>, 6.49.21). The binary API traps both. They are needed where the answer is otherwise the command's own
+        /// output (<c>run</c> answers what the script prints), so only the whole answer counts, never a phrase in it.
+        /// </summary>
+        internal static void ThrowIfRowsRefused(string output, ITikCommand cmd)
+        {
+            string answer = output.Trim();
+            foreach (string refusal in RowRefusals)
+            {
+                if (string.Equals(answer, refusal, System.StringComparison.OrdinalIgnoreCase))
+                    throw new TikCommandTrapException(cmd, new TikTrapSentenceResult(answer));
+            }
+        }
+
+        private static readonly string[] RowRefusals = { "invalid internal item number", "script not found" };
 
         /// <summary>
         /// Reads the verb out of a <b>raw</b> CLI line so that the positional error check can apply there

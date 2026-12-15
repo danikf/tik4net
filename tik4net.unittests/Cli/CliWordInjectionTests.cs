@@ -1,4 +1,4 @@
-// CliWordInjectionTests.cs — what the CLI builder types unquoted cannot change the command line.
+﻿// CliWordInjectionTests.cs — what the CLI builder types unquoted cannot change the command line.
 //
 // A value is quoted by an allow-list (QuoteIfNeeded / QuoteForWhere). A parameter name, a filter name, a proplist
 // field and the path are typed as they are, so a name such as 'comment]; /system reboot; :put [x' — one inert word on
@@ -100,8 +100,7 @@ namespace tik4net.unittests.Cli
         {
             var pars = Params(TikCommandParameterFormat.NameValue, (".id", "*1]; /system reboot; :put [x"));
             string text = CliCommandBuilder.BuildRowVerb("/ip/address/" + verb, verb, pars);
-            Assert.AreEqual("/ip address " + verb + " [find where .id=\"*1]; /system reboot; :put [x\""
-                + " or name=\"*1]; /system reboot; :put [x\"]", text);
+            Assert.AreEqual("/ip address " + verb + " numbers=\"*1]; /system reboot; :put [x\"", text);
         }
 
         [TestMethod]
