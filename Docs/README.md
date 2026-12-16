@@ -29,7 +29,7 @@ code was actually wrong.
 | [`findings-cli.md`](findings-cli.md) | RouterOS terminal/PTY layer and the shared CLI stack: how an `ITikCommand` becomes a command line, `print as-value`, DSV/JSON reads, `:put` framing, `detail`, `print stats`, VT100 negotiation, where-quoting, and why a settled prompt is not proof the router is answering *your* command |
 | [`findings-rest-api.md`](findings-rest-api.md) | REST endpoint shapes, verb mapping, error responses, and why the router's own `listen` cannot be used (§12) |
 | [`findings-mactelnet.md`](findings-mactelnet.md) | MAC-Telnet session behaviour, the shared MAC layer's cumulative ACK / retransmission rules, and the login the router refuses *after* reporting the handshake successful |
-| [`mactelnet-protocol.md`](mactelnet-protocol.md) | MAC-Telnet wire protocol: framing, the counter/ACK rule, control packets |
+| [`mactelnet-protocol.md`](mactelnet-protocol.md) | The MAC-layer wire protocol shared by MAC-Telnet and WinBox over MAC (framing, the counter/ACK rule, control packets, logins), and the WinBox M2 wire format every WinBox transport uses (handshake, stream keys, chunked frames, TLV types) |
 | [`findings-mepty-byte-ack.md`](findings-mepty-byte-ack.md) | WinBox `mepty` counter is a cumulative **byte** ACK, not a message counter — a wrong value caps a session at ~8 KB ([history](findings-mepty-byte-ack-history.md)) |
 | [`findings-winbox.md`](findings-winbox.md) | WinBox transport/session layer: EC-SRP5 login, stream cipher, M2 framing, error codes — incl. §13, the router refusing ~1 % of *valid* logins |
 | [`findings-winbox-terminal.md`](findings-winbox-terminal.md) | WinBox CLI (terminal-over-M2) behaviour |
@@ -41,7 +41,7 @@ code was actually wrong.
 |---|---|
 | [`winbox-native-m2-protocol.md`](winbox-native-m2-protocol.md) | Handler/command model, native CRUD as decoded from webfig `master.js`, streaming monitor protocol; the `.jg` catalog as a source of field applicability, defaults and version differences (§34) |
 | [`jg-catalog-format.md`](jg-catalog-format.md) | The `.jg` catalog format (JS object literal): handlers, windows, field keys and wire types |
-| [`findings-winbox-catalog.md`](findings-winbox-catalog.md) | Catalog acquisition and cross-version drift |
+| [`findings-winbox-catalog.md`](findings-winbox-catalog.md) | How the `.jg` catalog is fetched over mproxy `[2,2]`: the plugin list, the `unique` name, caching and failure (cross-version drift is in `winbox-native-m2-protocol.md` §34) |
 | [`winbox-m2-multiplexing-design.md`](winbox-m2-multiplexing-design.md) | Request/reply correlation and the channel model the async work is built on |
 
 ## Cross-transport

@@ -244,10 +244,11 @@ and a write's fields can be read from the trace, passwords included, as the API'
 
 ---
 
-## 8. Open questions
+## 8. Multi-value fields
 
-- **Multi-value fields** (e.g. the comma-separated `key-usage` on a certificate) — how REST accepts and
-  returns them (comma-string vs. JSON array) has not been verified against a router.
+A list (e.g. `key-usage` on a certificate) travels over REST as one comma-separated JSON string, the same text
+form as over the API and the CLI — not as a JSON array. The forms, `!` included, are in
+[findings-value-lists.md](findings-value-lists.md) §1.
 
 ---
 

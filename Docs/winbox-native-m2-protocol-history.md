@@ -223,6 +223,24 @@ Setting `0x20000` (2026-10-09) returned the whole record in the one `getall` (§
 
 ---
 
+### WinBox over MAC judged "not worthwhile", and the command table "not public"
+
+The first research pass on the MAC layer (2026, kept in `mactelnet-protocol.md` until 2026-12) concluded that
+implementing WinBox over MAC was not worthwhile: M2 shared no code with the API, had no public specification, and
+"the mapping of RouterOS operations to binary IDs" — the command table — existed nowhere public, so anything
+beyond a terminal session looked out of reach. It also called the `.jg` plugins a proprietary binary format.
+All of it was overtaken: the `.jg` plugins are plain-text JS object literals the router itself serves, and they
+*are* the command table; WinBox over MAC turned out to be the TCP protocol carried unchanged in MAC-layer DATA
+packets. `WinboxCliMac` and `WinboxNativeMac` exist on that basis.
+
+### The `.jg` catalog judged reachable only through `/var/pckg`
+
+A research report (kept as `findings-winbox-catalog.md` until 2026-12) explained a failed fetch with "the
+`.jg` files live under `/var/pckg/` and need the authenticated mproxy cmd=3, by their plain `name`". Both halves
+were wrong: cmd=3 is refused on CHR, and the files are served from `/home/web/webfig/` by cmd=7 under their
+version-stamped `unique` name plus `.gz`. The plain name had failed because it is the one name that does not
+work — refused bare, and with `.gz` opened but never read.
+
 ## Measurements pinned to a moment
 
 | Measured | What | Value |

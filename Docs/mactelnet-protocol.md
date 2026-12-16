@@ -1,8 +1,9 @@
-# MACTelnet — Protocol and Implementation Notes
+# The MAC layer (MAC-Telnet, WinBox over MAC) and the WinBox wire format
 
-> Wire-protocol reference for the MAC layer, from published research and source analysis. For how the
-> transport behaves in practice — ACK rules, reliability, login refusals — see
-> [findings-mactelnet.md](findings-mactelnet.md).
+> Wire-protocol reference: the MAC layer shared by `MacTelnet`, `WinboxCliMac` and `WinboxNativeMac`, and the
+> WinBox M2 framing that every WinBox transport uses. For how the transports behave in practice — reliability,
+> retransmission, login refusals — see [findings-mactelnet.md](findings-mactelnet.md) and
+> [findings-winbox.md](findings-winbox.md).
 
 ---
 
@@ -24,9 +25,11 @@ MACTelnet is a proprietary MikroTik protocol for terminal access over **Layer 2 
 without requiring IP connectivity. Key use case: recovery and bootstrap of a router that has no
 IP address assigned.
 
-- **Transport:** UDP broadcast (255.255.255.255), port **20561**
+- **Transport:** UDP broadcast, port **20561** (see [UDP communication](#udp-communication--details))
 - **Max packet size:** 1500 bytes
-- **Not encrypted** — safe only on isolated networks
+- **Encryption:** the login is EC-SRP5 (MD5 before 6.43), so the password never travels; the console session
+  after it is **in clear**. WinBox over the same layer is encrypted end to end
+  ([WinBox over the MAC layer](#winbox-over-the-mac-layer)).
 
 ---
 
@@ -176,7 +179,8 @@ Server → DATA[ END_AUTH ]
 
 ## UDP communication — details
 
-- **Source port:** random, 1024–2047 (chosen by the client at startup)
+- **Source port:** any — the reference C client picks one in 1024–2047, tik4net binds an ephemeral port.
+  20561 is only the router's port.
 - **Destination port:** always 20561
 - **Destination IP:** subnet broadcast. The protocol allows a client to latch onto the IP the
   server's first reply came from and continue unicast, but **RouterOS does not offer one**:
@@ -184,207 +188,79 @@ Server → DATA[ END_AUTH ]
   IP address as much as on one that has none. A client that knows the router's IP by other means
   (it was told one) can address it directly — the server accepts unicast it never advertised —
   and a client that does not stays on broadcast for the whole session.
-- **Keepalive:** an ACK packet every ~10s of idle time
-- **Retry:** exponential backoff `[15, 20, 30, 50, 90, 170, 330, 660, 1000]` ms
+- **Idle:** the router sends `PING`, which the client answers with `PONG` echoing its counter. RouterOS logs
+  an idle MAC console out after ~30 s of no traffic in either direction; traffic the client originates
+  itself does not extend the session (see [findings-winbox.md](findings-winbox.md) §18).
+- **Retry:** an unacknowledged DATA packet is resent. The reference C client backs off
+  `[15, 20, 30, 50, 90, 170, 330, 660, 1000]` ms; tik4net resends the oldest unacknowledged packet at most every
+  400 ms, up to 8 times ([findings-mactelnet.md](findings-mactelnet.md) §9).
 
-**Counter:** the client tracks `outcounter` (incremented by the number of data bytes sent), the
-server sends the `counter` value of the acknowledged packet in the ACK.
+**Counter:** a cumulative **byte offset** into each direction's stream, not a packet number. A DATA packet
+carries the offset of its first byte; its ACK carries the offset **past** it — `counter + payload length`.
+Acknowledging the bare counter makes the router retransmit the packet indefinitely
+([findings-mactelnet.md](findings-mactelnet.md) §1).
 
-**Duplicate detection:** the client ignores packets with `counter ≤ incounter` (except on
-wrap-around).
-
----
-
-## Pure .NET implementation — feasibility
-
-**KC.MacTelnet** (February 2026) proved that **the entire protocol can be implemented in pure .NET
-without P/Invoke**.
-
-| Layer | .NET API | Note |
-|---|---|---|
-| UDP socket | `System.Net.Sockets.UdpClient` | broadcast + unicast latch |
-| Local MAC | `System.Net.NetworkInformation.NetworkInterface` | first non-loopback, Up |
-| MNDP discovery | `tik4net.Mndp.MndpHelper` | **already exists in tik4net!** |
-| EC-SRP math | `System.Numerics.BigInteger` + `SHA256` | ~200 lines |
-| Legacy MD5 | `System.Security.Cryptography.MD5` | trivial |
-| Random numbers | `RandomNumberGenerator` | private key, session key |
-
-**No Pcap / Npcap dependency needed.** The original assumption in `4x-tiklink-design.md` was
-incorrect.
+**Duplicate detection:** the receiver ignores packets with a counter below the offset it has already
+consumed (except on wrap-around), but still acknowledges them.
 
 ---
 
-## VT100 terminal output
+## After the login: the console
 
-After `END_AUTH` the server sends raw **VT100/xterm escape sequences**. For the tik4net management
-library:
-
-| Approach | Complexity | Fit for tik4net |
-|---|---|---|
-| Raw byte stream | none | For `ITikSession` — the caller parses it themselves |
-| ANSI strip | ~50 lines | For simple CLI output scraping |
-| Full VT100 emulator | ~1000+ lines | KC.MacTelnet does this via libvterm P/Invoke |
-
-**Recommendation:** `tik4net.mactelnet` exposes `ITikSession` with a raw stream plus an optional
-`VtStripper`. Full VT100 emulation is out of scope — MACTelnet is primarily a recovery transport,
-not a management one.
+After `END_AUTH` the server sends raw **VT100/xterm** output. How tik4net negotiates the terminal size,
+acknowledges and de-duplicates that stream and turns it into rows is in
+[findings-mactelnet.md](findings-mactelnet.md) and [findings-cli.md](findings-cli.md).
 
 ---
 
-## MAC Winbox — an alternative transport (analysis)
+## WinBox over the MAC layer
 
-### How a MAC Winbox connection works
+The same MAC layer also carries WinBox (`WinboxCliMac`, `WinboxNativeMac`). The router serves it from a separate
+service, `/tool mac-server mac-winbox`.
 
-MAC Winbox uses **exactly the same UDP transport as MACTelnet** (port 20561); it differs only in
-the client type identifier in the packet header:
-
-| | MACTelnet | MAC Winbox |
+| | MAC-Telnet | WinBox over MAC |
 |---|---|---|
-| **Transport** | UDP 20561, broadcast | UDP 20561, broadcast |
-| **Client type ID** | `0x0015` | `0x0f90` |
-| **Authentication (ROS ≥ 6.43)** | EC-SRP5 | EC-SRP5 (identical) |
-| **Payload after authentication** | raw VT100 terminal | Winbox M2 binary protocol |
-| **Output** | terminal shell session | GUI management (proprietary binary format) |
+| **Transport** | UDP 20561 | UDP 20561 |
+| **Client type** | `0x0015` | `0x0f90` |
+| **Login** | control packets (`BEGINAUTH`/`PASSSALT`/`PASSWORD`) | the WinBox EC-SRP5 handshake frames (below), as DATA payload |
+| **After the login** | raw VT100, in clear | encrypted M2 frames (below), as DATA payload |
 
-**Discovery:** uses MNDP (UDP 5678), same as IP Winbox.
-**Firewall note:** blocking UDP/20561 via the IP firewall does **not** block MAC Winbox — the
-packets travel as Layer 2 broadcast, so IP rules never apply. A bridge firewall or disabling
-`mac-winbox-server` is required instead.
+The MAC layer underneath is the one described above — header, counter, ACK, `END` — unchanged. On top of it
+WinBox carries exactly what it carries over TCP 8291: the same length-prefixed handshake, the same chunked and
+encrypted frames, byte-for-byte the same M2 messages. Session-level behaviour is in
+[findings-winbox.md](findings-winbox.md) §8–§9.
 
-### Structure of the Winbox binary protocol (M2 / nv::message)
-
-After authentication, Winbox carries a proprietary binary protocol internally referred to as
-**WinboxMessage** or **nv::message**, whose wire format is called **M2** (starts with the ASCII
-bytes `4D 32`).
-
-**Character of the protocol:** a typed key-value message format — **not sentence-based** and
-**not similar to the MikroTik API**.
-
-#### Keys
-
-Every key is a **24-bit integer** in one of these namespaces:
-
-| Namespace | Range | Purpose |
-|---|---|---|
-| SYS | `0xFF0001–0xFF00FF` | routing, session tracking |
-| CMD | `0xFE0000–0xFEFFFF` | commands (both builtin and per-binary) |
-| User | everything else | application-specific data |
-
-System keys (setter methods from the reverse-engineered `winbox_message.hpp`):
-
-| Key | Method | Description |
-|---|---|---|
-| `0xFF0001` | `set_to(dst, handler)` | target RouterOS binary (e.g. 17 = undo, 2 = mproxy) |
-| `0xFF0003` | `set_from()` | source binary |
-| `0xFF0006` | `set_command(cmd)` | operation code |
-| `0xFF0007` | `set_session_id()` | session tracking |
-| `0xFF0008` | `set_request_id()` | response correlation |
-| `0xFF0009` | `set_reply_expected()` | flag for whether the server should reply |
-
-#### Data types
-
-| Type | Note |
-|---|---|
-| bool | |
-| u32 | 32-bit unsigned |
-| u64 | 64-bit unsigned |
-| IPv6 | 16 bytes |
-| string | length-prefixed |
-| raw bytes | |
-| nested WinboxMessage | recursive nesting |
-| array of each above | |
-
-Every type also exists as an array of values. About 14 distinct types in total.
-
-#### Encryption (post-authentication)
-
-```
-[2B frame length][HMAC][AES-CBC encrypted body]
-```
-AES-128-CBC, MAC-then-Encrypt, separate keys for send/receive (derived from the EC-SRP5 shared
-secret).
-
-#### Routing across ~90 binaries
-
-RouterOS internally runs about 90 network-reachable binary processes. Every operation (IP
-firewall, interface, DHCP...) is routed to the appropriate binary via `set_to()`. There is no
-public documentation mapping commands to binary IDs.
-
-### Comparison: Winbox M2 vs. the MikroTik API (tik4net)
-
-| Property | MikroTik API (tik4net) | Winbox M2 |
-|---|---|---|
-| **Format** | text sentences (length-prefixed words) | binary TLV/KV messages |
-| **Commands** | `/ip/firewall/filter/print` (string paths) | numeric binary ID + numeric command code |
-| **Parameters** | `=name=value`, `?name=value` (string) | typed key-value (u32, string, bool…) |
-| **Responses** | `!re`, `!done`, `!trap`, `!fatal` sentences | reply message with session/request ID |
-| **Documentation** | [officially documented](https://help.mikrotik.com/docs/spaces/ROS/pages/47579160/API) | reverse-engineered only |
-| **Encryption** | optional TLS (port 8729) | always AES-128-CBC after auth |
-| **Similarity to tik4net** | ✅ tik4net implements it | ❌ an entirely different protocol |
-
-**Are they similar?** **No.** The MikroTik API is a text sentence protocol (ADO.NET-style), while
-Winbox M2 is a compact binary protocol with numeric routing to internal RouterOS processes. The
-concepts are distantly related (both are KV-based request/response schemes), but the wire format,
-addressing, and semantics are entirely different.
-
-### Conclusion: MAC Winbox vs. MACTelnet for tik4net
-
-**Implementing MAC Winbox is not worthwhile.** Reasons:
-
-1. **Winbox M2 ≠ the MikroTik API** — an implementation would not reuse any existing tik4net code.
-   It would be a brand-new protocol built from scratch.
-2. **No public specification** — the protocol exists only through reverse engineering
-   (Tenable/MarginResearch). The mapping of commands to binary IDs is undocumented.
-3. **Complexity** — ~14 data types, nested messages, routing across 90 binaries, AES-128-CBC with
-   separate keys. An order of magnitude more complex than MACTelnet.
-4. **tik4net's purpose** — tik4net is a wrapper around the MikroTik API. MAC Winbox would add a
-   parallel management stack with no benefit for existing API consumers.
-5. **No .NET implementation exists** — unlike MACTelnet, which has one (KC.MacTelnet, February
-   2026).
-
-**MACTelnet is the right choice** for Layer 2 / no-IP access:
-- The protocol is documented (Omniflux, Wireshark, KC.MacTelnet)
-- It provides terminal access = a fully-featured CLI (equivalent to a serial console)
-- Screen scraping is only a downside for programmatic parsing — for recovery/bootstrap a VT100
-  stream is sufficient
-- Estimated scope ~600–800 lines of C# (see below)
-
-### State of the Winbox M2 protocol reverse engineering
-
-The protocol has been reverse-engineered primarily by security researchers. There is no official
-documentation from MikroTik.
-
-#### Primary reference: subixonfire/winbox-terminal-protocol
-
-**This is the most complete publicly available documentation of the Winbox M2 protocol.**
-
-The repo contains:
-- **[PROTOCOL.md](https://github.com/subixonfire/winbox-terminal-protocol/blob/master/PROTOCOL.md)** — a 15 KB complete specification: authentication (EC-SRP5 and legacy MD5), frame format, M2 TLV structure, system keys, terminal session protocol with byte-level examples
-- **[winbox_terminal_client.py](https://github.com/subixonfire/winbox-terminal-protocol/blob/master/winbox_terminal_client.py)** — a 51 KB Python implementation, self-contained single file, a production-usable terminal client over TCP 8291
-
-License: MIT. Actively maintained (master branch).
-
-#### Other references (from most to least complete)
-
-| Project | Language | Scope | Status |
-|---|---|---|---|
-| [subixonfire/winbox-terminal-protocol](https://github.com/subixonfire/winbox-terminal-protocol) | Python | **Complete spec + implementation** — EC-SRP5+MD5 auth, M2 serialization, terminal session | ★ primary ref |
-| [tenable/routeros – common/](https://github.com/tenable/routeros/tree/master/common) | C++ | `WinboxMessage` serialization + `WinboxSession` | Archived 2024 |
-| [vulncheck-oss/go-exploit – mikrotik](https://pkg.go.dev/github.com/vulncheck-oss/go-exploit/protocol/mikrotik) | Go | M2Message types, serialization, Winbox + WebFig session | Active |
-| [Cisco-Talos/Winbox_Protocol_Dissector](https://github.com/Cisco-Talos/Winbox_Protocol_Dissector) | Lua (Wireshark) | Wireshark decoder for M2 messages, all field types | Active |
-| [MarginResearch/mikrotik_authentication](https://github.com/MarginResearch/mikrotik_authentication) | Python | EC-SRP5 auth PoC + Winbox client + MAC Telnet client | Active |
-| [Margin Research – Pulling into the Limelight](https://margin.re/2022/06/pulling-mikrotik-into-the-limelight/) | blog | Conceptual description of M2, routing system, binary addresses | 2022 |
-| [Make It Rain with MikroTik – Tenable](https://medium.com/tenable-techblog/make-it-rain-with-mikrotik-c90705459bc6) | blog | WinboxMessage routing, SYS keys, exploitation | 2018 |
+**Firewall note:** blocking UDP 20561 in the IP firewall does **not** block either service — the packets travel
+as layer-2 broadcast, so IP rules never see them. Use a bridge filter, or restrict `allowed-interface-list` on
+`/tool mac-server` and `/tool mac-server mac-winbox`.
 
 ---
 
-### Winbox M2 protocol — complete specification
+## The WinBox wire format (M2)
 
-*(Source: subixonfire PROTOCOL.md + winbox_terminal_client.py, verified against the source code)*
+Shared by every WinBox transport, TCP and MAC alike. Field-level semantics of the native CRUD protocol
+(handlers, commands, record keys, error codes) are in [winbox-native-m2-protocol.md](winbox-native-m2-protocol.md);
+the catalog that maps a RouterOS menu to a handler is in [jg-catalog-format.md](jg-catalog-format.md).
 
-#### Authentication (EC-SRP5, RouterOS ≥ 6.43)
+**Sources.** MikroTik publishes no specification; the format is known from reverse engineering and from
+MikroTik's own webfig JavaScript:
 
-Happens **before** the M2 layer, as a binary handshake on the TCP socket (not wrapped in M2):
+| Project | Language | Scope |
+|---|---|---|
+| [subixonfire/winbox-terminal-protocol](https://github.com/subixonfire/winbox-terminal-protocol) | Python | EC-SRP5 and MD5 login, stream keys, M2 serialization, the `mepty` terminal (MIT) |
+| [tenable/routeros – common/](https://github.com/tenable/routeros/tree/master/common) | C++ | `WinboxMessage` serialization + `WinboxSession` (archived 2024) |
+| [vulncheck-oss/go-exploit – mikrotik](https://pkg.go.dev/github.com/vulncheck-oss/go-exploit/protocol/mikrotik) | Go | M2 message types, WinBox and WebFig sessions |
+| [Cisco-Talos/Winbox_Protocol_Dissector](https://github.com/Cisco-Talos/Winbox_Protocol_Dissector) | Lua (Wireshark) | M2 decoder, all field types |
+| [MarginResearch/mikrotik_authentication](https://github.com/MarginResearch/mikrotik_authentication) | Python | EC-SRP5, WinBox and MAC-Telnet clients |
+| [Margin Research – Pulling MikroTik into the Limelight](https://margin.re/2022/06/pulling-mikrotik-into-the-limelight/) | blog | M2, the handler routing system |
+| [Tenable – Make It Rain with MikroTik](https://medium.com/tenable-techblog/make-it-rain-with-mikrotik-c90705459bc6) | blog | `WinboxMessage` routing, system keys, the mproxy file handler |
+
+### Authentication (EC-SRP5, RouterOS ≥ 6.43)
+
+Happens **before** the M2 layer, as a binary handshake (not wrapped in M2) — straight on the TCP socket, or as
+the payload of MAC-layer DATA packets for WinBox over MAC. A router too old for EC-SRP5 stays silent or answers with
+the wrong tag; tik4net then falls back to the legacy login below only when the caller opts in, and only for
+WinBox native over TCP ([findings-winbox.md](findings-winbox.md) §6).
 
 ```
 Client → [len 1B][0x06][username\0][pubkey_x 32B][parity 1B]
@@ -405,9 +281,10 @@ send_aes_key, send_hmac_key     = HKDF(txEnc)[:16], HKDF(txEnc)[16:32]
 receive_aes_key, receive_hmac_key = HKDF(rxEnc)[:16], HKDF(rxEnc)[16:32]
 ```
 
-#### Authentication (Legacy MD5, RouterOS < 6.43)
+### Authentication (Legacy MD5, RouterOS < 6.43)
 
-Happens directly over **unencrypted M2 messages** (tag 0x01). Flow:
+Happens directly over **unencrypted M2 messages** (tag 0x01), and the session after it stays in clear; no
+terminal can be opened on it. Flow:
 1. M2 `SYS_TO=[2,2]`, `SYS_CMD=7`, `key_1="list"` → obtain `SESSION_ID`
 2. M2 `SYS_TO=[2,2]`, `SYS_CMD=5`, `SESSION_ID` → setup challenge
 3. M2 `SYS_TO=[13,4]`, `SYS_CMD=4` → obtain salt (`key_9`, raw 16B)
@@ -415,7 +292,7 @@ Happens directly over **unencrypted M2 messages** (tag 0x01). Flow:
 
 ---
 
-#### Frame format (chunk-based, same for both encrypted and plain)
+### Frame format (chunk-based, same for both encrypted and plain)
 
 ```
 Chunk: [chunk_len 1B][tag 1B][payload: chunk_len bytes]
@@ -452,7 +329,7 @@ thousands of frames. A frame whose HMAC does not match is refused (a broken stre
 
 ---
 
-#### M2 message — TLV format
+### M2 message — TLV format
 
 Every M2 message starts with the magic `4D 32` ("M2"), followed by TLV records:
 
@@ -465,9 +342,9 @@ full_key = (namespace << 16) | (key_high << 8) | key_low
 
 | Namespace | Hex | Purpose |
 |---|---|---|
-| System | `0xFF` | Routing, commands, request IDs |
-| Session | `0xFE` | Session management |
-| User | `0x00` | Application data (terminal, parameters) |
+| System | `0xFF` | Routing, commands, request IDs, error codes |
+| Generic | `0xFE` | Record id / session id, record lists, the generic CRUD commands — see [winbox-native-m2-protocol.md](winbox-native-m2-protocol.md) |
+| User | `0x00` | Handler-specific data (terminal, parameters) |
 
 **Data types:**
 
@@ -497,34 +374,30 @@ full_key = (namespace << 16) | (key_high << 8) | key_low
 | SYS_REQUEST | `0xFF0005` | bool | True = a reply is expected |
 | SYS_REQID | `0xFF0006` | u8/u32 | Request/response correlation |
 | SYS_CMD | `0xFF0007` | u8/u32 | Operation code |
-| SYS_STATUS | `0xFF0008` | u8/u32 | Reply status (0 = OK) |
-| SESSION_ID | `0xFE0001` | u8 | Terminal session ID |
+| SYS_ERRNO | `0xFF0008` | u8/u32 | Error code (absent or 0 = OK) |
+| SYS_ERRSTR | `0xFF0009` | string | Error text, optional |
+| SESSION_ID | `0xFE0001` | u8/u32 | Session or file handle — u8 up to 255, u32 above ([findings-winbox.md](findings-winbox.md) §1) |
+
+The authoritative list, with each constant's encoding, is `tik4net/Winbox/WinboxM2Protocol.cs`
+([findings-winbox.md](findings-winbox.md) §11).
 
 ---
 
-#### Handler path and command mapping (terminal session)
+### Handlers used by the login, the terminal and the catalog
 
-| Handler path | Binary | Description |
+| Handler path | Name | Commands |
 |---|---|---|
-| `[13, 4]` | system info | Initial capabilities, version, board |
-| `[76]` | mepty | Terminal PTY handler |
-| `[120]` | session | Login/session handler |
-| `[2, 2]` | mproxy | Session management (legacy auth) |
-| `[24, 0/1/2]` | management | GUI management data |
+| `[13, 4]` | system info | `7` read version/board/identity; legacy login: `4` salt, `1` login |
+| `[76]` | mepty (terminal PTY) | `0x0A0065` open a terminal, `0x0A0067` data, `0x0A0066` close |
+| `[2, 2]` | mproxy (file proxy) | `7` open a file under `/home/web/webfig/`, `4` read a chunk, `5` legacy-login setup |
 
-| Command | Hex | Description |
-|---|---|---|
-| cmdGet | `0x07` | Get data/capabilities |
-| cmdOpen | `0x05` | Open handler/session |
-| meptyLogin | `0x0A0065` (655461) | Open a terminal PTY session |
-| meptyData | `0x0A0067` (655463) | Transfer terminal data |
-
-**This is the dictionary for the terminal session only — for other RouterOS operations (IP,
-firewall, etc.) there is no public command table.**
+Every other handler and command — the whole configuration tree — is named by the router's own `.jg`
+catalog, which tik4net downloads at open: [jg-catalog-format.md](jg-catalog-format.md),
+[findings-winbox-catalog.md](findings-winbox-catalog.md), [winbox-native-m2-protocol.md](winbox-native-m2-protocol.md).
 
 ---
 
-#### Terminal session flow (mepty)
+### Terminal session flow (mepty)
 
 ```
 1. M2: SYS_TO=[13,4], SYS_CMD=7          → capabilities, learn src_id
@@ -532,13 +405,18 @@ firewall, etc.) there is no public command table.**
    Response: SESSION_ID from [76]
 3. M2: SYS_TO=[76], SYS_CMD=0x0A0067     → ready signal (key_3=0, no key_2)
 4. Server → M2: SYS_FROM=[76], key_2=<VT102 bytes>   → terminal output
-5. Client → M2: SYS_TO=[76], SYS_CMD=0x0A0067, key_2=<keystroke>, key_3=<counter>
-6. Flow control: send an ACK after every ~8 KB of data received (meptyData with no key_2, key_3=recv_counter)
+5. Client → M2: SYS_TO=[76], SYS_CMD=0x0A0067, key_2=<keystroke>, key_3=<bytes received so far>
+6. Client pulls more output: meptyData with no key_2, key_3=<bytes received so far>
+7. Either side ends it: SYS_CMD=0x0A0066
 ```
+
+`key_3` on meptyData is a cumulative acknowledgement of terminal-output **bytes** the client has received, not
+a message counter; the router keeps at most ~8 KB unacknowledged
+([findings-mepty-byte-ack.md](findings-mepty-byte-ack.md)). On meptyLogin the same key is the column count.
 
 ---
 
-#### Byte-level example: Initial Request
+### Byte-level example: Initial Request
 
 ```
 4d 32                           -- M2 header
@@ -551,7 +429,7 @@ firewall, etc.) there is no public command table.**
 07 00 ff 09 07                  -- SYS_CMD: u8 = 7
 ```
 
-#### Byte-level example: Keystroke 't' (meptyData)
+### Byte-level example: Keystroke 't' (meptyData)
 
 ```
 4d 32
@@ -564,199 +442,3 @@ firewall, etc.) there is no public command table.**
 ```
 
 ---
-
-### Updated conclusion: MAC Winbox vs MACTelnet for tik4net
-
-**Key insight (confirmed):** if MAC Winbox, after the MACTelnet authentication
-(client_type=0x0f90), tunnels the exact same M2 protocol as TCP Winbox, then subixonfire's
-`winbox_terminal_client.py` is a **direct reference implementation for the M2 layer**.
-
-**What would change compared to TCP Winbox:**
-
-| Layer | TCP Winbox | MAC Winbox |
-|---|---|---|
-| Transport | TCP socket → port 8291 | UDP 20561, MACTelnet framing |
-| Auth handshake | Bare binary over TCP | MACTelnet EC-SRP5 (same math, different wrapping) |
-| Auth post-processing | `gen_stream_keys()` → 4 keys | Same — the key math is identical |
-| M2 frame wrapping | Chunk-based over the TCP stream | ? — likely M2 frames as the payload of MACTelnet DATA packets |
-| M2 messages themselves | Identical | Identical |
-
-**The biggest open question:** exactly how are M2 frames wrapped inside MACTelnet DATA packets?
-Two possibilities:
-1. **Direct:** the M2 chunk frames (`[chunk_len][0x06][...]`) go straight into the MACTelnet DATA payload
-2. **Stripped:** the chunk wrapper is removed, and only `[enc_length][IV][ciphertext]` goes into the MACTelnet DATA payload
-
-This would need to be verified with a packet capture (Wireshark + MACTelnet + Winbox MAC session).
-
-**Updated feasibility assessment:**
-
-| Layer | Effort (original estimate) | Effort (after finding subixonfire) |
-|---|---|---|
-| M2 serialization/deserialization | ~300–400 lines of C# | ~250 lines — direct translation from Python |
-| EC-SRP5 + key derivation | shared with MACTelnet | shared with MACTelnet |
-| Frame encrypt/decrypt | ~100 lines | ~80 lines — direct translation |
-| MAC transport layer | — | MACTelnet transport (UDP 20561) |
-| Terminal session (mepty) | — | ~150 lines — direct translation |
-| M2 framing over UDP | 0 | ? — needs verification |
-| **Total excluding command mapping** | **complex** | **~600–700 lines of C#** |
-
----
-
-## Winbox startup catalog — how Winbox discovers available features
-
-### Confirming the hypothesis
-
-Winbox does indeed download a catalog from the router on every connection. The mechanism:
-
-#### 1. The list file — what and how Winbox downloads it
-
-Winbox sends an M2 message to **mproxy** (binary `[2, 2]`):
-
-```
-M2
-  SYS_TO      = [2, 2]          # mproxy, handler 2
-  SYS_FROM    = [0, src_id]
-  SYS_REQUEST = true
-  SYS_REQID   = N               (u8)
-  SYS_CMD     = 7               # open file for reading in /home/web/webfig/
-  key_1       = "list"          (string, user namespace) — the file name
-```
-
-The reply contains a **session file handle** (SESSION_ID). Winbox then reads the content:
-
-```
-M2
-  SYS_TO      = [2, 2]
-  SYS_FROM    = [0, src_id]
-  SYS_REQUEST = true
-  SYS_REQID   = N+1
-  SESSION_ID  = <file_handle>   (u8, 0xFE namespace)
-  key_2       = 32768           (u32) — max bytes to read
-  SYS_CMD     = 4               # read from open file handle
-```
-
-The file `/home/web/webfig/list` contains the list of plugins Winbox needs:
-
-```
-{ crc: 164562873, size: 1149, name: "advtool.jg", unique: "advtool-fc1932f6809e.jg", version: "6.39.3" }
-{ crc: ...,      size: ...,  name: "ipv6.jg",     unique: "ipv6-XXXXXXXX.jg",       version: "6.39.3" }
-...
-```
-
-Every installed RouterOS package contributes its own `.jg` files. Winbox downloads them (via the
-same mproxy cmd=7/4 path) and caches them locally under `%AppData%\Roaming\Mikrotik\Winbox\`.
-
-#### 2. What the `.jg` files contain
-
-`.jg` files are Winbox **GUI plugins** (a proprietary binary format, not a standard DLL). Each
-plugin:
-- defines the UI for a given RouterOS feature (IP/Firewall, Interface, DHCP...)
-- contains the **mapping of UI operations → M2 commands** (binary ID + command code)
-- is tied to a specific RouterOS version (a unique hash in its name)
-
-This is the direct answer to "where is the command dictionary" — it is embedded in the `.jg`
-plugins, not in any publicly accessible table.
-
-#### 3. RouterOS-internal catalog: `/nova/etc/loader/system.x3`
-
-In parallel with the `.jg` mechanism, the router also has a file `/nova/etc/loader/system.x3` (and
-a `*.x3` for every package under `/ram/pckg/<name>/nova/etc/loader/`):
-
-- A proprietary pseudo-XML binary format, parsed by `libuxml++.so`
-- Contains the mapping: **binary path → SYS_TO ID**
-- Example output from [tenable/routeros parse_x3](https://github.com/tenable/routeros/tree/master/msg_re/parse_x3):
-  ```
-  /nova/bin/log      → ID 3
-  /nova/bin/radius   → ID 5
-  /nova/bin/moduler  → ID 6
-  /nova/bin/user     → ID 13
-  ```
-- Winbox does not download this — it is an internal RouterOS mechanism for process spawning
-  (`/nova/bin/loader`)
-
-#### 4. Confirmation: MAC Winbox = the same M2 content
-
-[BasuCert/WinboxPoC](https://github.com/BasuCert/WinboxPoC) contains **`MACServerExploit.py`** (an
-exploit for CVE-2018-14847 over the MAC protocol). The key code:
-
-```python
-CLIENT_TYPE = 0x0F90   # ← this is the MAC Winbox client type
-```
-
-And critically: **the payload byte arrays `a` and `b` are identical** to the TCP Winbox exploit
-(`WinboxExploit.py`). The only difference is the transport (UDP 20561, MACTelnet framing vs. TCP
-8291). **The M2 messages themselves are byte-for-byte identical.**
-
-#### 5. CVE-2018-14847 — what it revealed about the mproxy protocol
-
-The exploit relied on the fact that mproxy cmd=4, 5, 7 **required no authentication** (pre-patch).
-Path traversal via `key_1`:
-
-```
-key_1 = "/////./..///////./..//////./../../flash/rw/store/user.dat"
-```
-
-Instead of `/home/web/webfig/user.dat` → it read `/flash/rw/store/user.dat` (the password
-database).
-
-After the patch: cmd=7 requires authentication, but the mechanism for downloading the list file
-and the plugins works the same way (once logged in).
-
----
-
-### PoC proposal: Winbox M2 catalog enumerator
-
-**Goal:** after authentication, read the list file and print the available RouterOS features +
-binaries. Not needed for tik4net, but an interesting standalone tool.
-
-#### Implementation inputs
-
-| Piece | Source |
-|---|---|
-| EC-SRP5 auth (TCP 8291) | `subixonfire/winbox-terminal-protocol` — direct translation to C# |
-| MACTelnet auth (UDP 20561) | these notes + KC.MacTelnet |
-| M2 serialization | `subixonfire/winbox-terminal-protocol` — direct translation to C# |
-| Mproxy file read (cmd=4, 7) | CVE-2018-14847 exploit code — trivial M2 messages |
-| x3 parser | [tenable/routeros msg_re/parse_x3](https://github.com/tenable/routeros/tree/master/msg_re/parse_x3) (C++) → port to C# |
-
-#### Estimated PoC scope
-
-```
-WinboxM2Client.cs      ~300  M2 serialization + TCP/EC-SRP5 transport
-MproxyFileReader.cs     ~80  cmd=7 (open) + cmd=4 (read) + reassembly
-ListFileParser.cs        ~40  parsing of the { crc, size, name, ... } format
-CatalogDumper.cs         ~60  main: connect → read list → enumerate .jg names
-```
-
-About 480 lines of C# total for a standalone PoC that, on a given router, prints:
-- the versions of installed packages
-- the list of GUI plugins (→ a proxy mapping to features)
-- optionally: downloads and saves the `.jg` files for offline analysis
-
-**The conclusion doesn't change — MACTelnet remains the better choice for tik4net**, but the
-reasons are now more precise:
-- The actual blocker for MAC Winbox is not M2 serialization (that part is documented), but the
-  **mapping of RouterOS operations to binary IDs** for anything beyond the terminal session
-- MAC Winbox = a terminal session over M2 → the same VT100 output as MACTelnet, just with roughly
-  3× more implementation on top
-- The only benefit MAC Winbox would offer over MACTelnet is an encrypted transport — but for
-  recovery/bootstrap on an isolated network, that isn't a requirement
-
----
-
-## What needs to be implemented (`tik4net.mactelnet`)
-
-Estimated scope ~800–1000 lines of pure C#:
-
-```
-MacTelnetPacket.cs          ~100  header + control packet encode/decode
-MacTelnetTransport.cs       ~150  UDP duplex (broadcast → unicast latch, retry)
-EcsrpAuth.cs                ~200  EC-SRP in pure C# (BigInteger + SHA256)
-EcsrpParams.cs               ~60  Curve25519 Weierstrass parameters
-Md5Auth.cs                   ~30  legacy MD5 fallback
-MacTelnetSession.cs         ~200  state machine (SESSIONSTART → auth → data)
-VtStripper.cs                ~80  ANSI escape code remover (optional helper)
-MacTelnetDiscovery.cs        ~80  wrapper around MndpHelper for MAC resolution
-```
-
-Without VtStripper and reusing tik4net's MNDP: closer to ~600 lines.

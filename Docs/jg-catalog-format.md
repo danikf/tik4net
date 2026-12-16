@@ -1,30 +1,20 @@
-# WinBox `.jg` catalog — format and M2 mapping (RE 2026-06-07)
+# WinBox `.jg` catalog — format and M2 mapping
 
-This directory = local copy of the WinBox plugin cache plus an analyzer. It serves as the
-source of the operation catalog for **native M2 calls** (without the mepty console).
+The `.jg` plugins are the router's own catalog of WinBox windows, fields and handlers — the source of every
+handler and field key the **native M2** transports use. tik4net downloads them from the router at open
+([findings-winbox-catalog.md](findings-winbox-catalog.md)). The examples below were taken from the catalogs of
+RouterOS 6.45.9, 7.17rc3 and 7.21.4 with [`Tools/probes/jg_analyze.py`](../Tools/probes/README.md#jg_analyzepy);
+the `.jg` files themselves are MikroTik's and are not kept in this repository.
 
-## Contents
+Three places hold `.jg` files:
+1. **The router, over WinBox mproxy** — what tik4net uses; see below.
+2. **The router, over HTTP webfig** — see below. No WinBox login.
+3. **WinBox's own cache** (`%APPDATA%\MikroTik\WinBox\<version>-<id>\`) — per version, populated when
+   WinBox.exe connects to a router.
 
-```
-6.45.9-48807417/        10× .jg  (RouterOS 6.45.9, from WinBox cache)
-6.45beta63-2796463005/   9× .jg  (from WinBox cache)
-7.17rc3-3521562961/      9× .jg  (RouterOS 7.17rc3, from WinBox cache)
-7.21.4-http/            18× .jg + 3 png + list  ← VERSION-MATCHED testbed, via HTTP webfig
-jg_analyze.py            parser + extractor + diff/detail/report
-catalog-7.21.json        all path-ops from 7.21.4 (testbed, machine-readable)
-catalog-7.17.json / catalog-6.45.json   older versions
-catalog-*-windows.txt    human-readable catalog of windows+fields
-```
+## Fetching `.jg` from the router via HTTP webfig
 
-Two sources of `.jg`:
-1. **WinBox cache** (`%APPDATA%\MikroTik\WinBox\<version>-<id>\`) — per-version,
-   populated when WinBox.exe connects to a router. Offline, but depends on a WinBox install.
-2. **HTTP webfig** (⭐ DYNAMIC, version-matched) — see below. No WinBox, no auth.
-
-## ⭐ Dynamically fetching `.jg` from the router via HTTP webfig (W4 — RESOLVED 2026-06-07)
-
-`.jg` **cannot** be fetched via mproxy `[2,2]` (cmd=3/7 → "cannot open source file" on CHR), BUT
-webfig serves it over HTTP **gzip-compressed**, **without authentication**:
+Besides mproxy (below), webfig serves the same files over HTTP **gzip-compressed**, **without authentication**:
 
 ```bash
 # Catalog (plain):
@@ -38,27 +28,29 @@ GET http://<router>/webfig/roteros.jg
 - Gotcha: **without `Accept-Encoding: gzip` webfig returns HTTP 406** (it only serves compressed content).
 - The `unique` name isn't needed — the plain `name` (`roteros.jg`) is enough. No auth needed (static UI assets).
 - Wire size = `size` from `list`; after gunzip, the full JS literal (roteros.jg 7.21.4: 109706 B → 918451 B).
-- ⇒ **version-matched catalog** on demand, purely over HTTP. Downloaded the full 7.21.4 into `7.21.4-http/`.
-- Note: the HTTPS variant on port 443 (`/webfig/`) should work the same way for SSL-only routers.
+- ⇒ a **version-matched catalog** on demand, purely over HTTP. tik4net does not use this path.
+- The HTTPS variant on port 443 (`/webfig/`) is expected to work the same way; it has not been verified.
 
-## Fetching dynamically via WinBox M2 / mproxy (port 8291)
+## Fetching via WinBox M2 / mproxy (what tik4net uses)
 
-**Preferred path** — a single port for everything (auth and data), and it works even when the `www`
+The path tik4net uses — the same session for login and data, and it works even when the `www`
 service is disabled. Two details decide whether it works at all:
 
-1. **The file on disk is `<name>.jg.gz`** (gzip-compressed), not `<name>.jg`.
-   mproxy `[2,2] cmd=7 open "roteros.jg.gz"` → multi-chunk `cmd=4` read → client-side gunzip.
+1. **The file on disk is `<unique>.gz`** (gzip-compressed) — the version-stamped `unique` name from `list`, e.g.
+   `roteros-33a7039ff432.jg.gz`. mproxy `[2,2] cmd=7 open` → multi-chunk `cmd=4` read → client-side gunzip.
+   The stable name (`roteros.jg.gz`) opens and reports the right size, but its read never answers and takes the
+   channel down ([findings-winbox-catalog.md](findings-winbox-catalog.md) §3).
 2. **The file handle can exceed 255 and must not be encoded as u8.** mproxy `open` returns a session
    handle that can exceed 255, as mepty session ids do. Encoding it as u8 truncates it, so the read
    targets the wrong session and the response comes back empty — including for `list`.
    `M2Message.SessionIdField` therefore auto-switches between u8 (≤255) and u32.
 
-Verified by `WinboxJgFetchTest.Winbox_FetchJgGz_ViaMproxy_Works`: `roteros.jg.gz` 109706 B →
-gunzip 918451 B JS literal, **byte-identical to the HTTP variant**. Saved into `via-mproxy/`.
+Covered by `WinboxJgFetchTest` (the bare name refused, `<unique>.gz` opened, a cold then warm catalog load).
+On 7.21.4 `roteros` is 109706 B on the wire and 918451 B unpacked, **byte-identical to the HTTP variant**.
 
 | Path | Port | Auth | Encryption | Status |
 |---|---|---|---|---|
-| **WinBox mproxy** | 8291 | ✅ EC-SRP5 | ✅ AES | ✅ **VERIFIED** (`<name>.jg.gz` + gunzip) |
+| **WinBox mproxy** | 8291 (or UDP 20561 over MAC) | ✅ EC-SRP5 | ✅ AES | ✅ used by tik4net (`<unique>.gz` + gunzip) |
 | HTTP webfig | 80 | none | none | ✅ verified (`Accept-Encoding: gzip`) |
 | HTTPS webfig | 443 | none | ✅ TLS | (assumed, not verified) |
 
@@ -236,7 +228,8 @@ actions (`doit`, `action`, `query`) have an explicit `cmd`. Histogram of explici
 
 - `0xFE000F/0xFE0010/0xFE0011` = standard **monitor** start/poll/cancel (used by many `action` windows).
 - Small numbers (1–12) = per-handler sub-commands.
-- Standard getall/set for a generic object = **TODO empirically** (Phase 3), not present in `.jg`.
+- The generic CRUD commands of a `map` window (getall `0xFE0004`, set `0xFE0003`, …) are not written in the
+  `.jg`; they come from webfig's `master.js` — [winbox-native-m2-protocol.md](winbox-native-m2-protocol.md) §10.
 
 ## Stability across versions (6.45.9 → 7.17rc3)
 
@@ -247,8 +240,7 @@ actions (`doit`, `action`, `query`) have an explicit `cmd`. Histogram of explici
 - 68 paths "lost" a key — but these are concentrated in `[120,*]` (wireless) and `[16,*]` →
   a **major rewrite of the wireless subsystem** (wlan6 → wave2 in 7.x), not random renaming.
 - **Conclusion:** core handlers (interface `[20,0]`, …) are stable; the protocol expands,
-  it doesn't rename (confirmed). ⇒ WinboxCli relying on stable paths is justified;
-  for native calls, the 7.17 catalog can be used even against 7.21.4 for basic objects.
+  it doesn't rename.
 
 ### Version-exact diff 7.17rc3 → 7.21.4 (testbed, via HTTP)
 
@@ -259,10 +251,10 @@ actions (`doit`, `action`, `query`) have an explicit `cmd`. Histogram of explici
 - Interface `[20,0]` has **identical core fields** in 7.21.4 as in 7.17 (Name 0x10006, type 0x10001…).
 - ⇒ Hard confirmation: between minor versions, **<6%** of paths change, core is 100% stable.
   **So why does WinBox download `.jg` per version?** Because of those +120 new paths/commands and
-  the +67 extended ones — i.e. ADDITIONS, not renames. For basic commands an older catalog
-  suffices; for full/latest coverage a version-matched one is required (hence W4 = HTTP fetch).
+  the +67 extended ones — i.e. ADDITIONS, not renames. Full coverage needs the version-matched catalog,
+  which is why tik4net downloads it from the router at every open rather than shipping one.
 
-## Interface handler `[20,0]` — fields for the PoC (Phase 3)
+## Interface handler `[20,0]` — example fields
 
 `python jg_analyze.py detail 7.17rc3-3521562961 20,0`:
 
@@ -273,7 +265,7 @@ key=0x10002 u32     'caps'  RO
 key=0x10064 u32     'MTU'
 key=0x1000e bool    'running'
 ... + Tx/Rx statistics (q100d4 …)
-comment  = generic {type:'comment'} → well-known key (to verify)
+comment  = generic {type:'comment'} → well-known key 0xFE0009
 .id      = 0xFE0001
 ```
 
