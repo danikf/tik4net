@@ -269,6 +269,112 @@ namespace tik4net.integrationtests
             }
         }
 
+        /// <summary>
+        /// A ping monitor without a count runs until it is cancelled — not one echo and done.
+        /// </summary>
+        /// <remarks>
+        /// RouterOS 7 runs a countless ping until it is stopped. The CLI transports and REST used to bound every ping
+        /// monitor to <c>count=1</c>, so this read delivered one row and completed (Telnet wire trace, 2026-12-12). REST
+        /// answers a command only once it has ended, so on the 5.0 line it keeps that bound: one echo, then done
+        /// (<c>RestConnection.ApplySnapshotBound</c>; 5.1 refuses the command instead).
+        /// </remarks>
+        [TestMethod]
+        public void PingAsyncWithoutACountStreamsUntilCancelled()
+        {
+            EnsureCapability(TikConnectionCapability.Listen, "async ping");
+            const int PastTheFirstEcho = 4;
+            int rows = 0;
+            // async: a refusal thrown from the call itself faults the task, as one reported later does.
+            var ping = CallbackRun.Start(async ct => await Connection.LoadWithCallbackAsync<ToolPing>(
+                _ => Interlocked.Increment(ref rows), ct, Connection.CreateParameter("address", "127.0.0.1")).ConfigureAwait(false));
+            try
+            {
+                if (!DeliversMonitorRowsLive())
+                {
+                    Assert.IsTrue(ping.Ended(TimeSpan.FromSeconds(10)), "REST bounds a countless ping to one echo");
+                    Assert.IsNull(ping.Error, "the monitor reported an error: " + ping.Error);
+                    Assert.AreEqual(1, Volatile.Read(ref rows), "REST delivers the one echo of its count=1 bound");
+                    return;
+                }
+
+                WaitUntil(() => Volatile.Read(ref rows) >= PastTheFirstEcho || !ping.IsRunning, TimeSpan.FromSeconds(PastTheFirstEcho + 6));
+                Assert.IsNull(ping.Error, "the monitor reported an error: " + ping.Error);
+                Assert.IsTrue(ping.IsRunning, $"the countless ping ended by itself after {Volatile.Read(ref rows)} row(s)");
+                Assert.IsTrue(Volatile.Read(ref rows) >= PastTheFirstEcho, $"only {Volatile.Read(ref rows)} row(s) in {PastTheFirstEcho + 6} s");
+
+                Assert.IsTrue(ping.Stop(TimeSpan.FromSeconds(10)), "the cancelled ping never ended");
+                Assert.AreEqual(System.Threading.Tasks.TaskStatus.Canceled, ping.Task.Status, "a cancelled monitor ends as cancelled: " + ping.Error?.Message);
+                Assert.IsFalse(string.IsNullOrEmpty(Connection.CreateCommand("/system/identity/print").ExecuteScalar("name")),
+                    "the connection answers after the cancel");
+            }
+            finally
+            {
+                ping.Stop();
+            }
+        }
+
+        /// <summary>
+        /// A traceroute monitor without a count runs until it is cancelled, every hop again each round with its running
+        /// counters — not one round and done.
+        /// </summary>
+        /// <remarks>
+        /// RouterOS 7 repeats a countless traceroute's rounds until it is stopped; the binary API sends every hop each
+        /// round (<c>.section=N</c>, <c>sent</c> = the round). The CLI transports and REST used to bound it to
+        /// <c>count=1</c>, one round (2026-12-12). REST keeps that bound on the 5.0 line: one round, then done
+        /// (5.1 refuses the command instead).
+        /// </remarks>
+        [TestMethod]
+        public void TracerouteAsyncWithoutACountStreamsEveryRoundUntilCancelled()
+        {
+            EnsureCapability(TikConnectionCapability.Listen, "async traceroute");
+            const int Rounds = 4;   // one hop to 127.0.0.1, a round a second
+            var rows = new List<ToolTraceroute>();
+            var trace = CallbackRun.Start(async ct => await Connection.LoadWithCallbackAsync<ToolTraceroute>(
+                hop => { lock (rows) rows.Add(hop); }, ct, Connection.CreateParameter("address", "127.0.0.1")).ConfigureAwait(false));
+            try
+            {
+                if (!DeliversMonitorRowsLive())
+                {
+                    Assert.IsTrue(trace.Ended(TimeSpan.FromSeconds(10)), "REST bounds a countless traceroute to one round");
+                    Assert.IsNull(trace.Error, "the monitor reported an error: " + trace.Error);
+                    lock (rows)
+                    {
+                        Assert.IsTrue(rows.Count > 0, "REST delivers the round of its count=1 bound");
+                        Assert.IsTrue(rows.All(h => h.Sent.Value == 1), "one round only");
+                    }
+                    return;
+                }
+
+                WaitUntil(() => { lock (rows) return rows.Count >= Rounds; } , TimeSpan.FromSeconds(Rounds + 6));
+                Assert.IsNull(trace.Error, "the monitor reported an error: " + trace.Error);
+                Assert.IsTrue(trace.IsRunning, "the countless traceroute ended by itself after " + rows.Count + " row(s)");
+                List<ToolTraceroute> snapshot;
+                lock (rows) snapshot = rows.ToList();
+                Assert.IsTrue(snapshot.Count >= Rounds, $"only {snapshot.Count} row(s) in {Rounds + 6} s");
+                Assert.IsTrue(snapshot.All(h => h.Address.Value == "127.0.0.1"), "a hop other than 127.0.0.1: "
+                    + string.Join(", ", snapshot.Select(h => h.Address.Value)));
+                // Each row a newer round: the API and the CLI deliver every round (1, 2, 3, …); WinBox native polls the
+                // window, which holds only the latest round, so over MAC a round can pass unsampled (1, 2, 3, 5) — the
+                // counters are cumulative, so the newer row carries it.
+                var sent = snapshot.Select(h => h.Sent.Value ?? -1).ToArray();
+                Assert.AreEqual(1, sent[0], "the first round: " + string.Join(",", sent));
+                for (int i = 1; i < sent.Length; i++)
+                    Assert.IsTrue(sent[i] > sent[i - 1], "the hop again each round, its counter running: " + string.Join(",", sent));
+                var transport = ResolveConnectionType();
+                if (transport != TikConnectionType.WinboxNative && transport != TikConnectionType.WinboxNativeMac)
+                    CollectionAssert.AreEqual(Enumerable.Range(1, sent.Length).ToArray(), sent, "every round, none skipped");
+
+                Assert.IsTrue(trace.Stop(TimeSpan.FromSeconds(10)), "the cancelled traceroute never ended");
+                Assert.AreEqual(System.Threading.Tasks.TaskStatus.Canceled, trace.Task.Status, "a cancelled monitor ends as cancelled: " + trace.Error?.Message);
+                Assert.IsFalse(string.IsNullOrEmpty(Connection.CreateCommand("/system/identity/print").ExecuteScalar("name")),
+                    "the connection answers after the cancel");
+            }
+            finally
+            {
+                trace.Stop();
+            }
+        }
+
         [TestMethod]
         public void PingLocalhostAsyncWithCloseWillNotFail()
         {

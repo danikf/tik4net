@@ -47,10 +47,11 @@ namespace tik4net.Connection
         // collision costs one error message rather than a wrong answer. Worth remembering before adding
         // an implicit-print fallback for verb-less paths.
 
-        // Monitors that END BY THEMSELVES once their work is done, as opposed to running until cancelled.
-        // A bound (count / max-hops) shortens them but is not what makes them finite: /ping and
-        // /tool/traceroute both stop of their own accord, while torch, profile and monitor-traffic run until
-        // someone stops them.
+        // Monitors that END BY THEMSELVES once their count is reached, as opposed to torch, profile and
+        // monitor-traffic, which run until someone stops them whatever they are given. Without a count RouterOS 7
+        // runs /ping and /tool/traceroute until they are stopped too — ping a row per echo, traceroute every hop again
+        // each round with its running counters (the API marks the round .section=N); measured 2026-12-12 — so
+        // "self-terminating" holds once a count is on the command (StreamsWithoutBound).
         private static readonly HashSet<string> SelfTerminatingVerbs =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ping", "traceroute" };
 
@@ -70,6 +71,29 @@ namespace tik4net.Connection
         /// answer to a caller who cannot see that four more hops were coming.
         /// </remarks>
         public static bool SelfTerminating(string verb) => verb != null && SelfTerminatingVerbs.Contains(verb);
+
+        /// <summary>
+        /// True when <paramref name="descriptor"/> runs a self-terminating <paramref name="verb"/> with no bound
+        /// (<see cref="SnapshotBound"/>): a <c>/ping</c> or <c>/tool/traceroute</c> without <c>count</c>, which runs until
+        /// it is stopped, an echo or a round at a time. Such a monitor runs unbounded where the transport can stream it
+        /// (the binary API, WinBox native, the CLI's interactive form). REST, which answers a command only once it has
+        /// ended, bounds it to one reading instead (<c>RestConnection.ApplySnapshotBound</c>), as its documentation says.
+        /// </summary>
+        public static bool StreamsWithoutBound(TikCommandDescriptor descriptor, string verb)
+            => SelfTerminating(verb) && !HasBound(descriptor, verb);
+
+        /// <summary>
+        /// True when <paramref name="descriptor"/> already carries the parameter that bounds <paramref name="verb"/>
+        /// (<see cref="SnapshotBound"/>), in any parameter format: the read path spells it <c>?count</c>.
+        /// </summary>
+        public static bool HasBound(TikCommandDescriptor descriptor, string verb)
+        {
+            SnapshotBound(verb, out string name, out _);
+            foreach (var p in descriptor.Parameters)
+                if (string.Equals(TikParameterFormat.BareName(p.Name), name, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
+        }
 
         // The parameter that bounds a monitor to one reading, per verb. 'once' is RouterOS's convention and
         // the default; the entries below are the verbs that reject it and want a count/duration instead —
