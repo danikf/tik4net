@@ -375,6 +375,10 @@ namespace tik4net.Winbox
         // .jg nodes that are another field's flag and not a field themselves (AddOptionField's InvertSibling).
         private readonly HashSet<Dictionary<string, object>> _flagOnlyNodes = new HashSet<Dictionary<string, object>>();
 
+        // Value nodes whose present flag is a sibling checkbox rather than an enclosing opt (PairCollectCheckboxes):
+        // node -> the checkbox's key.
+        private readonly Dictionary<Dictionary<string, object>, int> _siblingOptKeys = new Dictionary<Dictionary<string, object>, int>();
+
         // The type:'cond' nodes of each window (owner -> name -> node), every field of it by its raw .jg label
         // (a condition's `on` names one, nonpublic ones included), and the fields waiting for their condition.
         private readonly Dictionary<JgOwner, Dictionary<string, Dictionary<string, object>>> _condNodes =

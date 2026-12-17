@@ -276,8 +276,16 @@ request's `Port`), destination port `0xB`, rates `0xE`/`0xF`, packet rates `0x10
 An IPv6 flow's addresses are at `0x12`/`0x14`, the keys of `Src./Dst. Address6`, and the API has one `src-address` /
 `dst-address` for both families. The window names few protocols (58 is `icmpv6` on the API and nothing there), so the API's
 names are shipped. A port is read as the bare number: the API adds the name of a port it knows (`5678 (discovery)`), but
-the window's list is another one: it has `ircu` for a 6667 the API prints bare, and `winbox` on both 3986 and 8291,
-where the router's own completion has no `ircu` and has `winbox-old`. The statusbar's totals (`0x18`-`0x1B`) arrive on the last flow of every poll and are not read: the API prints none (7.25.3).
+the window's list is another one: it has `ircu` for a 6667 the API prints bare, and calls 3986 `winbox` and 3987
+`winbox-tls`, which the router calls `winbox-old` and `winbox-old-tls` (`8291 (winbox)`, `3986 (winbox-old)`,
+`3987 (winbox-old-tls)` in an API torch of connections to each). Those two members are renamed by number
+(`EnumMembersByNumber`), so a `port=winbox` filter is 8291 as on the API.
+
+RouterOS 6.49's Torch window has no `opt` wrappers: a *Collect* grid holds one bool per column, labelled with a trailing
+space (`Src. Address `, `b64`), and each filter field is shown only while its bool is on (`on:'src'`, a condition on that
+bool). The keys are 7.x's present flags. Both labels normalize to the same name, so the loader takes the bool as the
+field's present flag (`PairCollectCheckboxes`), exactly as an `opt` is on 7.x; read as a field of its own it took the name,
+and no filter but `ip-protocol` reached its key. No other window of the 6.49.21 or 7.x catalogs has that shape. The statusbar's totals (`0x18`-`0x1B`) arrive on the last flow of every poll and are not read: the API prints none (7.25.3).
 
 **Interface `type` label**: `.jg` type is a number (`0x10001`); the API string ("ether"/"loopback")
 lives in the record at **`0x1001E`** (verified live + cross-checked against the API). `/interface`
