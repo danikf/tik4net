@@ -45,6 +45,7 @@ namespace tik4net.Winbox
                 string? ty = dict.TryGetValue("type", out var tyv) && tyv is string tys ? tys : null;
 
                 RegisterWindow(dict, ty, handlerInts, crumb, groupSeg, nodeName, ref owner);
+                if (handlerInts != null && ty != null && WindowTypes.Contains(ty)) PairCollectCheckboxes(dict);
                 RegisterGenericBase(dict);
                 RegisterInterfaceSubtypeWindow(dict, handlerInts, crumb, groupSeg, nodeName, ref owner);
                 RegisterBaseSubtypeWindow(dict, handlerInts, crumb, groupSeg, nodeName, ref owner);
@@ -77,6 +78,71 @@ namespace tik4net.Winbox
             }
             else if (node is List<object> list)
                 WalkList(list, handlerKey, crumb, pane, tab);
+        }
+
+        /// <summary>
+        /// Pairs RouterOS 6's per-column checkboxes with the field each one switches on, so the checkbox is that field's
+        /// present flag (as an <c>opt</c> wrapper is on 7.x) and not a field of its own.
+        /// </summary>
+        /// <remarks>
+        /// 6.49's Torch window has a 'Collect' grid of bools labelled with a trailing space ('Src. Address ', b64), and
+        /// each filter field is shown only while its bool is on: {name:'Src. Address',network u2,on:'src'} with
+        /// {name:'src',cond,c:[{on:'Src. Address ',pred:{type:'bool',value:1}}]}. 7.25 wraps the same field in
+        /// {name:'Src. Address ',opt b64}. Both labels normalize to src-address, and the bool, declared first, took the name:
+        /// the filter fields were not in the catalog at all, a src-address write sent the bool, and a port write was refused.
+        /// A pair is made only on that whole shape — the label plus one space, a bool, and a condition on it — which no
+        /// other window of the 6.49.21 and 7.x catalogs has.
+        /// </remarks>
+        private void PairCollectCheckboxes(Dictionary<string, object> window)
+        {
+            var bools = new Dictionary<string, (Dictionary<string, object> node, int key)>(StringComparer.Ordinal);
+            var conds = new Dictionary<string, string>(StringComparer.Ordinal);
+            var fields = new List<(Dictionary<string, object> node, string name, string on)>();
+            void Scan(object? node, bool top)
+            {
+                if (node is List<object> list) { foreach (var item in list) Scan(item, false); return; }
+                if (!(node is Dictionary<string, object> d)) return;
+                if (!top && HandlerPathOf(d) != null) return;   // another window's fields are its own
+                string? name = d.TryGetValue("name", out var nv) ? nv as string : null;
+                string? type = d.TryGetValue("type", out var tv) ? tv as string : null;
+                if (name != null && CheckboxKeyOf(d, name, type) is int checkbox) bools[name] = (d, checkbox);
+                if (name != null && type == "cond" && BoolConditionLabelOf(d) is string onLabel) conds[name] = onLabel;
+                if (name != null && d.ContainsKey("id") && d.TryGetValue("on", out var fon) && fon is string fieldOn)
+                    fields.Add((d, name, fieldOn));
+                foreach (var kv in d) if (kv.Key == "c" || kv.Key == "request") Scan(kv.Value, false);
+            }
+            Scan(window, true);
+            foreach (var (node, name, on) in fields)
+                if (conds.TryGetValue(on, out string? label) && label == name + " " && bools.TryGetValue(label, out var flag))
+                {
+                    _flagOnlyNodes.Add(flag.node);
+                    _siblingOptKeys[node] = flag.key;
+                }
+        }
+
+        // A list field's own present flag (optid), or the sibling checkbox PairCollectCheckboxes found for it.
+        private int OptKeyOf(Dictionary<string, object> dict)
+        {
+            int optKey = DecodedKeyOf(dict, "optid");
+            return optKey == 0 && _siblingOptKeys.TryGetValue(dict, out int siblingOpt) ? siblingOpt : optKey;
+        }
+
+        // The key of a bool labelled with a trailing space (a 6.x 'Collect' checkbox), or null.
+        private static int? CheckboxKeyOf(Dictionary<string, object> d, string name, string? type)
+            => name.Length > 1 && name.EndsWith(" ", StringComparison.Ordinal) && type == "bool"
+               && d.TryGetValue("id", out var iv) && iv is string ids && DecodeId(ids) is { } dec && dec.type == M2Type.Bool
+                ? dec.key : (int?)null;
+
+        // The label a one-clause condition reads, when it holds exactly while that bool is on; null otherwise.
+        private static string? BoolConditionLabelOf(Dictionary<string, object> cond)
+        {
+            if (!(cond.TryGetValue("c", out var cv) && cv is List<object> clauses && clauses.Count == 1
+                  && clauses[0] is Dictionary<string, object> c && c.TryGetValue("on", out var onv) && onv is string onLabel))
+                return null;
+            return c.TryGetValue("pred", out var pv) && pv is Dictionary<string, object> pred
+                   && pred.TryGetValue("type", out var pt) && pt as string == "bool"
+                   && pred.TryGetValue("value", out var pval) && pval is int pi && pi == 1
+                ? onLabel : null;
         }
 
         // The handler a node reads (`path:[20,0]`), when every member of it is a number.
@@ -374,7 +440,7 @@ namespace tik4net.Winbox
                     // (types.multi.put: obj[optid] = val.length>0). Same meaning as OptKey, same
                     // encoder — without it the 21 firewall/bridge match lists (dst-port, protocol,
                     // vlan-id, …) reach the router with the option down and are ignored.
-                    int optKey = DecodedKeyOf(dict, "optid");
+                    int optKey = OptKeyOf(dict);
                     // The negated half of a multitristatearray (see WinboxJgField.OffKey).
                     int offKey = DecodedKeyOf(dict, "oid");
                     AddField(owner, nodeName, dec.Value.key, dec.Value.type, ro, ExtractEnumMap(dict),

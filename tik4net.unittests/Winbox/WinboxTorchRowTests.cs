@@ -18,7 +18,7 @@ namespace tik4net.unittests.Winbox
     public class WinboxTorchRowTests
     {
         // The window's port list is not the one the API annotates ports with: it has 'ircu', which the API prints as 6667.
-        private const string Ports = "map:{23:'telnet',5678:'discovery',6667:'ircu',8291:'winbox'}";
+        private const string Ports = "map:{23:'telnet',3986:'winbox',3987:'winbox-tls',5678:'discovery',6667:'ircu',8291:'winbox'}";
         private const string Protocols = "map:{1:'icmp',2:'igmp',4:'ip-encap',6:'tcp',17:'udp',50:'ipsec',89:'ospf',256:'any'}";
         private const string EthProtocols = "map:{3:'all',2048:'ip',2054:'arp',34525:'ipv6'}";
 
@@ -44,10 +44,36 @@ namespace tik4net.unittests.Winbox
             "{name:'Tx Rate',type:'bitrate',id:'ue',width:55},{name:'Rx Rate',type:'bitrate',id:'uf',width:55}," +
             "{name:'Tx Packet Rate',type:'number',id:'u10',width:55},{name:'Rx Packet Rate',type:'number',id:'u11',width:55}]}]}]";
 
-        private static WinboxFieldResolver Resolver()
+        // RouterOS 6.49: no opt wrappers. Each column is switched on by a 'Collect' checkbox of its own, on the key 7.x
+        // gives the field's present flag, and the filter field shows only while it is on (on:'src' …).
+        private const string Torch6Window =
+            "[{name:'Torch',group:'Tools',c:[{title:'Torch',type:'query',path:[45,5],autorefresh:1000,cancelcmd:2,request:[" +
+            "{name:'Interface',type:'enm',id:'u1',values:{type:'dynamic',path:[20,0]}}," +
+            "{name:'Collect',type:'grid',cols:2,c:[{name:'Src. Address ',type:'bool',id:'b64',def:1},{name:'Dst. Address ',type:'bool',id:'b65',def:1}," +
+            "{name:'Src. Address6 ',type:'bool',id:'b69',def:1},{name:'Dst. Address6 ',type:'bool',id:'b6a',def:1},{name:'MAC Protocol ',type:'bool',id:'b6b'}," +
+            "{name:'Protocol ',type:'bool',id:'b66'},{name:'Port ',type:'bool',id:'b67'},{name:'VLAN Id ',type:'bool',id:'b68'},{name:'DSCP ',type:'bool',id:'b6c'}]}," +
+            "{name:'Src. Address',type:'network',id:'u2',maskid:'u3',on:'src'},{name:'Dst. Address',type:'network',id:'u5',maskid:'u6',on:'dst'}," +
+            "{name:'Src. Address6',type:'network6',id:'a12',deflen:0,maskid:'u13',on:'src6'},{name:'Dst. Address6',type:'network6',id:'a14',deflen:0,maskid:'u15',on:'dst6'}," +
+            "{name:'MAC Protocol',type:'enm',id:'u8',def:3,on:'macproto',values:{type:'static'," + EthProtocols + "},c:[{type:'number',radix:16}]}," +
+            "{name:'Protocol',type:'enm',id:'u9',def:256,on:'proto',values:{type:'static'," + Protocols + "},c:[{type:'number',max:255,min:1}]}," +
+            "{name:'Port',type:'enm',id:'ua',def:0,on:'port',values:{type:'pair',c:[{type:'static'," + Ports + "},{type:'static',map:{0:'any'}}]},c:[{type:'number',max:65535,min:1}]}," +
+            "{name:'VLAN Id',type:'enm',id:'uc',def:65535,on:'vid',values:{type:'static',map:{65535:'any'}},c:[{type:'number',max:4095}]}," +
+            "{name:'DSCP',type:'enm',id:'u16',def:255,on:'dscp',values:{type:'static',map:{255:'any'}},c:[{type:'number',max:63}]}," +
+            "{name:'src',type:'cond',c:[{on:'Src. Address ',pred:{type:'bool',value:1}}]},{name:'dst',type:'cond',c:[{on:'Dst. Address ',pred:{type:'bool',value:1}}]}," +
+            "{name:'src6',type:'cond',c:[{on:'Src. Address6 ',pred:{type:'bool',value:1}}]},{name:'dst6',type:'cond',c:[{on:'Dst. Address6 ',pred:{type:'bool',value:1}}]}," +
+            "{name:'macproto',type:'cond',c:[{on:'MAC Protocol ',pred:{type:'bool',value:1}}]},{name:'proto',type:'cond',c:[{on:'Protocol ',pred:{type:'bool',value:1}}]}," +
+            "{name:'port',type:'cond',c:[{on:'Port ',pred:{type:'bool',value:1}}]},{name:'vid',type:'cond',c:[{on:'VLAN Id ',pred:{type:'bool',value:1}}]}," +
+            "{name:'dscp',type:'cond',c:[{on:'DSCP ',pred:{type:'bool',value:1}}]}]," +
+            "startcmd:1,status:[{type:'statusbar',c:[{name:'Total Tx',type:'bitrate',id:'ue'},{name:'Total Rx',type:'bitrate',id:'uf'}]}]," +
+            "c:[{name:'Protocol',type:'number',id:'u9',opt:1,values:{type:'static'," + Protocols + "},width:35}," +
+            "{name:'Tx Rate',type:'bitrate',id:'ue',width:55},{name:'Rx Rate',type:'bitrate',id:'uf',width:55}]}]}]";
+
+        private static WinboxFieldResolver Resolver() => Resolver(TorchWindow);
+
+        private static WinboxFieldResolver Resolver(string window)
         {
             var catalog = new WinboxJgCatalog();
-            Assert.IsTrue(catalog.TryParseInto(TorchWindow), "the trimmed Torch window must parse");
+            Assert.IsTrue(catalog.TryParseInto(window), "the trimmed Torch window must parse");
             return new WinboxFieldResolver("/tool/torch", new[] { 45, 5 }, catalog, new Dictionary<string, int>());
         }
 
@@ -143,8 +169,41 @@ namespace tik4net.unittests.Winbox
         public void AReadingIsNotAnInput(string name)
             => Assert.ThrowsException<WinboxFieldResolutionException>(() => Resolver().EncodeField(name, "1"));
 
-        private static M2Record Sent(string name, string value)
-            => M2Message.ParseAllFields(M2Message.BuildM2(Resolver().EncodeField(name, value).ToArray()));
+        // The API's winbox is 8291, winbox-old 3986 and winbox-old-tls 3987 (a torch of connections to each, 7.25.3); the
+        // window's list names 3986 'winbox' and 3987 'winbox-tls', and the first match was sent.
+        [DataTestMethod]
+        [DataRow("winbox", 8291u)]
+        [DataRow("winbox-old", 3986u)]
+        [DataRow("winbox-old-tls", 3987u)]
+        [DataRow("telnet", 23u)]
+        public void APortIsNamedAsTheRouterNamesIt(string name, uint port)
+        {
+            Assert.AreEqual(port, Convert.ToUInt32(Sent("port", name)[0xA].Value), "7.x window");
+            Assert.AreEqual(port, Convert.ToUInt32(Sent(Torch6Window, "port", name)[0xA].Value), "6.x window");
+        }
+
+        // On 6.x the filter alone collects nothing: the API's port=any src-address=0.0.0.0/0 splits the flows by port and
+        // address there, native's answered per protocol only (CHR2, 6.49.21).
+        [DataTestMethod]
+        [DataRow("src-address", "0.0.0.0/0", 0x64)]
+        [DataRow("dst-address", "0.0.0.0/0", 0x65)]
+        [DataRow("src-address6", "::/0", 0x69)]
+        [DataRow("dst-address6", "::/0", 0x6A)]
+        [DataRow("mac-protocol", "ip", 0x6B)]
+        [DataRow("ip-protocol", "any", 0x66)]
+        [DataRow("port", "any", 0x67)]
+        [DataRow("vlan-id", "any", 0x68)]
+        [DataRow("dscp", "any", 0x6C)]
+        public void OnRouterOs6_AFilterSwitchesItsColumnOn(string name, string value, int collectKey)
+        {
+            Assert.AreEqual(true, Sent(Torch6Window, name, value)[collectKey].Value, name + " on 6.x");
+            Assert.AreEqual(true, Sent(name, value)[collectKey].Value, name + " on 7.x");
+        }
+
+        private static M2Record Sent(string name, string value) => Sent(TorchWindow, name, value);
+
+        private static M2Record Sent(string window, string name, string value)
+            => M2Message.ParseAllFields(M2Message.BuildM2(Resolver(window).EncodeField(name, value).ToArray()));
 
         private static byte[] Bytes(string hex)
             => Enumerable.Range(0, hex.Length / 2).Select(i => Convert.ToByte(hex.Substring(2 * i, 2), 16)).ToArray();

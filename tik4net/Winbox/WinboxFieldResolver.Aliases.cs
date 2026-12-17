@@ -1732,6 +1732,22 @@ namespace tik4net.Winbox
         /// would be found the same way this one was — as a VALUE-DIFF in the transport audit, which is the
         /// only thing that compares a decoded name against what the API prints.</para>
         /// </remarks>
+        /// <summary>
+        /// Members renamed by NUMBER, for a map that gives one name to two numbers: field name → number → (the window's
+        /// label, the router's). The window's torch port list calls 3986 'winbox' and 3987 'winbox-tls' beside 8291 'winbox';
+        /// the router calls them winbox-old and winbox-old-tls (a torch of connections to each prints 3986 (winbox-old),
+        /// 7.25.3), and port=winbox there is 8291. Renamed only where the label is the one measured.
+        /// </summary>
+        private static readonly Dictionary<string, Dictionary<int, Tuple<string, string>>> EnumMembersByNumber =
+            new Dictionary<string, Dictionary<int, Tuple<string, string>>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["port"] = new Dictionary<int, Tuple<string, string>>
+                {
+                    [3986] = Tuple.Create("winbox", "winbox-old"),
+                    [3987] = Tuple.Create("winbox-tls", "winbox-old-tls"),
+                },
+            };
+
         private static readonly HashSet<string> NumericEnumFields =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "icmp-type" };
 
@@ -1744,11 +1760,17 @@ namespace tik4net.Winbox
             string apiName, IReadOnlyDictionary<int, string>? members)
         {
             if (NumericEnumFields.Contains(apiName)) return null;
-            if (members == null || !EnumMemberAliases.TryGetValue(apiName, out var table)) return members;
+            if (members == null) return null;
+            EnumMemberAliases.TryGetValue(apiName, out var table);
+            EnumMembersByNumber.TryGetValue(apiName, out var byNumber);
+            if (table == null && byNumber == null) return members;
             Dictionary<int, string>? renamed = null;
             foreach (var kv in members)
             {
-                if (!table.TryGetValue(kv.Value, out string? word) || word == null) continue;
+                string? word = null;
+                if (byNumber != null && byNumber.TryGetValue(kv.Key, out var rename) && rename.Item1 == kv.Value) word = rename.Item2;
+                else if (table != null && table.TryGetValue(kv.Value, out string? aliased)) word = aliased;
+                if (word == null) continue;
                 renamed ??= new Dictionary<int, string>(members.ToDictionary(x => x.Key, x => x.Value));
                 renamed[kv.Key] = word;
             }
