@@ -755,8 +755,13 @@ namespace tik4net.Winbox
             foreach (var kv in PairedCompositeNames()) Put(kv.Key, kv.Value);
             // Shipped numeric key→apiName aliases for fields the .jg leaves unnamed (e.g. ping reply 'host' @0x1).
             var aliasSet = Aliases;
+            // One name on several keys is one field: a torch flow's src-address is at 0x2 (IPv4) or at 0x12 (IPv6).
             if (aliasSet != null)
-                foreach (var kv in aliasSet.KeyToApi) Put(kv.Key, kv.Value);
+                foreach (var sameName in aliasSet.KeyToApi.GroupBy(kv => kv.Value, StringComparer.OrdinalIgnoreCase))
+                {
+                    bool further = false;
+                    foreach (var kv in sameName) { Put(kv.Key, kv.Value, sameField: further); further = true; }
+                }
             foreach (var kv in SystemSeed) Put(kv.Value, kv.Key);
             foreach (var kv in JgFieldsSpecificFirst())
             {

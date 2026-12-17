@@ -149,6 +149,14 @@ namespace tik4net.integrationtests
                         + string.Join(", ", rows.Select(r => r.IpProtocol.Value + " " + r.SrcAddress.Value + ">" + r.DstAddress.Value)));
                     Assert.IsTrue(icmp.All(r => string.IsNullOrEmpty(r.SrcPort.Value) && string.IsNullOrEmpty(r.DstPort.Value)),
                         "an icmp flow has no ports");
+                    Assert.IsTrue(icmp.Any(r => r.Rx.Value > 0 && r.RxPackets.Value > 0), "the echo requests are received traffic");
+
+                    // Every flow under the API's names. WinBox native read them under its window's (protocol, port, tx-rate).
+                    var withPorts = rows.Where(r => r.IpProtocol.Value == "tcp" || r.IpProtocol.Value == "udp").ToList();
+                    Assert.IsTrue(withPorts.All(r => r.Tx.Value.HasValue && r.Rx.Value.HasValue
+                            && r.TxPackets.Value.HasValue && r.RxPackets.Value.HasValue && !string.IsNullOrEmpty(r.DstAddress.Value)
+                            && char.IsDigit((r.SrcPort.Value + "?")[0]) && char.IsDigit((r.DstPort.Value + "?")[0])),
+                        "a flow lacks a field: " + string.Join(", ", withPorts.Select(r => r.ToString())));
                 }
                 finally
                 {

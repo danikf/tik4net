@@ -425,6 +425,20 @@ namespace tik4net.Winbox
             "tx-queue-drop", "rx-error", "tx-error", "queue-type", "default-queue-type", "active-queue-type",
         };
 
+        /// <summary>
+        /// The IP protocols <c>/tool/torch</c> names, as its <c>ip-protocol</c> argument completes them (7.25.3), by protocol
+        /// number. Declared above <see cref="ShippedFieldAliases"/>, whose initializer reads it.
+        /// </summary>
+        private static readonly Dictionary<int, string> TorchProtocols = new Dictionary<int, string>
+        {
+            [1] = "icmp", [2] = "igmp", [3] = "ggp", [4] = "ipencap", [5] = "st", [6] = "tcp", [8] = "egp", [12] = "pup",
+            [17] = "udp", [20] = "hmp", [22] = "xns-idp", [27] = "rdp", [29] = "iso-tp4", [33] = "dccp", [36] = "xtp",
+            [37] = "ddp", [38] = "idpr-cmtp", [41] = "ipv6-encap", [43] = "ipv6-route", [44] = "ipv6-frag", [46] = "rsvp",
+            [47] = "gre", [50] = "ipsec-esp", [51] = "ipsec-ah", [58] = "icmpv6", [59] = "ipv6-nonxt", [60] = "ipv6-opts",
+            [73] = "rspf", [81] = "vmtp", [89] = "ospf", [94] = "ipip", [97] = "etherip", [98] = "encap", [103] = "pim",
+            [112] = "vrrp", [115] = "l2tp", [132] = "sctp", [136] = "udp-lite", [256] = "any",
+        };
+
         private static readonly Dictionary<string, FieldAliasSet> ShippedFieldAliases =
             new Dictionary<string, FieldAliasSet>(StringComparer.OrdinalIgnoreCase)
             {
@@ -482,6 +496,36 @@ namespace tik4net.Winbox
                         ["error"] = new WinboxJgField("error", 0x16, M2Type.String, true),
                     },
                     notReportedKeys: new[] { WinboxM2Protocol.RecordKey.Id }),
+
+                // /tool/torch (ToolTorch). The .jg window (type:'query', path:[45,5]) captions a flow's columns for the GUI,
+                // and its source port sits on the request's Port ('ua'), so a flow read protocol / port / tx-rate /
+                // tx-packet-rate where the API prints ip-protocol / src-port / tx / tx-packets (7.25.3).
+                // ip-protocol is the request's input too, under its present flag b66. The window's protocol list is a
+                // short one (no icmpv6, gre, …) with captions of its own, so the API's names are shipped (TorchProtocols).
+                // A port is the bare number: the API annotates a known one ('5678 (discovery)'), from a list that is not
+                // the window's: it has 'ircu' for a 6667 the API prints bare, and 'winbox' on both 3986 and 8291, where the
+                // router's completion has no 'ircu' and has 'winbox-old'.
+                // An IPv6 flow's addresses are on the keys of Src./Dst. Address6 (0x12 / 0x14); the API has one
+                // src-address / dst-address for both families. Neither the row index nor the statusbar's totals
+                // (0x18-0x1B, sent with the last flow of every poll) are fields the API prints.
+                ["/tool/torch"] = new FieldAliasSet(
+                    keyToApi: new Dictionary<int, string>
+                    {
+                        [0x2] = "src-address", [0x12] = "src-address", [0x5] = "dst-address", [0x14] = "dst-address",
+                        [0xA] = "src-port", [0xB] = "dst-port",
+                    },
+                    syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["ip-protocol"] = new WinboxJgField("ip-protocol", 0x9, M2Type.U32, false, uiType: "enm",
+                            enumMap: TorchProtocols, optKey: 0x66),
+                        ["src-port"] = new WinboxJgField("src-port", 0xA, M2Type.U32, true, uiType: "number"),
+                        ["dst-port"] = new WinboxJgField("dst-port", 0xB, M2Type.U32, true, uiType: "number"),
+                        ["tx"] = new WinboxJgField("tx", 0xE, M2Type.U32, true, uiType: "number"),
+                        ["rx"] = new WinboxJgField("rx", 0xF, M2Type.U32, true, uiType: "number"),
+                        ["tx-packets"] = new WinboxJgField("tx-packets", 0x10, M2Type.U32, true, uiType: "number"),
+                        ["rx-packets"] = new WinboxJgField("rx-packets", 0x11, M2Type.U32, true, uiType: "number"),
+                    },
+                    notReportedKeys: new[] { WinboxM2Protocol.RecordKey.Id, 0x18, 0x19, 0x1A, 0x1B }),
 
                 // /tool/wol (ToolWol, standalone 'Wake on LAN' doit window): the API sends 'mac', WinBox labels
                 // the same field 'MAC Address'. 'interface' matches verbatim, so only the one alias is needed.

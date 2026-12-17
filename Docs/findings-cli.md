@@ -590,7 +590,8 @@ is parsed. A row is read **by column position** under the frame's header row, a 
 column it overlaps: RouterOS right-aligns a bare port and the rates, left-aligns a port printed with its
 service name (`23 (telnet)`), and leaves a cell blank where the flow has no value — an `icmp`, `icmpv6`
 or `igmp` flow has no ports (7.25.3). Such a row reads with no port fields, as the binary API reports it,
-and a port loses its service name, as the API on 7.x reports the bare number. `CliMonitorVerbs.Kind.FreezeFrame` routes torch to this dedicated builder/parser pair instead
+and a port loses its service name: it reads as the bare number, where the API keeps the name of a port it
+knows (`5678 (discovery)`, `123 (ntp)`; `6667` and `8728` are bare there too, 7.25.3). `CliMonitorVerbs.Kind.FreezeFrame` routes torch to this dedicated builder/parser pair instead
 of the `once`/`as-value` path every other monitor uses.
 
 ### Print modifiers
