@@ -35,18 +35,18 @@ namespace tik4net.Objects.Tool
         public TikField<string?> IpProtocol { get; private set; }
 
         /// <summary>
-        /// src-port: the port number; absent on a flow without ports (icmp). The binary API adds the service name of a port it knows,
-        /// <c>5678 (discovery)</c>; the CLI and WinBox native transports report the number alone.
+        /// src-port: the flow's source port, with the router's name for a port it knows (<c>5678 (discovery)</c>; see
+        /// <see cref="TikServicePort"/>). Absent on a flow without ports (icmp). WinBox native carries no name.
         /// </summary>
         [TikProperty("src-port", IsReadOnly = true)]
-        public TikField<string?> SrcPort { get; private set; }
+        public TikField<TikServicePort?> SrcPort { get; private set; }
 
         /// <summary>
-        /// dst-port: the port number; absent on a flow without ports (icmp). The binary API adds the service name of a port it knows,
-        /// <c>5678 (discovery)</c>; the CLI and WinBox native transports report the number alone.
+        /// dst-port: the flow's destination port, with the router's name for a port it knows (<c>8291 (winbox)</c>; see
+        /// <see cref="TikServicePort"/>). Absent on a flow without ports (icmp). WinBox native carries no name.
         /// </summary>
         [TikProperty("dst-port", IsReadOnly = true)]
-        public TikField<string?> DstPort { get; private set; }
+        public TikField<TikServicePort?> DstPort { get; private set; }
 
         /// <summary>
         /// tx: Transmit rate of this flow in the row's <see cref="SectionNr"/>, in bits per second.
@@ -79,9 +79,9 @@ namespace tik4net.Objects.Tool
         [TikProperty(".section", IsReadOnly = true)]
         public TikField<long?> SectionNr { get; private set; }
 
-        private static string FormatAddress(string? ip, string? port)
+        private static string FormatAddress(string? ip, TikServicePort? port)
         {
-            return (ip + ":" + port).PadRight(21); // string concatenation is null-safe (treats null as "")
+            return (ip + ":" + port?.Number.ToString(CultureInfo.InvariantCulture)).PadRight(21); // string concatenation is null-safe
         }
 
         /// <summary>

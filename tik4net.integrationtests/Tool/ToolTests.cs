@@ -147,7 +147,7 @@ namespace tik4net.integrationtests
                     var icmp = rows.Where(r => r.IpProtocol.Value == "icmp" && r.DstAddress.Value == routerHost).ToList();
                     Assert.IsTrue(icmp.Count > 0, "no icmp flow to " + routerHost + " among: "
                         + string.Join(", ", rows.Select(r => r.IpProtocol.Value + " " + r.SrcAddress.Value + ">" + r.DstAddress.Value)));
-                    Assert.IsTrue(icmp.All(r => string.IsNullOrEmpty(r.SrcPort.Value) && string.IsNullOrEmpty(r.DstPort.Value)),
+                    Assert.IsTrue(icmp.All(r => !r.SrcPort.Value.HasValue && !r.DstPort.Value.HasValue),
                         "an icmp flow has no ports");
                     Assert.IsTrue(icmp.Any(r => r.Rx.Value > 0 && r.RxPackets.Value > 0), "the echo requests are received traffic");
 
@@ -155,8 +155,13 @@ namespace tik4net.integrationtests
                     var withPorts = rows.Where(r => r.IpProtocol.Value == "tcp" || r.IpProtocol.Value == "udp").ToList();
                     Assert.IsTrue(withPorts.All(r => r.Tx.Value.HasValue && r.Rx.Value.HasValue
                             && r.TxPackets.Value.HasValue && r.RxPackets.Value.HasValue && !string.IsNullOrEmpty(r.DstAddress.Value)
-                            && char.IsDigit((r.SrcPort.Value + "?")[0]) && char.IsDigit((r.DstPort.Value + "?")[0])),
+                            && r.SrcPort.State == TikFieldState.Present && r.DstPort.State == TikFieldState.Present),
                         "a flow lacks a field: " + string.Join(", ", withPorts.Select(r => r.ToString())));
+                    // A port the router knows carries its name ("8291 (winbox)"), except over WinBox native, which sends the
+                    // number alone.
+                    var transport = ResolveConnectionType();
+                    if (transport == TikConnectionType.WinboxNative || transport == TikConnectionType.WinboxNativeMac)
+                        Assert.IsTrue(withPorts.All(r => r.SrcPort.Value!.Value.Name == null && r.DstPort.Value!.Value.Name == null));
                 }
                 finally
                 {

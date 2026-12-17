@@ -71,15 +71,15 @@ namespace tik4net.unittests.Cli
         }
 
         [TestMethod]
-        public void APortWithAServiceName_ReadsAsTheBarePort()
+        public void APortKeepsItsServiceName_AsTheApiPrintsIt()
         {
             var rows = CliTorchParser.ParseTorchFrame(Output(WideFrame));
             var tcp = Row(rows, "tcp", "192.168.4.31");
             Assert.AreEqual("61315", tcp["src-port"]);
-            Assert.AreEqual("23", tcp["dst-port"]);
+            Assert.AreEqual("23 (telnet)", tcp["dst-port"]);
             var discovery = Row(rows, "udp", "fe80::abb:ccff:fedd:eeff");
-            Assert.AreEqual("5678", discovery["src-port"]);
-            Assert.AreEqual("5678", discovery["dst-port"]);
+            Assert.AreEqual("5678 (discovery)", discovery["src-port"]);
+            Assert.AreEqual("5678 (discovery)", discovery["dst-port"]);
             Assert.AreEqual("ff02::1", discovery["dst-address"]);
             Assert.AreEqual("1728", discovery["rx"]);
         }
@@ -91,7 +91,7 @@ namespace tik4net.unittests.Cli
             Assert.AreEqual(2, rows.Count);
             var tcp = Row(rows, "tcp", "192.168.4.31");
             Assert.AreEqual("57537", tcp["src-port"]);
-            Assert.AreEqual("23", tcp["dst-port"]);
+            Assert.AreEqual("23 (telnet)", tcp["dst-port"]);
             Assert.AreEqual("0", tcp["tx"]);
             var udp = Row(rows, "udp", "192.168.4.57");
             Assert.AreEqual("8001", udp["src-port"]);

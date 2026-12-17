@@ -214,6 +214,30 @@ namespace tik4net.integrationtests
                 Connection.CreateParameter("src-address", "192.168.3.103"));
         }
 
+        /// <summary>
+        /// A RouterOS 7 connection reports its four ports as fields of their own (src-port, dst-port, reply-src-port,
+        /// reply-dst-port), bare numbers; RouterOS 6 prints the port in the address instead. Every transport reads them.
+        /// </summary>
+        [TestMethod]
+        [SafeInParallelLegs]
+        public void ConnectionList_ReadsThePorts()
+        {
+            EnsureMinRouterOsVersion(7, "connection port fields");
+            var tcp = Connection.LoadList<FirewallConnection>(Connection.CreateParameter("protocol", "tcp"));
+            Assert.IsTrue(tcp.Count > 0, "no tcp connection through the router (the lab's BGP session is one)");
+            foreach (var c in tcp)
+            {
+                string row = c.SrcAddress.Value + ":" + c.SrcPort.Value + " > " + c.DstAddress.Value + ":" + c.DstPort.Value
+                    + " reply " + c.ReplySrcPort.Value + " > " + c.ReplyDstPort.Value;
+                Assert.IsTrue(c.SrcPort.Value > 0 && c.DstPort.Value > 0, row);
+                Assert.IsTrue(c.ReplySrcPort.Value > 0 && c.ReplyDstPort.Value > 0, row);
+                Assert.IsFalse(c.SrcAddress.Value!.Contains(":") && !c.SrcAddress.Value.Contains("::"), "no port in the address on 7.x: " + row);
+            }
+            // Without NAT the reply direction mirrors the original one.
+            Assert.IsTrue(tcp.Any(c => c.ReplySrcPort.Value == c.DstPort.Value && c.ReplyDstPort.Value == c.SrcPort.Value),
+                string.Join(", ", tcp.Select(c => c.SrcPort.Value + ">" + c.DstPort.Value + "/" + c.ReplySrcPort.Value + ">" + c.ReplyDstPort.Value)));
+        }
+
         [TestMethod]
         public void FirewalTcpFilter_Issue51_WillNotFail()
         {

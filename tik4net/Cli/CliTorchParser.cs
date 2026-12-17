@@ -34,8 +34,8 @@ namespace tik4net.Cli
         /// the command self-terminates at <c>duration</c>; only the LAST complete frame — the freshest reading
         /// — is parsed. Each row is read by column position under that header (<see cref="ReadRow"/>), so a
         /// blank cell — the ports of an icmp, icmpv6 or igmp flow — is a field the row does not have, as over
-        /// the binary API, and a port's service name (<c>"23 (telnet)"</c>) is dropped, leaving the bare port. (The
-        /// API keeps the name of a port it knows, <c>5678 (discovery)</c>, 7.25.3.)
+        /// the binary API, and a port keeps the service name the router gives it (<c>23 (telnet)</c>), as the API prints
+        /// it (7.25.3; see <see cref="TikServicePort"/>).
         /// </para>
         /// </summary>
         internal static IList<TikRecordSentence> ParseTorchFrame(string output)
@@ -112,7 +112,7 @@ namespace tik4net.Cli
             {
                 if (lines[i].Trim().Length == 0 || RouterOsCliLogin.IsShellPrompt(lines[i].Trim()))
                     continue;
-                var fields = ReadRow(lines[i], columns, keepServiceName: false);
+                var fields = ReadRow(lines[i], columns);
                 if (fields.Count > 0)
                     result.Add(new TikRecordSentence(fields));
             }
@@ -155,7 +155,7 @@ namespace tik4net.Cli
                     if (Tokens(lines[l], attachAnnotation: true).Count == 0 || RouterOsCliLogin.IsShellPrompt(lines[l].Trim()))
                         continue;
 
-                    var fields = ReadRow(lines[l], columns, keepServiceName: true);
+                    var fields = ReadRow(lines[l], columns);
                     result.Add(new TikRecordSentence(fields));
                 }
                 break;
@@ -165,11 +165,10 @@ namespace tik4net.Cli
 
         /// <summary>
         /// One table row as fields: each value goes to the column whose header it overlaps most — a left-aligned value
-        /// starts under its header, a right-aligned one ends under it, and a blank cell gives no field. A port's service
-        /// name (<c>23 (telnet)</c>) is kept with <paramref name="keepServiceName"/> (RouterOS 6, whose API reports it so),
-        /// else dropped (the RouterOS 7 form, read as the bare port).
+        /// starts under its header, a right-aligned one ends under it, and a blank cell gives no field. A port keeps its
+        /// service name (<c>23 (telnet)</c>), as the API prints it.
         /// </summary>
-        private static Dictionary<string, string> ReadRow(string line, List<TableToken> columns, bool keepServiceName)
+        private static Dictionary<string, string> ReadRow(string line, List<TableToken> columns)
         {
             var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var v in Tokens(line, attachAnnotation: true))
@@ -184,12 +183,6 @@ namespace tik4net.Cli
                     break;
                 string name = columns[best].Text.ToLowerInvariant();
                 string value = v.Text;
-                if (!keepServiceName)
-                {
-                    int space = value.IndexOf(' ');
-                    if (space > 0)
-                        value = value.Substring(0, space);
-                }
                 if (name == "tx" || name == "rx")
                     value = ParseBitrate(value);
                 fields[name] = value;

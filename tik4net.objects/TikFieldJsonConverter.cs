@@ -14,7 +14,7 @@ namespace tik4net.Objects
     /// <remarks>
     /// <list type="table">
     /// <item><term>Present</term><description>the value itself — an enum as the word the router prints (<c>"auto"</c>),
-    /// the mapper's value types (TikDuration, TikDataRate, TikRatePair, TikHexNumber, TikPortRange, TikNumberRange, MacAddress) as the router spells them, anything else as <see cref="JsonSerializer"/> writes it with the caller's options.</description></item>
+    /// the mapper's value types (TikDuration, TikDataRate, TikRatePair, TikHexNumber, TikPortRange, TikServicePort, TikNumberRange, MacAddress) as the router spells them, anything else as <see cref="JsonSerializer"/> writes it with the caller's options.</description></item>
     /// <item><term>Absent</term><description><c>null</c>.</description></item>
     /// <item><term>Unparsed</term><description><c>{"$raw":"word"}</c>, read back as the same Unparsed value.</description></item>
     /// <item><term>Negated</term><description><c>{"$not":value}</c>, the value as above (<see cref="TikNegatableField{T}.IsNegated"/>);

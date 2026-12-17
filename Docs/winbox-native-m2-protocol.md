@@ -275,7 +275,7 @@ request's `Port`), destination port `0xB`, rates `0xE`/`0xF`, packet rates `0x10
 `ip-protocol`, `src-port`, `dst-port`, `tx`, `rx`, `tx-packets`, `rx-packets`; a flow without ports has neither port key.
 An IPv6 flow's addresses are at `0x12`/`0x14`, the keys of `Src./Dst. Address6`, and the API has one `src-address` /
 `dst-address` for both families. The window names few protocols (58 is `icmpv6` on the API and nothing there), so the API's
-names are shipped. A port is read as the bare number: the API adds the name of a port it knows (`5678 (discovery)`), but
+names are shipped. A port is read as the bare number, a `TikServicePort` with no name: the API adds the name of a port it knows (`5678 (discovery)`), but
 the window's list is another one: it has `ircu` for a 6667 the API prints bare, and calls 3986 `winbox` and 3987
 `winbox-tls`, which the router calls `winbox-old` and `winbox-old-tls` (`8291 (winbox)`, `3986 (winbox-old)`,
 `3987 (winbox-old-tls)` in an API torch of connections to each). Those two members are renamed by number

@@ -63,5 +63,6 @@ public static class TorchSample
             Address(row.DstAddress.Value, row.DstPort.Value),
             row.Tx, row.Rx);
 
-    private static string Address(string? ip, string? port) => $"{ip}:{port}".PadRight(21);
+    // A port the router knows comes with its name, "8291 (winbox)" (TikServicePort); the number alone is printed here.
+    private static string Address(string? ip, TikServicePort? port) => $"{ip}:{port?.Number}".PadRight(21);
 }

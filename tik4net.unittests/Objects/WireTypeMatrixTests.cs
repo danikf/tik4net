@@ -32,6 +32,7 @@ namespace tik4net.unittests.Objects
             [TikProperty("a-pair")] public TikField<TikRatePair?> APair { get; set; }
             [TikProperty("a-hex")] public TikField<TikHexNumber?> AHex { get; set; }
             [TikProperty("a-ports")] public TikField<TikPortRange?> APorts { get; set; }
+            [TikProperty("a-service-port")] public TikField<TikServicePort?> AServicePort { get; set; }
             [TikProperty("a-numbers")] public TikField<TikNumberRange?> ANumbers { get; set; }
             [TikProperty("a-enum")] public TikField<Mode?> AEnum { get; set; }
             [TikProperty("a-text")] public TikField<string?> AText { get; set; }
@@ -55,6 +56,7 @@ namespace tik4net.unittests.Objects
             ("a-pair", "1000000/2000000", "a/b/c"),
             ("a-hex", "0x80", "x"),
             ("a-ports", "1000-2000", "x"),
+            ("a-service-port", "8291 (winbox)", "x"),
             ("a-numbers", "20-30", "x"),
             ("a-enum", "auto", "x"),
             ("a-bool", "yes", "maybe"),
@@ -278,6 +280,7 @@ namespace tik4net.unittests.Objects
             AssertPair<TikRatePair>(TikRatePair.Parse, TikRatePair.TryParse, new[] { "1M/2M", "1M", "unlimited/unlimited", "auto" }, junk);
             AssertPair<TikHexNumber>(TikHexNumber.Parse, TikHexNumber.TryParse, new[] { "0x80", "128" }, junk);
             AssertPair<TikPortRange>(TikPortRange.Parse, TikPortRange.TryParse, new[] { "22", "1000-2000" }, junk);
+            AssertPair<TikServicePort>(TikServicePort.Parse, TikServicePort.TryParse, new[] { "8291", "8291 (winbox)" }, junk);
             AssertPair<TikNumberRange>(TikNumberRange.Parse, TikNumberRange.TryParse, new[] { "10", "20-30" }, junk);
             AssertPair<MacAddress?>(MacAddress.Parse, MacAddress.TryParse, new[] { "AA:BB:CC:DD:EE:FF" }, junk);
             AssertPair<TikValueList<TikPortRange>?>(TikValueList<TikPortRange>.Parse, TikValueList<TikPortRange>.TryParse, new[] { "22,1000-2000", "" }, new[] { "banana", "22,,23" });

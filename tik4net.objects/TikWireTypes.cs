@@ -49,6 +49,8 @@ namespace tik4net.Objects
             // Hex over the API, decimal over the CLI before 7.24 — both read to the same number.
             [typeof(TikHexNumber)] = WireString(TikHexNumber.Parse),
             [typeof(TikPortRange)] = WireString(TikPortRange.Parse),
+            // "8291 (winbox)" from the API, REST and the CLI, "8291" from WinBox native: one port.
+            [typeof(TikServicePort)] = WireString(TikServicePort.Parse),
             [typeof(TikNumberRange)] = WireString(TikNumberRange.Parse),
             [typeof(MacAddress)] = WireString(MacAddress.Parse),
             // InvariantCulture on every numeric conversion, in both directions. The thread's culture has no business

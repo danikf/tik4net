@@ -39,10 +39,17 @@ namespace tik4net.Objects.Ip.Firewall
         public TikField<string?> ConnectionType { get; private set; }
 
         /// <summary>
-        /// dst-address: Destination address and port (if protocol is port based).
+        /// dst-address: the destination address; on RouterOS 6 with its port (<c>192.168.4.237:8728</c>), see <see cref="DstPort"/>.
         /// </summary>
         [TikProperty("dst-address", IsReadOnly = true, WinboxLabel = "Dst. Address")]
         public TikField<string?> DstAddress { get; private set; }
+
+        /// <summary>
+        /// dst-port: the original direction's destination port. Absent on a connection without ports (icmp), and on RouterOS 6, which prints the port in the address
+        /// (<c>192.168.4.2:37879</c>).
+        /// </summary>
+        [TikProperty("dst-port", IsReadOnly = true, WinboxLabel = "Dst. Port")]
+        public TikField<int?> DstPort { get; private set; }
 
         /// <summary>
         /// gre-key: 
@@ -87,22 +94,45 @@ namespace tik4net.Objects.Ip.Firewall
         public TikField<string?> Protocol { get; private set; }
 
         /// <summary>
-        /// reply-dst-address: Destination address (and port) expected of return packets. Usually the same as "src-address:port"
+        /// reply-dst-address: the destination address expected of return packets, usually the same as src-address; on RouterOS 6
+        /// with its port, see <see cref="ReplyDstPort"/>.
         /// </summary>
         [TikProperty("reply-dst-address", IsReadOnly = true, WinboxLabel = "Reply Dst. Address")]
         public TikField<string?> ReplyDstAddress { get; private set; }
 
         /// <summary>
-        /// reply-src-address: Source address (and port) expected of return packets. Usually the same as "dst-address:port"
+        /// reply-dst-port: the destination port expected of return packets, usually the same as src-port. Absent on a connection without ports (icmp), and on RouterOS 6, which prints the port in the address
+        /// (<c>192.168.4.2:37879</c>).
+        /// </summary>
+        [TikProperty("reply-dst-port", IsReadOnly = true, WinboxLabel = "Reply Dst. Port")]
+        public TikField<int?> ReplyDstPort { get; private set; }
+
+        /// <summary>
+        /// reply-src-address: the source address expected of return packets, usually the same as dst-address; on RouterOS 6
+        /// with its port, see <see cref="ReplySrcPort"/>.
         /// </summary>
         [TikProperty("reply-src-address", IsReadOnly = true, WinboxLabel = "Reply Src. Address")]
         public TikField<string?> ReplySrcAddress { get; private set; }
 
         /// <summary>
-        /// src-address: Source address and port (if protocol is port based).
+        /// reply-src-port: the source port expected of return packets, usually the same as dst-port. Absent on a connection without ports (icmp), and on RouterOS 6, which prints the port in the address
+        /// (<c>192.168.4.2:37879</c>).
+        /// </summary>
+        [TikProperty("reply-src-port", IsReadOnly = true, WinboxLabel = "Reply Src. Port")]
+        public TikField<int?> ReplySrcPort { get; private set; }
+
+        /// <summary>
+        /// src-address: the source address; on RouterOS 6 with its port (<c>192.168.4.2:37879</c>), see <see cref="SrcPort"/>.
         /// </summary>
         [TikProperty("src-address", IsReadOnly = true, WinboxLabel = "Src. Address")]
         public TikField<string?> SrcAddress { get; private set; }
+
+        /// <summary>
+        /// src-port: the original direction's source port. Absent on a connection without ports (icmp), and on RouterOS 6, which prints the port in the address
+        /// (<c>192.168.4.2:37879</c>).
+        /// </summary>
+        [TikProperty("src-port", IsReadOnly = true, WinboxLabel = "Src. Port")]
+        public TikField<int?> SrcPort { get; private set; }
 
         /// <summary>
         /// tcp-state
