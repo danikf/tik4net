@@ -29,13 +29,15 @@ namespace tik4net.Objects.Tool
         public TikField<string?> IpProtocol { get; private set; }
 
         /// <summary>
-        /// src-port
+        /// src-port: the port number; absent on a flow without ports (icmp). The binary API adds the service name of a port it knows,
+        /// <c>5678 (discovery)</c>; the CLI and WinBox native transports report the number alone.
         /// </summary>
         [TikProperty("src-port", IsReadOnly = true)]
         public TikField<string?> SrcPort { get; private set; }
 
         /// <summary>
-        /// dst-port
+        /// dst-port: the port number; absent on a flow without ports (icmp). The binary API adds the service name of a port it knows,
+        /// <c>5678 (discovery)</c>; the CLI and WinBox native transports report the number alone.
         /// </summary>
         [TikProperty("dst-port", IsReadOnly = true)]
         public TikField<string?> DstPort { get; private set; }

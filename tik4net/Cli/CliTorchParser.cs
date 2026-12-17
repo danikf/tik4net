@@ -34,8 +34,8 @@ namespace tik4net.Cli
         /// the command self-terminates at <c>duration</c>; only the LAST complete frame — the freshest reading
         /// — is parsed. Each row is read by column position under that header (<see cref="ReadRow"/>), so a
         /// blank cell — the ports of an icmp, icmpv6 or igmp flow — is a field the row does not have, as over
-        /// the binary API, and a port's service name (<c>"23 (telnet)"</c>) is dropped, leaving the bare port the
-        /// API reports.
+        /// the binary API, and a port's service name (<c>"23 (telnet)"</c>) is dropped, leaving the bare port. (The
+        /// API keeps the name of a port it knows, <c>5678 (discovery)</c>, 7.25.3.)
         /// </para>
         /// </summary>
         internal static IList<TikRecordSentence> ParseTorchFrame(string output)
@@ -167,7 +167,7 @@ namespace tik4net.Cli
         /// One table row as fields: each value goes to the column whose header it overlaps most — a left-aligned value
         /// starts under its header, a right-aligned one ends under it, and a blank cell gives no field. A port's service
         /// name (<c>23 (telnet)</c>) is kept with <paramref name="keepServiceName"/> (RouterOS 6, whose API reports it so),
-        /// else dropped (RouterOS 7, whose API reports the bare port).
+        /// else dropped (the RouterOS 7 form, read as the bare port).
         /// </summary>
         private static Dictionary<string, string> ReadRow(string line, List<TableToken> columns, bool keepServiceName)
         {

@@ -270,6 +270,15 @@ transports send the last round twice, the second time as the command ends. The w
 if a poll falls inside it: over MAC a round is now and then never sampled (`sent` 1, 2, 3, 5), where the API sends
 every round.
 
+A **`/tool/torch`** flow has GUI captions too, and shares keys with its request: protocol `0x9`, source port `0xA` (the
+request's `Port`), destination port `0xB`, rates `0xE`/`0xF`, packet rates `0x10`/`0x11`. They are read as the API's
+`ip-protocol`, `src-port`, `dst-port`, `tx`, `rx`, `tx-packets`, `rx-packets`; a flow without ports has neither port key.
+An IPv6 flow's addresses are at `0x12`/`0x14`, the keys of `Src./Dst. Address6`, and the API has one `src-address` /
+`dst-address` for both families. The window names few protocols (58 is `icmpv6` on the API and nothing there), so the API's
+names are shipped. A port is read as the bare number: the API adds the name of a port it knows (`5678 (discovery)`), but
+the window's list is another one: it has `ircu` for a 6667 the API prints bare, and `winbox` on both 3986 and 8291,
+where the router's own completion has no `ircu` and has `winbox-old`. The statusbar's totals (`0x18`-`0x1B`) arrive on the last flow of every poll and are not read: the API prints none (7.25.3).
+
 **Interface `type` label**: `.jg` type is a number (`0x10001`); the API string ("ether"/"loopback")
 lives in the record at **`0x1001E`** (verified live + cross-checked against the API). `/interface`
 alias: `0x1001E`→`type`, `0x10001`→`type-id`. On an enslaved interface `0x1001E` holds the master's id instead,
