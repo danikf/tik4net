@@ -582,10 +582,14 @@ omit `tx-packets`/`rx-packets`) and `freeze-frame-interval=N`, which makes torch
 terminated `Columns:`/data block every `N` seconds instead of redrawing the previous one in place —
 turning the display into discrete, parseable snapshots. `duration` must be at least
 `2×freeze-frame-interval`, or zero frames are flushed before the command self-terminates.
-`CliOutputParser.ParseTorchFrame` reads the field **order** back from each frame's own `Columns:`
+`CliTorchParser.ParseTorchFrame` reads the field **order** back from each frame's own `Columns:`
 declaration rather than assuming it matches the requested `proplist` order, because RouterOS reorders
 the columns to its own canonical order regardless of what was requested; only the last complete frame
-is parsed. `CliMonitorVerbs.Kind.FreezeFrame` routes torch to this dedicated builder/parser pair instead
+is parsed. A row is read **by column position** under the frame's header row, a value going to the
+column it overlaps: RouterOS right-aligns a bare port and the rates, left-aligns a port printed with its
+service name (`23 (telnet)`), and leaves a cell blank where the flow has no value — an `icmp`, `icmpv6`
+or `igmp` flow has no ports (7.25.3). Such a row reads with no port fields, as the binary API reports it,
+and a port loses its service name, as the API on 7.x reports the bare number. `CliMonitorVerbs.Kind.FreezeFrame` routes torch to this dedicated builder/parser pair instead
 of the `once`/`as-value` path every other monitor uses.
 
 ### Print modifiers

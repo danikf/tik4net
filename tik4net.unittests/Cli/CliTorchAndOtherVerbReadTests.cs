@@ -21,8 +21,8 @@ namespace tik4net.unittests.Cli
     {
         private const string Frame =
             "-- [Q quit|D dump|C-z pause]Columns: IP-PROTOCOL, SRC-ADDRESS, SRC-PORT, DST-ADDRESS, DST-PORT, TX, RX, TX-PACKETS, RX-PACKETS\r\n"
-            + "IP-PROTOCOL SRC-ADDRESS SRC-PORT DST-ADDRESS DST-PORT TX RX TX-PACKETS RX-PACKETS\r\n"
-            + "tcp 10.0.0.1 23 10.0.0.2 5000 1440bps 480bps 1 1\r\n"
+            + "IP-PROTOCOL  SRC-ADDRESS  SRC-PORT  DST-ADDRESS  DST-PORT  TX       RX      TX-PACKETS  RX-PACKETS\r\n"
+            + "tcp          10.0.0.1           23  10.0.0.2         5000  1440bps  480bps           1           1\r\n"
             + "-- [Q quit|D dump|C-z pause]";
 
         private sealed class Router : ScriptedCliConnectionBase
