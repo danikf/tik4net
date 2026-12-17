@@ -118,6 +118,47 @@ namespace tik4net.integrationtests
         }
 
         /// <summary>
+        /// Torch reports a flow that has no ports — this host's ICMP echo to the router — as over the binary API: a row
+        /// with no <c>src-port</c> / <c>dst-port</c>.
+        /// </summary>
+        /// <remarks>
+        /// The CLI prints such a flow with its port cells blank. Read token by token, that row came out short and was
+        /// dropped on all five CLI transports (live 7.25.3, 2026-12-17): 9 flows printed, 7 returned.
+        /// </remarks>
+        [TestMethod]
+        public void TorchReportsAFlowWithoutPorts()
+        {
+            EnsureCapability(TikConnectionCapability.Listen, "torch");
+            string routerHost = LabConfig.Get("host");
+            using (var stop = new CancellationTokenSource())
+            {
+                var pinger = Task.Run(() =>
+                {
+                    using (var ping = new System.Net.NetworkInformation.Ping())
+                        while (!stop.IsCancellationRequested)
+                        {
+                            try { ping.Send(routerHost, 1000); } catch (System.Net.NetworkInformation.PingException) { }
+                            stop.Token.WaitHandle.WaitOne(200);
+                        }
+                });
+                try
+                {
+                    var rows = Connection.Torch(TestConstants.Interface, TimeSpan.FromSeconds(6));
+                    var icmp = rows.Where(r => r.IpProtocol.Value == "icmp" && r.DstAddress.Value == routerHost).ToList();
+                    Assert.IsTrue(icmp.Count > 0, "no icmp flow to " + routerHost + " among: "
+                        + string.Join(", ", rows.Select(r => r.IpProtocol.Value + " " + r.SrcAddress.Value + ">" + r.DstAddress.Value)));
+                    Assert.IsTrue(icmp.All(r => string.IsNullOrEmpty(r.SrcPort.Value) && string.IsNullOrEmpty(r.DstPort.Value)),
+                        "an icmp flow has no ports");
+                }
+                finally
+                {
+                    stop.Cancel();
+                    pinger.Wait(TimeSpan.FromSeconds(5));
+                }
+            }
+        }
+
+        /// <summary>
         /// An async ping must keep delivering for as long as the router keeps pinging — not stop after the
         /// first few seconds.
         /// </summary>

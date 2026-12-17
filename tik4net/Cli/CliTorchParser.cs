@@ -32,9 +32,10 @@ namespace tik4net.Cli
         /// <para>
         /// A run may flush zero, one or several frames (each terminated by <see cref="TorchFooter"/>) before
         /// the command self-terminates at <c>duration</c>; only the LAST complete frame — the freshest reading
-        /// — is parsed. A resolved port value can embed a space (<c>"23 (telnet)"</c>) — the extra
-        /// parenthesised token is consumed and discarded so it does not shift the remaining fields out of
-        /// alignment.
+        /// — is parsed. Each row is read by column position under that header (<see cref="ReadRow"/>), so a
+        /// blank cell — the ports of an icmp, icmpv6 or igmp flow — is a field the row does not have, as over
+        /// the binary API, and a port's service name (<c>"23 (telnet)"</c>) is dropped, leaving the bare port the
+        /// API reports.
         /// </para>
         /// </summary>
         internal static IList<TikRecordSentence> ParseTorchFrame(string output)
@@ -102,31 +103,17 @@ namespace tik4net.Cli
             if (dataStart < 0)
                 return result; // header row not found — nothing reliable to parse
 
+            // A value is the column whose header it overlaps (ReadRow): the router right-aligns a bare port and the
+            // rates, left-aligns a port with its service name, and leaves a cell blank where the flow has no such value
+            // (an icmp / icmpv6 / igmp flow has no ports). Split on whitespace alone, that row came out short and was
+            // dropped; the binary API reports it with no port fields, and so is it read here.
+            var columns = Tokens(lines[dataStart - 1], attachAnnotation: false);
             for (int i = dataStart; i < lines.Length; i++)
             {
-                string line = lines[i].Trim();
-                if (line.Length == 0)
+                if (lines[i].Trim().Length == 0 || RouterOsCliLogin.IsShellPrompt(lines[i].Trim()))
                     continue;
-
-                var tokens = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-                var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                int idx = 0;
-                bool complete = true;
-                foreach (var fieldName in fieldOrder)
-                {
-                    if (idx >= tokens.Length) { complete = false; break; }
-                    string value = tokens[idx];
-                    if (string.Equals(fieldName, "tx", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(fieldName, "rx", StringComparison.OrdinalIgnoreCase))
-                        value = ParseBitrate(value);
-                    fields[fieldName] = value;
-                    idx++;
-                    bool isPortField = string.Equals(fieldName, "src-port", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(fieldName, "dst-port", StringComparison.OrdinalIgnoreCase);
-                    if (isPortField && idx < tokens.Length && tokens[idx].StartsWith("(", StringComparison.Ordinal))
-                        idx++; // discard the "(service-name)" annotation token
-                }
-                if (complete)
+                var fields = ReadRow(lines[i], columns, keepServiceName: false);
+                if (fields.Count > 0)
                     result.Add(new TikRecordSentence(fields));
             }
 
@@ -165,30 +152,49 @@ namespace tik4net.Cli
                 var columns = Tokens(lines[headerIndex], attachAnnotation: false);
                 for (int l = headerIndex + 1; l < lines.Length; l++)
                 {
-                    var values = Tokens(lines[l], attachAnnotation: true);
-                    if (values.Count == 0 || RouterOsCliLogin.IsShellPrompt(lines[l].Trim()))
+                    if (Tokens(lines[l], attachAnnotation: true).Count == 0 || RouterOsCliLogin.IsShellPrompt(lines[l].Trim()))
                         continue;
 
-                    var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var v in values)
-                    {
-                        int best = -1, bestScore = int.MinValue;
-                        for (int c = 0; c < columns.Count; c++)
-                        {
-                            int overlap = Math.Min(v.End, columns[c].End) - Math.Max(v.Start, columns[c].Start);
-                            if (overlap > bestScore) { bestScore = overlap; best = c; }
-                        }
-                        string name = columns[best].Text.ToLowerInvariant();
-                        string value = v.Text;
-                        if (name == "tx" || name == "rx")
-                            value = ParseBitrate(value);
-                        fields[name] = value;
-                    }
+                    var fields = ReadRow(lines[l], columns, keepServiceName: true);
                     result.Add(new TikRecordSentence(fields));
                 }
                 break;
             }
             return result;
+        }
+
+        /// <summary>
+        /// One table row as fields: each value goes to the column whose header it overlaps most — a left-aligned value
+        /// starts under its header, a right-aligned one ends under it, and a blank cell gives no field. A port's service
+        /// name (<c>23 (telnet)</c>) is kept with <paramref name="keepServiceName"/> (RouterOS 6, whose API reports it so),
+        /// else dropped (RouterOS 7, whose API reports the bare port).
+        /// </summary>
+        private static Dictionary<string, string> ReadRow(string line, List<TableToken> columns, bool keepServiceName)
+        {
+            var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var v in Tokens(line, attachAnnotation: true))
+            {
+                int best = -1, bestScore = int.MinValue;
+                for (int c = 0; c < columns.Count; c++)
+                {
+                    int overlap = Math.Min(v.End, columns[c].End) - Math.Max(v.Start, columns[c].Start);
+                    if (overlap > bestScore) { bestScore = overlap; best = c; }
+                }
+                if (best < 0)
+                    break;
+                string name = columns[best].Text.ToLowerInvariant();
+                string value = v.Text;
+                if (!keepServiceName)
+                {
+                    int space = value.IndexOf(' ');
+                    if (space > 0)
+                        value = value.Substring(0, space);
+                }
+                if (name == "tx" || name == "rx")
+                    value = ParseBitrate(value);
+                fields[name] = value;
+            }
+            return fields;
         }
 
         private static bool IsTorchHeader(string line)
