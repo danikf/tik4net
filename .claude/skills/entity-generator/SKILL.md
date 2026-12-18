@@ -3,7 +3,8 @@ name: entity-generator
 description: >
   Generate a tik4net.objects O/R-mapper entity (C# class) for a MikroTik object/path — decorated with
   [TikEntity]/[TikProperty], correctly typed, R/O vs R/W resolved, documented (including WinBox-native
-  GUI names), with connection-extension verb methods and a ToString override where appropriate. Use
+  GUI names), with connection-extension verb methods, a ToString override where appropriate, and its node in
+  the TikLink menu tree (`connection.Link.…`, including command verbs). Use
   whenever the user wants to add/create/scaffold an entity for a `/some/api/path`, port a MikroTik menu
   into tik4net.objects, or update an existing entity from the wiki or a live router. This is the
   maintained replacement for the two WinForms generators deleted in 4.0 — it reads the router over every
@@ -332,6 +333,8 @@ Add these **in the same file** as the entity (after the class, in the same names
 - For **ordinary CRUD entities**, you usually need **no** extra methods — `LoadAll<T>/Save<T>/Delete<T>`
   already work. Only add a helper when there's a natural typed query (e.g. `LoadByName`, a filtered list)
   or a domain action the menu exposes.
+- A RouterOS 7 action entity also gets a verbs block on its `TikLinkCommand<T>` node that forwards to these helpers —
+  Step 9b; write the helper first.
 - Decide from the wiki/menu: if the path documents an **action** (parameters in, rows out, nothing
   persisted), it wants a connection-extension verb; if it's a **table**, it doesn't.
 
@@ -362,11 +365,106 @@ short and null-safe. Skip it for entities with no natural single-line summary. E
 
 ## Step 9b — Put it in the TikLink tree
 
-A RouterOS 7 entity (no `MaxRouterOs = "6"`) gets one extension property in the TikLink tree, on its parent menu's node in
-`tik4net.objects/Link/Tree/TikLink<TopMenu>Extensions.cs`, named for the last path segment in PascalCase, returning the
-node type its attributes give, with a `<summary>` naming the path — ARCHITECTURE.md *Adding an entity* rule 13. Copy a
-neighbouring line. Then regenerate `Docs/link-tree.md` (`TIK4NET_UPDATE_DOCS=1 dotnet test
-tik4net.unittests/tik4net.unittests.csproj --filter LinkTreeTests`); `LinkTreeTests` fails until both are done.
+TikLink is the menu tree over the mapper: `connection.Link.Ip.Firewall.Filter.LoadAll()` is
+`connection.LoadAll<FirewallFilter>()`. Every RouterOS 7 entity gets its node there (ARCHITECTURE.md *Adding an entity*
+rule 13; the design is in ARCHITECTURE.md *TikLink*). The tree is hand-maintained C# 14 extension members, and
+`LinkTreeTests` holds every rule below, so a missing or wrong node fails the build.
+
+**Which entities.** Every entity without `MaxRouterOs = "6"`. An entity only RouterOS 6 has gets **no** node — callers
+reach it through `connection.Link.OfList<T>()` / `OfOrderedList<T>()` / `OfSingle<T>()`. Never park a RouterOS 7 entity
+in `LinkTreeTests.NotYet`; it must stay empty.
+
+**Finish Steps 4–5 first.** The node type is a public return type derived from the attributes, so `IsSingleton`,
+`IsOrdered`, `SupportedOperations` and `LoadCommand` must be measured before you add the node — changing them later is a
+breaking API change.
+
+### What to create — the node type comes from the attributes
+
+Take the first row that matches (the same order as `LinkTreeTests.RuleType`):
+
+| `[TikEntity]` says | Property returns | `<summary>` wording |
+|---|---|---|
+| `LoadCommand = ""` (action: ping, monitor, torch) | `TikLinkCommand<T>` + a verbs block (below) | `The <c>/path</c> command; a result row is <see cref="T"/>.` |
+| `IsSingleton`, `Set` supported | `TikLinkSingleton<T>` | `The <c>/path</c> settings, <see cref="T"/>.` |
+| `IsSingleton`, no `Set` | `TikLinkReadOnlySingleton<T>` | `The <c>/path</c> settings, <see cref="T"/>.` |
+| no Add / Set / Remove (`None`) | `TikLinkReadOnlyList<T>` | `The <c>/path</c> menu, rows of <see cref="T"/>.` |
+| `Remove` alone | `TikLinkDeletableList<T>` | same as a list |
+| `Set` alone | `TikLinkSettableList<T>` | same as a list |
+| `IsOrdered` | `TikLinkOrderedList<T>` | same as a list |
+| anything else (incl. Set + Remove without Add) | `TikLinkList<T>` | same as a list |
+
+### Where it goes
+
+- **File**: `tik4net.objects/Link/Tree/TikLink<TopMenu>Extensions.cs`, one per top-level menu (`/ip` →
+  `TikLinkIpExtensions.cs`), namespace `tik4net.Link`. Add the entity's namespace to the file's `using`s.
+- **Block**: inside the static class, the `extension(<parent node> <param>)` block of the **parent menu**. Properties in
+  a block are in alphabetical order. The receiver depends on what the parent is:
+  - a plain menu with no rows (`/ip/firewall`) → its sealed menu class: `extension(TikLinkIpFirewallMenu firewall)`;
+  - a menu that has rows itself (`/interface`, `/ip/dhcp-server`, `/tool/romon`) → the parent entity's **closed node
+    type**: `extension(TikLinkList<IpDhcpServer> dhcpServer)`, `extension(TikLinkSingleton<ToolRomon> romon)`;
+  - the root (a new top-level menu) → `extension(TikLink link)`.
+  The parameter is the parent's last segment in camelCase (`interfaceMenu` where the plain name is a keyword).
+- **Missing parent menu** (no node for `/x/y` yet, and `/x/y` has no entity of its own): add, at the top of the same
+  file, a `public sealed class TikLink<Chain>Menu : TikLinkMenu` — `<Chain>` is the PascalCase path joined with no dots
+  (`/ip/ipsec/key` → `TikLinkIpIpsecKeyMenu`) — with the constructor and XML docs copied from a neighbouring menu class;
+  hang it on *its* parent as `public TikLink<Chain>Menu Y => new(x.InnerConnection);` with
+  `<summary>The <c>/x/y</c> menu.</summary>`, and open an `extension(TikLink<Chain>Menu y)` block for its children.
+  A menu class must lead to at least one entity or command and appear in the tree exactly once.
+- **New top-level menu**: a new file `TikLink<Top>Extensions.cs`; copy `TikLinkPppExtensions.cs` as the template (header
+  comment, menu class, `extension(TikLink link)` block, children block).
+
+### The property
+
+```csharp
+/// <summary>The <c>/ip/firewall/raw</c> menu, rows of <see cref="FirewallRaw"/>.</summary>
+public TikLinkOrderedList<FirewallRaw> Raw => new(firewall.InnerConnection);
+```
+
+- **Name** = the last path segment in PascalCase, `-` and `.` dropped (`registration-table` → `RegistrationTable`,
+  `e-mail` → `EMail`) — the tree path must equal the `[TikEntity]` path segment by segment.
+- **No hiding**: the name must not equal a member or verb of the node it hangs on (`InnerConnection`, `LoadAll`, `Save`,
+  …) nor a sibling from another file (`NoChildHidesAMemberOfItsParent`). If it would, stop and ask the maintainer.
+- **Aliases** (a node at a path other than the entity's) exist only in `LinkTreeTests.Aliases`, with the reason as a
+  comment; `Tool.Ping` → `/ping` is the only one. Don't add one without the maintainer.
+- The node adds **no behaviour**: `=> new(parent.InnerConnection)`, nothing else.
+
+### Commands — the verbs block
+
+A `TikLinkCommand<T>` node is useless without verbs. Add, in the same tree file, an
+`extension(TikLinkCommand<T> <name>)` block (`<summary>The verbs of the <c>/path</c> command.</summary>`) whose
+methods each forward **one-to-one** to the entity's `<Entity>ConnectionExtensions` helper from Step 7:
+
+| Verb | Returns | Forwards to |
+|---|---|---|
+| `Execute(...)` | what the helper returns (`IList<T>` or one `T`) | the sync helper (`Ping`) |
+| `ExecuteAsync(..., CancellationToken cancellationToken = default(CancellationToken))` | `Task<…>` | the `…Async` helper |
+| `StreamAsync(..., CancellationToken)` inside `#if NET8_0_OR_GREATER` | `IAsyncEnumerable<T>` | the `…StreamAsync` helper — only for a monitor; `<remarks>` says it needs `TikConnectionCapability.Listen` |
+
+Each verb carries `[RequiresUnreferencedCode(TikTrimming.MapperMessage)]` and
+`[RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]` (it goes through the mapper), the same parameters and
+`<param>`/`<exception>` docs as the helper, and a `<summary>` ending in `<see cref="Helper.Method"/>`. **A verb the
+helper lacks is added to the helper first**, never implemented in the tree. Copy `TikLinkCommand<ToolPing>` or
+`TikLinkCommand<EthernetMonitor>`.
+
+**A command with no entity** (`/system/reboot`, `/tool/wol`) is either a plain `TikLinkCommand` (no parameters, no
+result: `new(parent.InnerConnection, "/path", static c => c.Verb(), static (c, ct) => c.VerbAsync(ct))`) or its own
+`TikLink<Chain>Command` class (`InnerConnection` + `internal string CommandPath => "/path"`) with a verbs block. Add its
+path to `LinkTreeTests.EntitylessCommands`. A helper class named `<Chain>CommandExtensions` must have its node
+(`EveryCommandHelperClassHasItsNode`).
+
+### Verify and publish
+
+1. Regenerate the tree record and run the rules:
+   ```bash
+   TIK4NET_UPDATE_DOCS=1 dotnet test tik4net.unittests/tik4net.unittests.csproj --filter LinkTreeTests
+   dotnet test tik4net.unittests/tik4net.unittests.csproj --filter "LinkTreeTests|TikLinkNodeTests|TikLinkCommandTests"
+   ```
+   Read the `Docs/link-tree.md` diff: one new row per node, the type you expected, nothing else changed.
+2. A plain node needs no wiki edit (the wiki's *TikLink* page links `Docs/link-tree.md`). **New command verbs** are
+   public API: show one in the *Run a command* section of the wiki's `TikLink.md` when the command is new in kind, and
+   run `WikiSampleCompilationTests`.
+3. No new integration test is needed for a node of an existing kind — `TikLinkTest` covers each node type on every
+   transport. Add a case there only when you introduce a new kind of node or command.
 
 ## Step 10 — Add the two standard tests
 
@@ -448,6 +546,9 @@ namespace tik4net.Objects.<Domain>
 - MCP/router access: `mikrotik` skill (`mikrotik_call`) and `mikrotik_cli_complete` (Tab-completion /
   field+menu enumeration, backed by `tik4net/Cli/ITikCliCompletion.cs`); WinBox names: `mikrotik` skill
   RAW-TRACE section, or a `.jg` catalog via the `winbox-native-dev` skill.
+- TikLink tree: ARCHITECTURE.md *TikLink* and rule 13; `tik4net.objects/Link/Tree/TikLinkPppExtensions.cs` (small
+  branch template), `TikLinkToolExtensions.cs` (commands with verbs, entity-less command), `TikLinkInterfaceExtensions.cs`
+  (children on a closed node type); rules in `tik4net.unittests/Objects/LinkTreeTests.cs`; record `Docs/link-tree.md`.
 - Tests: `mikrotik-tests` skill; `tik4net.integrationtests/TestBase.cs` (guards), `tik4net.integrationtests/Interface/Bridge/InterfaceBridgeTest.cs` (List/Add shape).
 </content>
 </invoke>
