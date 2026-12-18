@@ -522,18 +522,18 @@ namespace tik4net
         /// Creates and opens a connection of <see cref="ConnectionType"/> — the transport a connection string named.
         /// </summary>
         /// <exception cref="InvalidOperationException"><see cref="ConnectionType"/> is not set.</exception>
-        public ITikConnection Create() => Create(RequireConnectionType(), null);
+        public ITikConnection Create() => CreateInternal(RequireConnectionType(), null);
 
         /// <summary>Async version of <see cref="Create()"/>.</summary>
         /// <exception cref="InvalidOperationException"><see cref="ConnectionType"/> is not set.</exception>
         public Task<ITikConnection> CreateAsync(CancellationToken ct = default)
-            => CreateAsync(RequireConnectionType(), null, ct);
+            => CreateInternalAsync(RequireConnectionType(), null, ct);
 
         /// <summary>
         /// Creates a connection of <see cref="ConnectionType"/> with every option applied, without opening it.
         /// </summary>
         /// <exception cref="InvalidOperationException"><see cref="ConnectionType"/> is not set.</exception>
-        public ITikConnection CreateUnopened() => CreateUnopened(RequireConnectionType());
+        public ITikConnection CreateUnopened() => CreateUnopenedInternal(RequireConnectionType(), null);
 
         private TikConnectionType RequireConnectionType()
             => ConnectionType ?? throw new InvalidOperationException(
@@ -551,7 +551,7 @@ namespace tik4net
         /// enough), or the value is not a declared <see cref="TikConnectionType"/>.
         /// </exception>
         public ITikConnection Create(TikConnectionType connectionType)
-            => Create(connectionType, null);
+            => CreateInternal(connectionType, null);
 
         /// <summary>
         /// Creates a connection of the given type with every option of this setup applied, hands it to
@@ -567,21 +567,28 @@ namespace tik4net
         /// <remarks>A transient open failure is retried by the transport itself, so <c>Create</c> opens once: see
         /// <see cref="ITikConnection.Open(string, int, string, string)"/>.</remarks>
         public ITikConnection Create(TikConnectionType connectionType, Action<ITikConnection>? configure)
+            => CreateInternal(connectionType, configure);
+
+        private ITikConnection CreateInternal(TikConnectionType connectionType, Action<ITikConnection>? configure)
         {
-            var conn = CreateUnopened(connectionType, configure);
-            OpenSync(conn);
+            var conn = CreateUnopenedInternal(connectionType, configure);
+            OpenInternal(conn);
             return conn;
         }
 
         /// <summary>Async version of <see cref="Create(TikConnectionType)"/>.</summary>
         public Task<ITikConnection> CreateAsync(TikConnectionType connectionType, CancellationToken ct = default)
-            => CreateAsync(connectionType, null, ct);
+            => CreateInternalAsync(connectionType, null, ct);
 
         /// <summary>Async version of <see cref="Create(TikConnectionType, Action{ITikConnection})"/>.</summary>
         public Task<ITikConnection> CreateAsync(TikConnectionType connectionType,
             Action<ITikConnection>? configure, CancellationToken ct = default)
+            => CreateInternalAsync(connectionType, configure, ct);
+
+        private Task<ITikConnection> CreateInternalAsync(TikConnectionType connectionType,
+            Action<ITikConnection>? configure, CancellationToken ct)
             // Created here, outside the async open, so that a setup missing a coordinate still throws at the call.
-            => OpenCoreAsync(CreateUnopened(connectionType, configure), ct);
+            => OpenInternalAsync(CreateUnopenedInternal(connectionType, configure), ct);
 
         /// <summary>
         /// Creates a connection of the given type with every option of this setup applied but <b>does not
@@ -591,9 +598,12 @@ namespace tik4net
         /// <param name="connectionType">Which transport to create.</param>
         /// <param name="configure">Optional hook run after the options are applied.</param>
         public ITikConnection CreateUnopened(TikConnectionType connectionType, Action<ITikConnection>? configure = null)
+            => CreateUnopenedInternal(connectionType, configure);
+
+        private ITikConnection CreateUnopenedInternal(TikConnectionType connectionType, Action<ITikConnection>? configure)
         {
             var conn = TikConnectionRegistry.Create(connectionType);
-            ApplyTo(conn);
+            ApplyToInternal(conn);
             configure?.Invoke(conn);
             return conn;
         }
@@ -614,6 +624,11 @@ namespace tik4net
         public void ApplyTo(ITikConnection connection)
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
+            ApplyToInternal(connection);
+        }
+
+        private void ApplyToInternal(ITikConnection connection)
+        {
             RequireSetupFitsTransport(connection);
 
             connection.ConnectTimeout = ConnectTimeout;
@@ -816,7 +831,7 @@ namespace tik4net
         public void Open(ITikConnection connection)
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
-            OpenSync(connection);
+            OpenInternal(connection);
         }
 
         /// <summary>Async version of <see cref="Open(ITikConnection)"/>.</summary>
@@ -828,13 +843,13 @@ namespace tik4net
         public async Task OpenAsync(ITikConnection connection, CancellationToken ct = default)
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
-            await OpenCoreAsync(connection, ct).ConfigureAwait(false);
+            await OpenInternalAsync(connection, ct).ConfigureAwait(false);
         }
 
         // A tik4net connection is handed the password as it is, past the prefix reading its public Open does. Any other
         // ITikConnection gets it through Open, escaped only when it begins with a prefix: one that reads prefixes reads
         // it back, and one that knows nothing of them still receives the password itself in every other case.
-        private void OpenSync(ITikConnection conn)
+        private void OpenInternal(ITikConnection conn)
         {
             int? port = PortArgument;
             if (conn is TikConnectionBase tikConnection)
@@ -845,7 +860,7 @@ namespace tik4net
                 conn.Open(HostArgument, UserArgument, TikPassword.Escape(PasswordArgument));
         }
 
-        private async Task<ITikConnection> OpenCoreAsync(ITikConnection conn, CancellationToken ct)
+        private async Task<ITikConnection> OpenInternalAsync(ITikConnection conn, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             int? port = PortArgument;

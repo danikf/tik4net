@@ -127,14 +127,16 @@ namespace tik4net
         public IReadOnlyCollection<string>? Arguments(string verb)
         {
             Guard.ArgumentNotNullOrEmptyString(verb, nameof(verb));
-            return _names.Get("arguments " + verb, () => _arguments(verb));
+            return ArgumentsInternal(verb);
         }
 
         /// <summary>The arguments <c>add</c> takes, or <c>null</c> when the menu has no <c>add</c>.</summary>
-        public IReadOnlyCollection<string>? AddArguments => Arguments("add");
+        public IReadOnlyCollection<string>? AddArguments => ArgumentsInternal("add");
 
         /// <summary>The arguments <c>set</c> takes, or <c>null</c> when the menu has no <c>set</c>.</summary>
-        public IReadOnlyCollection<string>? SetArguments => Arguments("set");
+        public IReadOnlyCollection<string>? SetArguments => ArgumentsInternal("set");
+
+        private IReadOnlyCollection<string>? ArgumentsInternal(string verb) => _names.Get("arguments " + verb, () => _arguments(verb));
 
         /// <summary>
         /// Fields the router says it can read and filter on (<c>get value-name=</c>), or <c>null</c> when the menu has no

@@ -250,7 +250,7 @@ namespace tik4net.unittests.Connection
                 SetOpened();
                 return System.Threading.Tasks.Task.CompletedTask;
             }
-            public override void Close() => SetClosed();
+            protected override void CloseInternal() => SetClosed();
             protected override IList<TikRecordSentence> RunPrint(TikCommandDescriptor descriptor)
             {
                 Seen.Add(descriptor);
@@ -273,7 +273,7 @@ namespace tik4net.unittests.Connection
                 SetOpened();
                 return System.Threading.Tasks.Task.CompletedTask;
             }
-            public override void Close() => SetClosed();
+            protected override void CloseInternal() => SetClosed();
             // Ignores .proplist: every row carries every field.
             protected override IList<TikRecordSentence> RunPrint(TikCommandDescriptor descriptor)
                 => new List<TikRecordSentence>

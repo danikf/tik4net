@@ -93,7 +93,7 @@ namespace tik4net
         /// <param name="cancellationToken">Ends the read early.</param>
         public static IAsyncEnumerable<ITikReSentence> ExecuteListWithDurationAsync(this ITikCommand command,
             TimeSpan duration, CancellationToken cancellationToken = default)
-            => AsStreaming(command).ExecuteListWithDurationAsync(duration, cancellationToken);
+            => AsStreamingInternal(command).ExecuteListWithDurationAsync(duration, cancellationToken);
 
         /// <inheritdoc cref="ITikStreamingCommand.ExecuteListUntilDoneAsync(CancellationToken)"/>
         /// <param name="command">Command to execute.</param>
@@ -187,8 +187,8 @@ namespace tik4net
                 throw new System.InvalidOperationException("Connection is not assigned.");
             if (command.Connection.Supports(TikConnectionCapability.Streaming))
                 return timeout == Timeout.InfiniteTimeSpan
-                    ? AsStreaming(command).ExecuteListUntilDoneAsync(cancellationToken)
-                    : AsStreaming(command).ExecuteListUntilDoneAsync(timeout, cancellationToken);
+                    ? AsStreamingInternal(command).ExecuteListUntilDoneAsync(cancellationToken)
+                    : AsStreamingInternal(command).ExecuteListUntilDoneAsync(timeout, cancellationToken);
 
             // The awaited list of a command that has only ITikCommandAsync (every transport but the binary API, and the
             // fake): one read, its rows yielded once it has ended.
@@ -229,7 +229,9 @@ namespace tik4net
         /// <summary>
         /// The command as an <see cref="ITikStreamingCommand"/>, or a capability error naming what is missing.
         /// </summary>
-        public static ITikStreamingCommand AsStreaming(this ITikCommand command)
+        public static ITikStreamingCommand AsStreaming(this ITikCommand command) => AsStreamingInternal(command);
+
+        private static ITikStreamingCommand AsStreamingInternal(ITikCommand command)
         {
             Guard.ArgumentNotNull(command, nameof(command));
             if (command.Connection == null)

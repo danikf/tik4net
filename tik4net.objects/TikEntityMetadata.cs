@@ -89,7 +89,7 @@ namespace tik4net.Objects
         /// <see cref="TikEntityOperations.Remove"/>.
         /// </summary>
         public bool AreFieldsReadOnly
-            => !Supports(TikEntityOperations.Add) && !Supports(TikEntityOperations.Set);
+            => (SupportedOperations & (TikEntityOperations.Add | TikEntityOperations.Set)) == 0;
 
         /// <summary>
         /// If the whole entity is R/O.

@@ -21,7 +21,7 @@ namespace tik4net.unittests.Connection
                 SetOpened();
                 return System.Threading.Tasks.Task.CompletedTask;
             }
-            public override void Close() => SetClosed();
+            protected override void CloseInternal() => SetClosed();
             protected override IList<TikRecordSentence> RunPrint(TikCommandDescriptor descriptor) => new List<TikRecordSentence>();
             protected override string RunAdd(TikCommandDescriptor descriptor) => "*1";
             protected override void RunNonQuery(TikCommandDescriptor descriptor) { }

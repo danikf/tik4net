@@ -36,7 +36,7 @@ namespace tik4net.Testing
         /// <param name="id">Value to assign (e.g. <c>"*1"</c>).</param>
         public static TEntity WithId<TEntity>(this TEntity entity, string id)
             where TEntity : new()
-            => entity.WithValue(TikSpecialProperties.Id, id);
+            => WithValueInternal(entity, TikSpecialProperties.Id, id);
 
         /// <summary>
         /// Sets any property — including read-only ones with private setters — identified
@@ -58,6 +58,10 @@ namespace tik4net.Testing
         /// or <paramref name="value"/> is not of a kind the field holds.</exception>
         /// <exception cref="InvalidOperationException">Property has no setter at all (computed property).</exception>
         public static TEntity WithValue<TEntity>(this TEntity entity, string tikFieldName, object? value)
+            where TEntity : new()
+            => WithValueInternal(entity, tikFieldName, value);
+
+        private static TEntity WithValueInternal<TEntity>(TEntity entity, string tikFieldName, object? value)
             where TEntity : new()
         {
             var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();

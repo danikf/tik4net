@@ -137,7 +137,7 @@ namespace tik4net
         {
             Guard.ArgumentNotNullOrEmptyString(value, nameof(value));
 
-            if (TryParse(value, out TikDuration result))
+            if (TryParseInternal(value, out TikDuration result))
                 return result;
 
             throw new FormatException($"'{value}' is not a RouterOS duration.");
@@ -153,7 +153,7 @@ namespace tik4net
         /// </exception>
         public static TikDuration Parse(TimeSpan value)
         {
-            if (TryParse(value, out TikDuration result))
+            if (TryParseInternal(value, out TikDuration result))
                 return result;
 
             throw new FormatException($"{value} is not a RouterOS duration: the router counts whole microseconds.");
@@ -162,7 +162,9 @@ namespace tik4net
         /// <summary><see cref="Parse(string)"/> without the exception.</summary>
         /// <param name="value">The value as the router wrote it.</param>
         /// <param name="result">The parsed duration.</param>
-        public static bool TryParse(string? value, out TikDuration result)
+        public static bool TryParse(string? value, out TikDuration result) => TryParseInternal(value, out result);
+
+        private static bool TryParseInternal(string? value, out TikDuration result)
         {
             result = default;
             if (string.IsNullOrWhiteSpace(value))
@@ -170,7 +172,7 @@ namespace tik4net
 
             string text = value!.Trim();
 
-            if (TryParseTimeSpan(text, out TimeSpan span))
+            if (TryParseTimeSpanInternal(text, out TimeSpan span))
             {
                 result = new TikDuration(span, null);
                 return true;
@@ -186,7 +188,9 @@ namespace tik4net
         /// <summary><see cref="Parse(TimeSpan)"/> without the exception.</summary>
         /// <param name="value">The length of time.</param>
         /// <param name="result">The duration.</param>
-        public static bool TryParse(TimeSpan value, out TikDuration result)
+        public static bool TryParse(TimeSpan value, out TikDuration result) => TryParseInternal(value, out result);
+
+        private static bool TryParseInternal(TimeSpan value, out TikDuration result)
         {
             result = default;
             if (value == TimeSpan.MinValue || value.Ticks % (TimeSpan.TicksPerMillisecond / 1000) != 0)
@@ -208,7 +212,7 @@ namespace tik4net
         /// </exception>
         public static TimeSpan ParseTimeSpan(string value)
         {
-            if (TryParseTimeSpan(value, out TimeSpan result))
+            if (TryParseTimeSpanInternal(value, out TimeSpan result))
                 return result;
 
             throw new FormatException(
@@ -244,14 +248,17 @@ namespace tik4net
         /// </summary>
         /// <param name="value">The value as the router wrote it.</param>
         /// <param name="result">The parsed length of time.</param>
-        public static bool TryParseTimeSpan(string? value, out TimeSpan result)
+        public static bool TryParseTimeSpan(string? value, out TimeSpan result) => TryParseTimeSpanInternal(value, out result);
+
+        private static bool TryParseTimeSpanInternal(string? value, out TimeSpan result)
         {
             // A number too large for a TimeSpan is not a duration either; a Try method answers that, it does not throw.
-            try { return TryParseTimeSpanCore(value, out result); }
+            try { return ReadTimeSpan(value, out result); }
             catch (OverflowException) { result = default; return false; }
         }
 
-        private static bool TryParseTimeSpanCore(string? value, out TimeSpan result)
+        /// <summary>The two grammars, applied whole; a number too large for a <see cref="TimeSpan"/> throws here.</summary>
+        private static bool ReadTimeSpan(string? value, out TimeSpan result)
         {
             result = default;
             if (string.IsNullOrWhiteSpace(value))

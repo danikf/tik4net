@@ -132,10 +132,13 @@ namespace tik4net
         public static TikRouterAddress Parse(string value)
         {
             Guard.ArgumentNotNullOrEmptyString(value, nameof(value));
-            return TikMacText.TryParse(value, out _)
+            return ParseInternal(value);
+        }
+
+        private static TikRouterAddress ParseInternal(string value)
+            => TikMacText.TryParse(value, out _)
                 ? new TikRouterAddress(null, NormalizeMacOrThrow(value, nameof(value)))
                 : new TikRouterAddress(value, null);
-        }
 
         /// <summary>
         /// <see cref="Parse"/> without the exception on a null or empty <paramref name="value"/>. There is
@@ -151,7 +154,7 @@ namespace tik4net
                 return false;
             }
 
-            address = Parse(value!);
+            address = ParseInternal(value!);
             return true;
         }
 

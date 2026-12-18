@@ -55,7 +55,7 @@ namespace tik4net.Rest
     /// <b>Known RouterOS defect — REST logins are never released.</b> Using REST at all can leave rows in
     /// the router's <c>/user/active</c> table that never go away. This is a RouterOS bug (reported for
     /// 7.16 through 7.24rc1, several open MikroTik support tickets) and <b>no client can avoid or undo
-    /// it</b>: the session lives above TCP, so neither <see cref="Close"/>, nor disposing this object, nor
+    /// it</b>: the session lives above TCP, so neither <see cref="TikConnectionBase.Close"/>, nor disposing this object, nor
     /// an HTTP <c>Connection: close</c> header, nor the client process exiting releases it, and RouterOS
     /// applies no idle timeout — rows measured on 7.23.2 were still listed after ~24 hours with no socket
     /// behind them. <c>/user/active/remove</c> refuses them (<c>action failed (6)</c>); only a reboot
@@ -282,7 +282,7 @@ namespace tik4net.Rest
         }
 
         /// <inheritdoc/>
-        public override void Close()
+        protected override void CloseInternal()
         {
             SetClosed();
             _httpClient?.Dispose();

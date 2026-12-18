@@ -54,13 +54,15 @@ namespace tik4net
         public static TikPortRange Parse(string value)
         {
             Guard.ArgumentNotNullOrEmptyString(value, nameof(value));
-            if (TryParse(value, out TikPortRange result))
+            if (TryParseInternal(value, out TikPortRange result))
                 return result;
             throw new FormatException($"'{value}' is not a RouterOS port or port range. Expected 22 or 1000-2000.");
         }
 
         /// <summary>Reads <c>22</c> or <c>1000-2000</c>; false for anything else.</summary>
-        public static bool TryParse(string? value, out TikPortRange result)
+        public static bool TryParse(string? value, out TikPortRange result) => TryParseInternal(value, out result);
+
+        private static bool TryParseInternal(string? value, out TikPortRange result)
         {
             result = default;
             if (!TikRangeText.TryParse(value, out long from, out long to) || from > 65535 || to > 65535)

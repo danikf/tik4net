@@ -355,7 +355,7 @@ namespace tik4net.unittests.Connection
                 SetOpened();
                 return Task.CompletedTask;
             }
-            public override void Close() => SetClosed();
+            protected override void CloseInternal() => SetClosed();
 
             private T Record<T>(TikCommandDescriptor descriptor, T answer)
             {

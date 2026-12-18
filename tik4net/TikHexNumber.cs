@@ -45,7 +45,7 @@ namespace tik4net
         {
             Guard.ArgumentNotNullOrEmptyString(value, nameof(value));
 
-            if (TryParse(value, out TikHexNumber result))
+            if (TryParseInternal(value, out TikHexNumber result))
                 return result;
 
             throw new FormatException($"'{value}' is not a RouterOS number. Expected 0x8000 or 32768.");
@@ -54,7 +54,9 @@ namespace tik4net
         /// <summary><see cref="Parse"/> without the exception.</summary>
         /// <param name="value">The value as the router wrote it.</param>
         /// <param name="result">The parsed number.</param>
-        public static bool TryParse(string? value, out TikHexNumber result)
+        public static bool TryParse(string? value, out TikHexNumber result) => TryParseInternal(value, out result);
+
+        private static bool TryParseInternal(string? value, out TikHexNumber result)
         {
             result = default;
             if (string.IsNullOrWhiteSpace(value))

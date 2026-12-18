@@ -158,7 +158,9 @@ namespace tik4net
         /// Returns true if the connection supports the given capability. Fail-closed: a connection that does
         /// not implement <see cref="ITikConnectionCapabilities"/> is treated as supporting nothing.
         /// </summary>
-        public static bool Supports(this ITikConnection connection, TikConnectionCapability cap)
+        public static bool Supports(this ITikConnection connection, TikConnectionCapability cap) => SupportsInternal(connection, cap);
+
+        private static bool SupportsInternal(ITikConnection connection, TikConnectionCapability cap)
         {
             var caps = connection as ITikConnectionCapabilities;
             return caps != null && caps.Capabilities.HasFlag(cap);
@@ -173,7 +175,7 @@ namespace tik4net
         /// <param name="feature">Optional short feature name shown in the exception message.</param>
         public static void Require(this ITikConnection connection, TikConnectionCapability cap, string? feature = null)
         {
-            if (!connection.Supports(cap))
+            if (!SupportsInternal(connection, cap))
                 throw new TikConnectionCapabilityNotSupportedException(cap,
                     $"This transport does not support the '{cap}' capability"
                     + (feature != null ? $" ({feature})" : "") + ". "

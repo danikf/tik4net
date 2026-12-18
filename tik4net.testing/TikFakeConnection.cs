@@ -104,10 +104,7 @@ namespace tik4net.Testing
         public TikFakeConnection WithResponse(
             Func<IEnumerable<string>, bool> predicate,
             Func<IEnumerable<string>, IEnumerable<ITikSentence>> response)
-        {
-            _handlers.Add((predicate, response));
-            return this;
-        }
+            => WithResponseInternal(predicate, response);
 
         /// <summary>
         /// Registers a low-level response handler that always returns the same sentence list.
@@ -117,7 +114,16 @@ namespace tik4net.Testing
             IEnumerable<ITikSentence> sentences)
         {
             var list = sentences.ToList();
-            return WithResponse(predicate, _ => list);
+            return WithResponseInternal(predicate, _ => list);
+        }
+
+        // Every With… registers its handler here.
+        private TikFakeConnection WithResponseInternal(
+            Func<IEnumerable<string>, bool> predicate,
+            Func<IEnumerable<string>, IEnumerable<ITikSentence>> response)
+        {
+            _handlers.Add((predicate, response));
+            return this;
         }
 
         /// <summary>
@@ -129,7 +135,7 @@ namespace tik4net.Testing
         public TikFakeConnection WithEntities<TEntity>(params TEntity[] entities)
             where TEntity : new()
         {
-            return WithEntities<TEntity>(() => entities);
+            return WithEntitiesInternal<TEntity>(() => entities);
         }
 
         /// <summary>
@@ -151,11 +157,15 @@ namespace tik4net.Testing
         /// </remarks>
         public TikFakeConnection WithEntities<TEntity>(Func<IEnumerable<TEntity>> entityFactory)
             where TEntity : new()
+            => WithEntitiesInternal(entityFactory);
+
+        private TikFakeConnection WithEntitiesInternal<TEntity>(Func<IEnumerable<TEntity>> entityFactory)
+            where TEntity : new()
         {
             var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
             string commandPath = metadata.EntityPath + metadata.LoadCommand;
 
-            return WithResponse(
+            return WithResponseInternal(
                 predicate: rows => rows.First() == commandPath,
                 response: rows =>
                 {
@@ -187,7 +197,7 @@ namespace tik4net.Testing
             Func<IEnumerable<string>, bool> predicate,
             string value)
         {
-            return WithScalarResponse(predicate, _ => value);
+            return WithScalarResponseInternal(predicate, _ => value);
         }
 
         /// <summary>
@@ -197,8 +207,13 @@ namespace tik4net.Testing
         public TikFakeConnection WithScalarResponse(
             Func<IEnumerable<string>, bool> predicate,
             Func<IEnumerable<string>, string> valueFactory)
+            => WithScalarResponseInternal(predicate, valueFactory);
+
+        private TikFakeConnection WithScalarResponseInternal(
+            Func<IEnumerable<string>, bool> predicate,
+            Func<IEnumerable<string>, string> valueFactory)
         {
-            return WithResponse(predicate, rows => new ITikSentence[]
+            return WithResponseInternal(predicate, rows => new ITikSentence[]
             {
                 new TikFakeDoneSentence(new Dictionary<string, string>
                 {
@@ -213,7 +228,7 @@ namespace tik4net.Testing
         /// </summary>
         public TikFakeConnection WithNonQuery(Func<IEnumerable<string>, bool> predicate)
         {
-            return WithResponse(predicate, _ => new ITikSentence[] { new TikFakeDoneSentence() });
+            return WithResponseInternal(predicate, _ => new ITikSentence[] { new TikFakeDoneSentence() });
         }
 
         /// <summary>
@@ -234,7 +249,7 @@ namespace tik4net.Testing
             string message,
             string? categoryCode = null)
         {
-            return WithResponse(predicate, _ => new ITikSentence[]
+            return WithResponseInternal(predicate, _ => new ITikSentence[]
             {
                 new TikFakeTrapSentence(message, categoryCode),
                 new TikFakeDoneSentence()
@@ -248,7 +263,7 @@ namespace tik4net.Testing
         /// <param name="predicate">Matches the command rows to answer so.</param>
         /// <param name="message">Why the session ended.</param>
         public TikFakeConnection WithFatal(Func<IEnumerable<string>, bool> predicate, string message)
-            => WithResponse(predicate, _ => new ITikSentence[] { new TikFakeFatalSentence(message) });
+            => WithResponseInternal(predicate, _ => new ITikSentence[] { new TikFakeFatalSentence(message) });
 
         // ── Assertion helpers ──────────────────────────────────────────────────
 
@@ -384,13 +399,13 @@ namespace tik4net.Testing
         // ── ITikConnection ─────────────────────────────────────────────────────
         // The state, the timeouts, Encoding, DebugEnabled and the row events are TikConnectionBase's.
 
-        /// <summary>Opens the fake again after <see cref="Close"/>; it reaches no router.</summary>
+        /// <summary>Opens the fake again after <see cref="TikConnectionBase.Close"/>; it reaches no router.</summary>
         protected override void OpenInternal(string host, string user, string password) => SetOpened();
 
-        /// <summary>Opens the fake again after <see cref="Close"/>; it reaches no router.</summary>
+        /// <summary>Opens the fake again after <see cref="TikConnectionBase.Close"/>; it reaches no router.</summary>
         protected override void OpenInternal(string host, int port, string user, string password) => SetOpened();
 
-        /// <summary>Opens the fake again after <see cref="Close"/> — and an already-cancelled token throws.</summary>
+        /// <summary>Opens the fake again after <see cref="TikConnectionBase.Close"/> — and an already-cancelled token throws.</summary>
         /// <remarks>
         /// The cancellation check is not ceremony: a double that ignored the token would let a test of
         /// "cancel the open" pass while the real connection throws, which is the one thing a test double must
@@ -416,7 +431,7 @@ namespace tik4net.Testing
         /// Closes the fake: later commands throw <see cref="TikConnectionNotOpenException"/>, and a running
         /// <c>ExecuteWithCallbackAsync</c> ends, as the caller's own close ends it on every transport.
         /// </summary>
-        public override void Close()
+        protected override void CloseInternal()
         {
             SetClosed();
             string[] running;
@@ -475,7 +490,7 @@ namespace tik4net.Testing
 
         /// <inheritdoc/>
         public IEnumerable<ITikSentence> CallCommandSync(params string[] commandRows)
-            => CallCommandSync((IEnumerable<string>)commandRows);
+            => CallCommandSyncInternal(commandRows);
 
         /// <summary>
         /// Core intercept point. Looks up the first matching registered handler and returns its sentences.
@@ -486,6 +501,9 @@ namespace tik4net.Testing
         /// <exception cref="TikConnectionCapabilityNotSupportedException"><see cref="Capabilities"/> lacks
         /// <see cref="TikConnectionCapability.RawCommand"/>.</exception>
         public IEnumerable<ITikSentence> CallCommandSync(IEnumerable<string> commandRows)
+            => CallCommandSyncInternal(commandRows);
+
+        private IList<ITikSentence> CallCommandSyncInternal(IEnumerable<string> commandRows)
         {
             this.Require(TikConnectionCapability.RawCommand, nameof(CallCommandSync));
             return Dispatch(commandRows.ToArray());
@@ -536,11 +554,14 @@ namespace tik4net.Testing
         /// </remarks>
         public Task<IList<ITikSentence>> CallCommandAsync(string[] commandRows,
             CancellationToken cancellationToken = default(CancellationToken))
-            => CallCommandAsync((IEnumerable<string>)commandRows, cancellationToken);
+            => CallCommandInternalAsync(commandRows, cancellationToken);
 
         /// <inheritdoc/>
         public Task<IList<ITikSentence>> CallCommandAsync(IEnumerable<string> commandRows,
             CancellationToken cancellationToken = default(CancellationToken))
+            => CallCommandInternalAsync(commandRows, cancellationToken);
+
+        private Task<IList<ITikSentence>> CallCommandInternalAsync(IEnumerable<string> commandRows, CancellationToken cancellationToken)
         {
             this.Require(TikConnectionCapability.RawCommand, nameof(CallCommandAsync));
             cancellationToken.ThrowIfCancellationRequested();
@@ -664,14 +685,16 @@ namespace tik4net.Testing
             = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
 
         /// <inheritdoc/>
-        public IReadOnlyList<string> CompleteCli(string partialInput)
-            => Completions.TryGetValue(partialInput ?? string.Empty, out var tokens)
-                ? tokens
-                : new string[0];
+        public IReadOnlyList<string> CompleteCli(string partialInput) => CompleteCliInternal(partialInput);
 
         /// <inheritdoc/>
         public string CompleteCliRaw(string partialInput)
-            => string.Join(" ", CompleteCli(partialInput));
+            => string.Join(" ", CompleteCliInternal(partialInput));
+
+        private IReadOnlyList<string> CompleteCliInternal(string partialInput)
+            => Completions.TryGetValue(partialInput ?? string.Empty, out var tokens)
+                ? tokens
+                : new string[0];
 
         /// <summary>Address WinBox-native fields by their GUI label. Settable; the fake maps nothing.</summary>
         public bool UseGuiNames { get; set; }

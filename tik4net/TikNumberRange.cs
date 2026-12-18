@@ -53,13 +53,15 @@ namespace tik4net
         public static TikNumberRange Parse(string value)
         {
             Guard.ArgumentNotNullOrEmptyString(value, nameof(value));
-            if (TryParse(value, out TikNumberRange result))
+            if (TryParseInternal(value, out TikNumberRange result))
                 return result;
             throw new FormatException($"'{value}' is not a RouterOS number or number range. Expected 10 or 20-30.");
         }
 
         /// <summary>Reads <c>10</c> or <c>20-30</c>; false for anything else.</summary>
-        public static bool TryParse(string? value, out TikNumberRange result)
+        public static bool TryParse(string? value, out TikNumberRange result) => TryParseInternal(value, out result);
+
+        private static bool TryParseInternal(string? value, out TikNumberRange result)
         {
             result = default;
             if (!TikRangeText.TryParse(value, out long from, out long to))

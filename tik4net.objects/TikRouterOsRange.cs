@@ -27,9 +27,12 @@ namespace tik4net.Objects
         public static bool Includes(string? minRouterOs, string? maxRouterOs, Version routerOs)
         {
             Guard.ArgumentNotNull(routerOs, nameof(routerOs));
-            return (minRouterOs == null || Compare(routerOs, minRouterOs) >= 0)
-                && (maxRouterOs == null || Compare(routerOs, maxRouterOs) <= 0);
+            return IncludesInternal(minRouterOs, maxRouterOs, routerOs);
         }
+
+        private static bool IncludesInternal(string? minRouterOs, string? maxRouterOs, Version routerOs)
+            => (minRouterOs == null || Compare(routerOs, minRouterOs) >= 0)
+                && (maxRouterOs == null || Compare(routerOs, maxRouterOs) <= 0);
 
         /// <summary>
         /// Whether <paramref name="routerOs"/> has the menu of <typeparamref name="TEntity"/> and, when
@@ -44,15 +47,16 @@ namespace tik4net.Objects
         [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
         public static bool Has<TEntity>(Version routerOs, string? propertyName = null)
         {
+            Guard.ArgumentNotNull(routerOs, nameof(routerOs));
             var entity = typeof(TEntity).GetCustomAttribute<TikEntityAttribute>()
                 ?? throw new ArgumentException(typeof(TEntity).Name + " has no [TikEntity].", nameof(TEntity));
-            if (!Includes(entity.MinRouterOs, entity.MaxRouterOs, routerOs))
+            if (!IncludesInternal(entity.MinRouterOs, entity.MaxRouterOs, routerOs))
                 return false;
             if (propertyName == null)
                 return true;
             var field = typeof(TEntity).GetProperty(propertyName)?.GetCustomAttribute<TikPropertyAttribute>()
                 ?? throw new ArgumentException(typeof(TEntity).Name + " has no mapped property " + propertyName + ".", nameof(propertyName));
-            return Includes(field.MinRouterOs, field.MaxRouterOs, routerOs);
+            return IncludesInternal(field.MinRouterOs, field.MaxRouterOs, routerOs);
         }
 
         // On the bound's own parts: "7" against 7.24.5 compares 7 with 7.

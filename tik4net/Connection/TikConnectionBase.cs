@@ -155,7 +155,13 @@ namespace tik4net.Connection
                 : OpenInternalAsync(host, user, password, cancellationToken);
 
         /// <inheritdoc/>
-        public abstract void Close();
+        public void Close() => CloseInternal();
+
+        /// <summary>
+        /// Closes the connection: what <see cref="Close"/> and, unless <see cref="DisposeInternal"/> is overridden,
+        /// <see cref="Dispose"/> do. Must not throw for a connection that is already closed.
+        /// </summary>
+        protected abstract void CloseInternal();
 
         /// <summary>The port the parameterless <c>Open</c> dials: the transport table's, for a built-in transport.</summary>
         private int DefaultPortOrThrow()
@@ -328,7 +334,13 @@ namespace tik4net.Connection
         // ── IDisposable ────────────────────────────────────────────────────────
 
         /// <inheritdoc/>
-        public virtual void Dispose() => Close();
+        public void Dispose() => DisposeInternal();
+
+        /// <summary>
+        /// Releases the connection: what <see cref="Dispose"/> does. Closes it by default; a transport overrides it
+        /// when a connection that is not open can still hold something to release.
+        /// </summary>
+        protected virtual void DisposeInternal() => CloseInternal();
 
         // ── Diagnostics ────────────────────────────────────────────────────────
 

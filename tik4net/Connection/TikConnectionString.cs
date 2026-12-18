@@ -80,7 +80,7 @@ namespace tik4net.Connection
         // A password key read through its prefix (TikPassword), once: the setup's constructor is told it has been read.
         private static string ReadPassword(Func<string, string?> take, string key, TikPasswordSources sources)
             => take(key) is string value
-                ? TikPassword.Resolve(value, sources, key, "connectionString", credentialEntry: false)
+                ? TikPassword.ResolveInternal(value, sources, key, "connectionString", credentialEntry: false)
                 : string.Empty;
 
         // Every key under its canonical spelling; a key named twice (under two of its names) is refused.

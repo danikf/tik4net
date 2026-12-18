@@ -92,10 +92,12 @@ namespace tik4net.Connection
         public string Tag => string.Empty;
 
         /// <inheritdoc/>
-        public string GetId() => GetResponseField(TikSpecialProperties.Id);
+        public string GetId() => GetResponseFieldInternal(TikSpecialProperties.Id);
 
         /// <inheritdoc/>
-        public string GetResponseField(string fieldName)
+        public string GetResponseField(string fieldName) => GetResponseFieldInternal(fieldName);
+
+        private string GetResponseFieldInternal(string fieldName)
         {
             if (_fields.TryGetValue(fieldName, out var v))
                 return v;

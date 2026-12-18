@@ -54,7 +54,7 @@ namespace tik4net
         {
             Guard.ArgumentNotNullOrEmptyString(value, nameof(value));
 
-            if (TryParse(value, out TikServicePort result))
+            if (TryParseInternal(value, out TikServicePort result))
                 return result;
 
             throw new FormatException($"'{value}' is not a RouterOS port. Expected 8291 or 8291 (winbox).");
@@ -63,7 +63,9 @@ namespace tik4net
         /// <summary><see cref="Parse"/> without the exception.</summary>
         /// <param name="value">The value as the router wrote it.</param>
         /// <param name="result">The parsed port.</param>
-        public static bool TryParse(string? value, out TikServicePort result)
+        public static bool TryParse(string? value, out TikServicePort result) => TryParseInternal(value, out result);
+
+        private static bool TryParseInternal(string? value, out TikServicePort result)
         {
             result = default;
             if (string.IsNullOrWhiteSpace(value))

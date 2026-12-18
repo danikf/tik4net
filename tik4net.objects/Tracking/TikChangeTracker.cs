@@ -47,6 +47,9 @@ namespace tik4net.Objects.Tracking
         /// </param>
         public void TakeSnapshot<TEntity>(TEntity entity, TikEntityMetadata metadata,
                                           IEnumerable<string>? trackedFields = null)
+            => TakeSnapshotInternal(entity, metadata, trackedFields);
+
+        private void TakeSnapshotInternal<TEntity>(TEntity entity, TikEntityMetadata metadata, IEnumerable<string>? trackedFields)
         {
             // entity: TEntity is unconstrained here, so the compiler treats it as possibly null; callers
             // always pass an actual loaded instance.
@@ -88,7 +91,7 @@ namespace tik4net.Objects.Tracking
             var existing = GetSnapshot(entity!);
             if (existing == null)
             {
-                TakeSnapshot(entity, metadata);
+                TakeSnapshotInternal(entity, metadata, null);
                 return;
             }
 
@@ -145,7 +148,7 @@ namespace tik4net.Objects.Tracking
 
         /// <summary>Returns true when any tracked field has changed since the snapshot was taken.</summary>
         public bool HasChanges<TEntity>(TEntity entity, TikEntityMetadata metadata)
-            => GetChanges(entity, metadata).Count > 0;
+            => GetChangesInternal(entity, metadata).Count > 0;
 
         /// <summary>
         /// Returns the changed writable fields as a dictionary of field-name → (oldValue, newValue).
@@ -158,6 +161,10 @@ namespace tik4net.Objects.Tracking
         /// to compare with.
         /// </remarks>
         public IReadOnlyDictionary<string, (string? Old, string? New)> GetChanges<TEntity>(
+            TEntity entity, TikEntityMetadata metadata)
+            => GetChangesInternal(entity, metadata);
+
+        private IReadOnlyDictionary<string, (string? Old, string? New)> GetChangesInternal<TEntity>(
             TEntity entity, TikEntityMetadata metadata)
         {
             var snapshot = GetSnapshot(entity!);

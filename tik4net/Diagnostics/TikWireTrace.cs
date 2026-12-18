@@ -235,7 +235,12 @@ namespace tik4net.Diagnostics
         /// <c>&lt;LF&gt;</c> (0x0A), <c>&lt;TAB&gt;</c> (0x09), <c>&lt;NUL&gt;</c> (0x00), else
         /// <c>&lt;XX&gt;</c> in hex — so every channel reads identically.
         /// </summary>
-        public static string Escape(byte[]? data, int offset, int count)
+        public static string Escape(byte[]? data, int offset, int count) => EscapeInternal(data, offset, count);
+
+        /// <summary>Convenience overload rendering the whole array.</summary>
+        public static string Escape(byte[]? data) => EscapeInternal(data, 0, data?.Length ?? 0);
+
+        private static string EscapeInternal(byte[]? data, int offset, int count)
         {
             if (data == null || count <= 0) return string.Empty;
             var sb = new StringBuilder(count + count / 4);
@@ -260,9 +265,6 @@ namespace tik4net.Diagnostics
             }
             return sb.ToString();
         }
-
-        /// <summary>Convenience overload rendering the whole array.</summary>
-        public static string Escape(byte[]? data) => Escape(data, 0, data?.Length ?? 0);
 
         private sealed class SecretRestorer : IDisposable
         {

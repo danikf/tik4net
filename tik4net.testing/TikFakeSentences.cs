@@ -24,10 +24,12 @@ namespace tik4net.Testing
         }
 
         /// <inheritdoc/>
-        public string GetId() => GetResponseField(TikSpecialProperties.Id);
+        public string GetId() => GetResponseFieldInternal(TikSpecialProperties.Id);
 
         /// <inheritdoc/>
-        public string GetResponseField(string fieldName)
+        public string GetResponseField(string fieldName) => GetResponseFieldInternal(fieldName);
+
+        private string GetResponseFieldInternal(string fieldName)
         {
             if (_words.TryGetValue(fieldName, out string? value))
                 return value;

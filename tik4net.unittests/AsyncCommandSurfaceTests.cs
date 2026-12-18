@@ -48,7 +48,7 @@ namespace tik4net.unittests
             protected override void OpenInternal(string host, int port, string user, string password) => SetOpened();
             protected override Task OpenInternalAsync(string host, string user, string password, CancellationToken cancellationToken = default) { SetOpened(); return Task.FromResult(0); }
             protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) { SetOpened(); return Task.FromResult(0); }
-            public override void Close() => SetClosed();
+            protected override void CloseInternal() => SetClosed();
 
             protected override IList<TikRecordSentence> RunPrint(TikCommandDescriptor descriptor)
             { Calls.Add("sync:print"); return Rows; }

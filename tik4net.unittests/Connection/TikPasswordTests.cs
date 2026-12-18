@@ -423,7 +423,7 @@ namespace tik4net.unittests.Connection
             protected override string RunAdd(tik4net.Connection.TikCommandDescriptor descriptor) => throw new NotSupportedException();
             protected override void RunNonQuery(tik4net.Connection.TikCommandDescriptor descriptor) => throw new NotSupportedException();
             protected override string RunRawText(tik4net.Connection.TikCommandDescriptor descriptor) => throw new NotSupportedException();
-            public override void Close() { }
+            protected override void CloseInternal() { }
             protected override void OpenInternal(string host, int port, string user, string password) => OpenPassword = password;
             protected override void OpenInternal(string host, string user, string password) => OpenPassword = password;
             protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default)

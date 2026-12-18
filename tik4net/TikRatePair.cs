@@ -55,7 +55,7 @@ namespace tik4net
         {
             Guard.ArgumentNotNullOrEmptyString(value, nameof(value));
 
-            if (TryParse(value, out TikRatePair result))
+            if (TryParseInternal(value, out TikRatePair result))
                 return result;
 
             throw new FormatException(
@@ -66,7 +66,9 @@ namespace tik4net
         /// <summary><see cref="Parse"/> without the exception.</summary>
         /// <param name="value">The value as the router wrote it.</param>
         /// <param name="result">The parsed pair.</param>
-        public static bool TryParse(string? value, out TikRatePair result)
+        public static bool TryParse(string? value, out TikRatePair result) => TryParseInternal(value, out result);
+
+        private static bool TryParseInternal(string? value, out TikRatePair result)
         {
             result = default;
             if (string.IsNullOrWhiteSpace(value))

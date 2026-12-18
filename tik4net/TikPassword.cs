@@ -63,7 +63,8 @@ namespace tik4net
         /// <exception cref="ArgumentException">The variable is not set, the file cannot be read or is not one line of
         /// text, or the DPAPI blob does not decrypt.</exception>
         /// <exception cref="PlatformNotSupportedException"><c>dpapi:</c> off Windows.</exception>
-        public static string Resolve(string password) => Resolve(password, TikPasswordSources.All);
+        public static string Resolve(string password)
+            => ResolveInternal(password, TikPasswordSources.All, "password", nameof(password), credentialEntry: false);
 
         /// <summary>Reads a password written with a prefix that <paramref name="sources"/> allows.</summary>
         /// <param name="password">The password, or a reference to it.</param>
@@ -73,7 +74,7 @@ namespace tik4net
         /// not set, the file cannot be read or is not one line of text, or the DPAPI blob does not decrypt.</exception>
         /// <exception cref="PlatformNotSupportedException"><c>dpapi:</c> off Windows.</exception>
         public static string Resolve(string password, TikPasswordSources sources)
-            => Resolve(password, sources, "password", nameof(password), credentialEntry: false);
+            => ResolveInternal(password, sources, "password", nameof(password), credentialEntry: false);
 
         /// <summary>
         /// <paramref name="password"/> written so that it is taken as it is — <c>plain:</c> in front of it. For a password
@@ -120,10 +121,10 @@ namespace tik4net
         /// <c>env:</c> and <c>file:</c> refused with the way out.
         /// </summary>
         internal static string ResolveCredential(string password, string paramName)
-            => Resolve(password, TikPasswordSources.Dpapi, paramName, paramName, credentialEntry: true);
+            => ResolveInternal(password, TikPasswordSources.Dpapi, paramName, paramName, credentialEntry: true);
 
         /// <summary>Reads a value under <paramref name="key"/>, the name errors give it.</summary>
-        internal static string Resolve(string password, TikPasswordSources sources, string key, string paramName,
+        internal static string ResolveInternal(string password, TikPasswordSources sources, string key, string paramName,
             bool credentialEntry)
         {
             Guard.ArgumentNotNull(password, paramName);

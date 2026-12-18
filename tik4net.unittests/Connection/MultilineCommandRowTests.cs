@@ -47,7 +47,7 @@ namespace tik4net.unittests.Connection
             protected override void OpenInternal(string host, int port, string user, string password) { }
             protected override Task OpenInternalAsync(string host, string user, string password, CancellationToken cancellationToken = default) => Task.CompletedTask;
             protected override Task OpenInternalAsync(string host, int port, string user, string password, CancellationToken cancellationToken = default) => Task.CompletedTask;
-            public override void Close() { }
+            protected override void CloseInternal() { }
         }
 
         private static TikCommandDescriptor Read(string commandText)

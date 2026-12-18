@@ -67,7 +67,7 @@ namespace tik4net.unittests.Connection
         /// <remarks>
         /// A signature check rather than a behavioural one, on purpose: this is the exact thing that was
         /// missing, and a passing behavioural test elsewhere would not have noticed, because
-        /// <c>OpenCoreAsync</c> did check the token — just before calling an <c>OpenAsync</c> that had
+        /// <c>TikConnectionSetup.OpenInternalAsync</c> did check the token — just before calling an <c>OpenAsync</c> that had
         /// nowhere to put it.
         /// </remarks>
         [TestMethod]

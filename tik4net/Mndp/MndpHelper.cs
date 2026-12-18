@@ -45,7 +45,7 @@ namespace tik4net.Mndp
         {
             var effectiveTimeout = timeout ?? TimeSpan.FromSeconds(5);
             var encoding = Encoding.GetEncoding("iso-8859-1");
-            var macs = Discover(effectiveTimeout, encoding, stopWhenFirstFound: false)
+            var macs = DiscoverInternal(effectiveTimeout, encoding, stopWhenFirstFound: false)
                 .Where(r => r.IPv4?.ToString() == host)
                 .Select(r => r.Mac)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -84,7 +84,7 @@ namespace tik4net.Mndp
             var encoding = Encoding.GetEncoding("iso-8859-1");
             var timeout = new TimeSpan(0, 0, 60);
 
-            return Discover(timeout, encoding, stopWhenFirstFound);
+            return DiscoverInternal(timeout, encoding, stopWhenFirstFound);
         }
 
         /// <summary>
@@ -104,6 +104,11 @@ namespace tik4net.Mndp
         public static IEnumerable<TikInstanceDescriptor> Discover(TimeSpan timeout, Encoding encoding, bool stopWhenFirstFound = false)
         {
             Guard.ArgumentNotNull(encoding, nameof(encoding));
+            return DiscoverInternal(timeout, encoding, stopWhenFirstFound);
+        }
+
+        private static List<TikInstanceDescriptor> DiscoverInternal(TimeSpan timeout, Encoding encoding, bool stopWhenFirstFound)
+        {
             var result = new List<TikInstanceDescriptor>();
 
             using (var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { EnableBroadcast = true })

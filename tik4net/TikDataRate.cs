@@ -127,7 +127,7 @@ namespace tik4net
         {
             Guard.ArgumentNotNullOrEmptyString(value, nameof(value));
 
-            if (TryParse(value, out TikDataRate result))
+            if (TryParseInternal(value, out TikDataRate result))
                 return result;
 
             throw new FormatException($"'{value}' is not a RouterOS rate.");
@@ -136,14 +136,16 @@ namespace tik4net
         /// <summary><see cref="Parse"/> without the exception.</summary>
         /// <param name="value">The value as the router wrote it.</param>
         /// <param name="result">The parsed rate.</param>
-        public static bool TryParse(string? value, out TikDataRate result)
+        public static bool TryParse(string? value, out TikDataRate result) => TryParseInternal(value, out result);
+
+        private static bool TryParseInternal(string? value, out TikDataRate result)
         {
             result = default;
             if (string.IsNullOrWhiteSpace(value))
                 return false;
 
             string text = value!.Trim();
-            if (TryParseNumber(text, out long number))
+            if (TryParseNumberInternal(text, out long number))
                 result = new TikDataRate(number, null);
             else if (TikSpecialWords.TryReadRate(text, out _))
                 result = new TikDataRate(null, text);
@@ -166,14 +168,14 @@ namespace tik4net
         public static bool TryParseNumber(string? value, out long result)
         {
             result = 0;
-            return !string.IsNullOrWhiteSpace(value) && TryParseNumberCore(value!.Trim(), out result);
+            return !string.IsNullOrWhiteSpace(value) && TryParseNumberInternal(value!.Trim(), out result);
         }
 
         /// <summary>
         /// The numeric grammar, applied whole — no partial match, so <c>1M5</c> is not a rate rather than
         /// being read as one.
         /// </summary>
-        private static bool TryParseNumberCore(string text, out long result)
+        private static bool TryParseNumberInternal(string text, out long result)
         {
             result = 0;
             if (text.Length == 0)

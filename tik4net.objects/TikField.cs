@@ -188,6 +188,13 @@ namespace tik4net.Objects
         {
             if (text == null)
                 throw new ArgumentNullException(nameof(text));
+            return ParseInternal(text);
+        }
+
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        private static TikField<T> ParseInternal(string text)
+        {
             Type valueType = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
             if (valueType.IsGenericType && valueType.GetGenericTypeDefinition() == typeof(TikValueList<>))
                 return ParseList(valueType)(text);
@@ -218,7 +225,7 @@ namespace tik4net.Objects
                 return false;
             try
             {
-                result = Parse(text);
+                result = ParseInternal(text);
                 return true;
             }
             catch (FormatException)

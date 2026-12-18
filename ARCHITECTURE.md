@@ -316,15 +316,17 @@ not per-handler (`Docs/jg-catalog-format.md` has the `.jg` shapes):
 
 `TikConnectionBase` (`tik4net/Connection/`) is what every transport, the binary API included, shares: the open
 flag (volatile — the API's reader thread clears it), the timeouts, encoding, `OnReadRow`/`OnWriteRow` with
-`FireReadRow`/`FireWriteRow`, the safe-mode flag, the per-open menu-schema cache, `EnsureOpened` and `Dispose`, and
-the seven public command-factory overloads, each a forward to the one primitive a transport supplies
+`FireReadRow`/`FireWriteRow`, the safe-mode flag, the per-open menu-schema cache, `EnsureOpened`, the lifecycle (`Open`,
+`OpenAsync`, `Close` and `Dispose`, each a forward to the protected `OpenInternal`, `OpenInternalAsync`, `CloseInternal`
+and `DisposeInternal` a transport overrides), and the seven public command-factory overloads, each a forward to the one
+primitive a transport supplies
 (`CreateCommandInternal`; the parameter is the same `TikCommandParameter` everywhere, and `TikCommandParameter.FromPairs`
 is the one name/value pairing of `CreateCommandAndParameters` and `AddParameterAndValues`). It knows nothing about how a
 command travels, and its constructor is `private protected`, so it is derived only here and in tik4net's friends:
 `ApiConnection` (its own tagged sentence protocol and `ApiCommand`), `TikCommandConnectionBase`, and
 `tik4net.testing`'s `TikFakeConnection`, which overrides only what is fake: the script, `Capabilities` (the binary
 API's by default, read from the API transport; another transport's with `WithCapabilitiesOf`, or set by
-`WithCapabilities`), `OpenInternal` and `Close`. It implements every typed interface so it can be given to any method,
+`WithCapabilities`), `OpenInternal` and `CloseInternal`. It implements every typed interface so it can be given to any method,
 and each member behind a capability flag (Safe Mode, the raw calls) refuses when the set lacks it.
 
 Every non-API transport derives from `TikCommandConnectionBase`. It supplies the factory primitives with
@@ -621,7 +623,10 @@ the loads and the change tracker, then `.Save`, `.ListSync`, `.Delete`, `.Move`,
 twin is split the same way (`.Save`, `.ListAndMove`, `.Streaming`). As on the command classes, no public member calls
 a public sibling. Overloads and composed verbs (`LoadAll`, `Save`'s re-read, `SaveListDifferences`, `DeleteAll`)
 forward to one internal `*Internal` / `*InternalAsync`. An async twin keeps its argument check inside the async body,
-so a bad argument faults the task. `PublicForwardsToInternalTests` holds every extension class of the mapper to it.
+so a bad argument faults the task. `PublicForwardsToInternalTests` holds every public type of the four shipping
+assemblies to the rule, not only the mapper. It exempts what the .NET idiom wants routed through the named member: an
+operator or conversion (`==` → `Equals`, `implicit` from `string` → `Parse`), `Equals(object)` → `Equals(T)` and the other
+`object` overrides, a property read, and an `[Obsolete]` redirect.
 
 - Load: `LoadAll<T>`, `LoadList<T>`, `LoadSingle<T>`, `LoadSingleOrDefault<T>`, `LoadById<T>`,
   `LoadByName<T>`, `LoadWithDuration<T>`

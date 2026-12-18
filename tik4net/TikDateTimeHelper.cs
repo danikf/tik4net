@@ -71,7 +71,7 @@ namespace tik4net
         public static DateTime FromTikDateTime(string value)
         {
             DateTime result;
-            if (!TryFromTikDateTime(value, out result))
+            if (!TryFromTikDateTimeInternal(value, out result))
                 throw new FormatException(string.Format(CultureInfo.InvariantCulture, "'{0}' is not a RouterOS date/time value.", value));
 
             return result;
@@ -83,7 +83,9 @@ namespace tik4net
         /// <param name="value">The value as printed by the router.</param>
         /// <param name="result">The parsed value, with <see cref="DateTimeKind.Unspecified"/>.</param>
         /// <returns>True when <paramref name="value"/> was in one of the accepted formats.</returns>
-        public static bool TryFromTikDateTime(string value, out DateTime result)
+        public static bool TryFromTikDateTime(string value, out DateTime result) => TryFromTikDateTimeInternal(value, out result);
+
+        private static bool TryFromTikDateTimeInternal(string value, out DateTime result)
         {
             result = default(DateTime);
             if (string.IsNullOrWhiteSpace(value))

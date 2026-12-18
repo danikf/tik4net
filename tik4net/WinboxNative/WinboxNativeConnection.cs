@@ -462,7 +462,7 @@ namespace tik4net.WinboxNative
         }
 
         /// <inheritdoc/>
-        public override void Close()
+        protected override void CloseInternal()
         {
             // Mark closed BEFORE tearing anything down. A running monitor decides whether an exception is a
             // real error or a clean shutdown by asking PollingMonitorEngine.Stopping → !IsOpen, and the
@@ -488,11 +488,11 @@ namespace tik4net.WinboxNative
         }
 
         /// <summary>
-        /// Runs one native command and reports a <see cref="Close"/> on another thread as
+        /// Runs one native command and reports a <see cref="TikConnectionBase.Close"/> on another thread as
         /// <see cref="TikCommandConnectionBase.ClosedWhileRunning"/>, as the CLI and REST transports do.
         /// </summary>
         /// <remarks>
-        /// <see cref="Close"/> marks the connection closed first and then disposes the multiplexer, which fails every
+        /// <see cref="TikConnectionBase.Close"/> marks the connection closed first and then disposes the multiplexer, which fails every
         /// pending request with <see cref="ObjectDisposedException"/>. That is outside the tik4net hierarchy and reads like a
         /// bug in the library rather than the race the caller started, so a failure seen once the connection is closed is
         /// translated. A <see cref="TikConnectionException"/> already says what happened and passes through.

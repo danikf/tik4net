@@ -413,6 +413,9 @@ namespace tik4net.Objects
         /// per connection.</remarks>
         /// <seealso cref="Save"/>
         public IEnumerable<TEntity> Simulate(out int insertCnt, out int updateCnt, out int deleteCnt, out int moveCnt)
+            => SimulateInternal(out insertCnt, out updateCnt, out deleteCnt, out moveCnt);
+
+        private List<TEntity> SimulateInternal(out int insertCnt, out int updateCnt, out int deleteCnt, out int moveCnt)
         {
             var plan = Plan();
             Preflight(plan);
@@ -446,10 +449,7 @@ namespace tik4net.Objects
         /// </remarks>
         /// <seealso cref="Save"/>
         public IEnumerable<TEntity> Simulate(out int insertCnt, out int updateCnt, out int deleteCnt)
-        {
-            int tmp;
-            return Simulate(out insertCnt, out updateCnt, out deleteCnt, out tmp);
-        }
+            => SimulateInternal(out insertCnt, out updateCnt, out deleteCnt, out _);
 
         private void LogStep(TikListSyncStep step, TEntity entity)
         {

@@ -479,7 +479,7 @@ namespace tik4net.Cli
         }
 
         /// <inheritdoc/>
-        public override void Close()
+        protected override void CloseInternal()
         {
             // SetClosed FIRST, as WinboxNativeConnection.Close does and for the same reason: a command
             // running on another thread is about to lose its socket, and IsOpened is how it tells "the user

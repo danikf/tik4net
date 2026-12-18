@@ -108,7 +108,7 @@ namespace tik4net.Api
             EnsureSessionAnswering();
         }
 
-        public override void Close()
+        protected override void CloseInternal()
         {
             // Before /quit, not after: the router answers /quit with a !fatal and then closes the socket, so
             // the reader's next read fails at once. Set first, the reader takes that as the shutdown the caller
@@ -411,13 +411,13 @@ namespace tik4net.Api
             => (TikTlsValidation.For(this, presented => _pinRefusedFingerprint = presented)
                 ?? ((s, c, ch, e) => e == SslPolicyErrors.None))(sender, certificate, chain, sslPolicyErrors);
 
-        public override void Dispose()
+        protected override void DisposeInternal()
         {
             if (IsOpened)
             {
                 // Close() says /quit first, so the router releases the session rather than waiting for the
                 // socket to go, and ends in DisposeConnectionResources itself.
-                try { Close(); } catch { /* Dispose must not throw */ }
+                try { CloseInternal(); } catch { /* Dispose must not throw */ }
                 return;
             }
 
@@ -510,7 +510,7 @@ namespace tik4net.Api
         /// </para>
         /// <para>
         /// <see cref="TikConnectionBase.IsOpened"/> deliberately still reports the transport's own state. It is what callers
-        /// test before <see cref="Close"/>, and a connection that claimed to be shut would have its socket
+        /// test before <see cref="TikConnectionBase.Close"/>, and a connection that claimed to be shut would have its socket
         /// leaked by the usual <c>if (IsOpened) Close();</c>. The session must still be closed and reopened —
         /// which is what this exception asks for.
         /// </para>

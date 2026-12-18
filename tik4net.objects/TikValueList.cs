@@ -132,22 +132,7 @@ namespace tik4net.Objects
         {
             if (text == null)
                 throw new ArgumentNullException(nameof(text));
-            if (text.Trim().Length == 0)
-                return Empty;
-            var converter = new TikWireConverter(typeof(T), "TikValueList<" + typeof(T).Name + ">", "Parse");
-            var items = new List<TikValue<T>>();
-            foreach (string element in text.Split(','))
-            {
-                string word = element.Trim();
-                if (word.Length == 0)
-                    throw new FormatException("\"" + text + "\" has an empty item.");
-                if (MembersNegatable && word == TikNegation.Bang)
-                    throw new FormatException("\"" + text + "\" has a bare '!': a '!' on the whole list is written TikValueList<T>.Not(list).");
-                if (!TikValueListWire.TryParseItem(word, converter, out T value, out FormatException? failure))
-                    throw NotAnItem(word, failure);
-                items.Add(value);
-            }
-            return new TikValueList<T>(items);
+            return TryParseInternal(text, out TikValueList<T>? result, out FormatException? failure) ? result! : throw failure!;
         }
 
         /// <summary><see cref="Parse"/> without the exception: false for text <see cref="Parse"/> refuses, <c>null</c> included.</summary>
@@ -156,17 +141,41 @@ namespace tik4net.Objects
         public static bool TryParse(string? text, out TikValueList<T>? result)
         {
             result = null;
-            if (text == null)
-                return false;
-            try
+            return text != null && TryParseInternal(text, out result, out _);
+        }
+
+        /// <summary>The list <paramref name="text"/> spells, or the <see cref="FormatException"/> <see cref="Parse"/> throws.</summary>
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        private static bool TryParseInternal(string text, out TikValueList<T>? result, out FormatException? failure)
+        {
+            result = null;
+            failure = null;
+            if (text.Trim().Length == 0)
             {
-                result = Parse(text);
+                result = Empty;
                 return true;
             }
-            catch (FormatException)
+            var converter = new TikWireConverter(typeof(T), "TikValueList<" + typeof(T).Name + ">", "Parse");
+            var items = new List<TikValue<T>>();
+            foreach (string element in text.Split(','))
             {
+                string word = element.Trim();
+                if (word.Length == 0)
+                    failure = new FormatException("\"" + text + "\" has an empty item.");
+                else if (MembersNegatable && word == TikNegation.Bang)
+                    failure = new FormatException("\"" + text + "\" has a bare '!': a '!' on the whole list is written TikValueList<T>.Not(list).");
+                else if (!TikValueListWire.TryParseItem(word, converter, out T value, out FormatException? itemFailure))
+                    failure = NotAnItem(word, itemFailure);
+                else
+                {
+                    items.Add(value);
+                    continue;
+                }
                 return false;
             }
+            result = new TikValueList<T>(items);
+            return true;
         }
 
         private static FormatException NotAnItem(string word, Exception? inner)
@@ -206,26 +215,27 @@ namespace tik4net.Objects
         /// <summary>This list with <paramref name="items"/> appended.</summary>
         /// <exception cref="ArgumentException">An item's value or word contains a <c>,</c>.</exception>
         public TikValueList<T> With(params TikValue<T>[] items)
-            => new TikValueList<T>(_items.Concat(items ?? throw new ArgumentNullException(nameof(items))));
+            => WithInternal(items ?? throw new ArgumentNullException(nameof(items)));
 
         /// <summary>This list with <paramref name="items"/> appended: <c>ports.With(443)</c>.</summary>
         /// <exception cref="ArgumentException">An item contains a <c>,</c>.</exception>
         public TikValueList<T> With(params T[] items)
-            => With(Checked(items).Select(i => (TikValue<T>)i).ToArray());
+            => WithInternal(Checked(items).Select(i => (TikValue<T>)i).ToArray());
+
+        private TikValueList<T> WithInternal(IEnumerable<TikValue<T>> items) => new TikValueList<T>(_items.Concat(items));
 
         /// <summary>
         /// This list without the items equal to any of <paramref name="items"/> — a negated member matches only a negated
         /// one (<c>flags.Without(TikNegatableValue&lt;TcpFlag&gt;.Not(TcpFlag.Ack))</c>).
         /// </summary>
         public TikValueList<T> Without(params TikValue<T>[] items)
-        {
-            var remove = items ?? throw new ArgumentNullException(nameof(items));
-            return new TikValueList<T>(_items.Where(i => !remove.Contains(i)));
-        }
+            => WithoutInternal(items ?? throw new ArgumentNullException(nameof(items)));
 
         /// <summary>This list without the plain items equal to any of <paramref name="items"/>: <c>ports.Without(22)</c>.</summary>
         public TikValueList<T> Without(params T[] items)
-            => Without(Checked(items).Select(i => (TikValue<T>)i).ToArray());
+            => WithoutInternal(Checked(items).Select(i => (TikValue<T>)i).ToArray());
+
+        private TikValueList<T> WithoutInternal(TikValue<T>[] remove) => new TikValueList<T>(_items.Where(i => !remove.Contains(i)));
 
         bool ITikValueList.MembersNegatable => MembersNegatable;
 
