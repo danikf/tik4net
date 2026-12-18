@@ -657,8 +657,26 @@ a position past the end) traps `no such item` and no row changes. A row named tw
 in the given order, to just before the destination (`m3,m1,m0`); without a destination each goes to the end in turn.
 A move stops at the first row the router refuses (`can not move object before itself`), leaving the rows before it moved.
 
-**M2 has no multi-row request** — an accepted gap, with its evidence and what would reopen it, under
-[Accepted gaps](#accepted-gaps). A command over several rows is one M2 request per row, as webfig sends it.
+**M2 has no request that names several rows.** A command over several rows is one M2 request per row, as webfig
+sends it. webfig's list buttons loop over the selected rows and send one request each — Enable and Disable a `set`
+(`0xfe0003`) of `bfe000a`, Remove a `remove` (`0xfe0006`), Move one `move` (`0xfe0007`) per row sorted by print order,
+all with the row's own `ufe0001`; an action button sits on a record's form and invokes the doit with that one record's
+`ufe0001`. Asked directly (7.25.3, `/ip/firewall/address-list` `[20,35]`, `/system/script` `[48,101]`):
+
+| Request | Answer |
+|---|---|
+| `set` with `.id` as `u32[]` `[a,b]` (webfig's `Ufe0001` spelling), and with a one-element `u32[]` | `0xFE0004` object doesn't exist; nothing written |
+| `set` with `.id` as the string `"*a,*b"` | `0xFE0004`; nothing written |
+| `set` with two `u32` `.id` fields | success, **only `b` written** — the last field wins |
+| `remove` with `.id` as `u32[]` `[b,c]` | `0xFE0004`; nothing removed |
+| Run Script (cmd 1) with `.id` as `u32[]` `[a]` | `0xFE0004`; the script did not run |
+
+webfig's own multi-row move (the Move button turns on a move mode; a drop on a row moves the selection) sorts the
+selected rows by print order and sends each a `move` whose next-id is the row after the drop target — so the rows land
+in **table order**, where the API's `move numbers=…` keeps the **caller's** order. That is read from the JS, not
+watched on the wire; the transport follows the API. `Ufe0001` appears in webfig only as an alternative id form
+`copyIdTags` carries through for records whose id is an array; it is not a selection. Only webfig's source has been
+read: the WinBox desktop client's frames for a multi-row command have not been captured.
 
 **The native transport** reads the selector the API's way (`WinboxRecordSelector`,
 `WinboxNativeConnection.ResolveRecordTargetsAsync`): `.id`, `number` or `numbers`, the last one given; each element a
@@ -692,6 +710,19 @@ written over the API, as `move` does — the probes failed only on resolution, w
 `SystemScriptTest.SetAndRemoveSeveralScriptsInOneCommand` writes and removes two scripts with one command each on
 whatever transport is under test; the CLI transports send the list as a quoted `numbers=` (`findings-cli.md`,
 *Naming the rows a command runs on*).
+
+### 25.6 No window runs script text: `/execute`
+
+WinBox native refuses `/execute` as an unmapped path (`TikPathNotMappedException`), so `ExecuteScript` and
+`StartScript` do not run on it (7.25.3 and 6.49.21).
+
+`/execute` takes script text and runs it, returning its output with `as-string` or a job id without. No window of the
+7.25.3 or the 6.49.21 catalog takes script text to run: every `type:'script'` field in them (13 on 7.25.3, 9 on 6.49.21
+— a script's `Source`, a scheduler's or a VRRP's `On Event`, a layer-7 `Regexp`, the `Note`, the console `History`) is
+a stored setting of a record, never the argument of an action, and the one action that runs a script is the Scripts
+window's `Run Script` (cmd 1 on `[48,101]`), by the stored script's `.id`. WinBox's terminal is the CLI transport
+(`WinboxCli`), not an M2 window. A stored script can still be run natively, but its output is not returned on any
+transport, so there is no way to the answer `/execute as-string` gives.
 
 ---
 
@@ -2746,66 +2777,6 @@ no name and is the API's `gateway-status`, joined by spaces in declaration order
 leaf or a `name:''` leaf after it is present: `{u1, u5=1, U8=[1]}` is `192.168.4.1 reachable via  ether1` (U6 is
 absent, so `via ` stands before an empty list), `{u3, u5=1}` is `ether1 reachable`. Kept apart from the element's
 editable parts (`WinboxJgField.ElementStatusParts`), because the write side counts those. 7.x declares no such half.
-
-## Accepted gaps
-
-What the protocol does not offer, as far as the evidence reaches. Each entry is **accepted until evidence against it is
-found**, and says what would reopen it.
-
-### M2 has no request that names several rows (§25.5)
-
-**Accepted on 7.25.3 (2026-12-14).** The native transport sends a command over several rows as one request per row.
-
-webfig's list buttons loop over the selected rows and send one request each — Enable
-and Disable a `set` (`0xfe0003`) of `bfe000a`, Remove a `remove` (`0xfe0006`), Move one `move` (`0xfe0007`) per row
-sorted by print order, all with the row's own `ufe0001`; an action button sits on a record's form and invokes the doit
-with that one record's `ufe0001`. Asked directly (7.25.3, `/ip/firewall/address-list` `[20,35]`, `/system/script`
-`[48,101]`):
-
-| Request | Answer |
-|---|---|
-| `set` with `.id` as `u32[]` `[a,b]` (webfig's `Ufe0001` spelling), and with a one-element `u32[]` | `0xFE0004` object doesn't exist; nothing written |
-| `set` with `.id` as the string `"*a,*b"` | `0xFE0004`; nothing written |
-| `set` with two `u32` `.id` fields | success, **only `b` written** — the last field wins |
-| `remove` with `.id` as `u32[]` `[b,c]` | `0xFE0004`; nothing removed |
-| Run Script (cmd 1) with `.id` as `u32[]` `[a]` | `0xFE0004`; the script did not run |
-
-webfig's own multi-row move (the Move button turns on a move mode; a drop on a row moves the selection) sorts the
-selected rows by print order and sends each a `move` whose next-id is the row after the drop target — so the rows land
-in **table order**, where the API's `move numbers=…` keeps the **caller's** order. That is read from the JS, not
-watched on the wire; the transport follows the API.
-
-`Ufe0001` appears in webfig only as an alternative id form `copyIdTags` carries through for records whose id is an
-array; it is not a selection.
-
-**What would reopen it:**
-
-- **A capture of the WinBox desktop client** (`winbox.exe`, WinBox 4) acting on several selected rows — Enable,
-  Disable, Remove, a drag-move, Reset Counters — that shows one request carrying several rows. Not made: webfig is the
-  only client whose source was read, and nothing here has watched the desktop client's frames.
-- A webfig version whose list buttons or move mode build one request from the selection instead of looping over it.
-- A `.jg` window or action attribute that marks a command as taking several rows, or a key other than `0xFE0001` that a
-  router answers with a multi-row write.
-- Any other `.id` encoding the router accepts for several rows — the probes tried a `u32[]`, a string and a repeated
-  `u32` field, on `set`, `remove` and one action.
-
-### No window runs script text: `/execute` (2026-12-15)
-
-**Accepted on 7.25.3 and 6.49.21.** WinBox native refuses `/execute` as an unmapped path
-(`TikPathNotMappedException`), so `ExecuteScript` and `StartScript` do not run on it.
-
-`/execute` takes script text and runs it, returning its output with `as-string` or a job id without. No window of the
-7.25.3 or the 6.49.21 catalog takes script text to run: every `type:'script'` field in them (13 on 7.25.3, 9 on 6.49.21
-— a script's `Source`, a scheduler's or a VRRP's `On Event`, a layer-7 `Regexp`, the `Note`, the console `History`) is
-a stored setting of a record, never the argument of an action, and the one action that runs a script is the Scripts
-window's `Run Script` (cmd 1 on `[48,101]`), by the stored script's `.id`.
-WinBox's terminal is the CLI transport (`WinboxCli`), not an M2 window. A stored script can still be run natively, but
-its output is not returned on any transport, so there is no way to the answer `/execute as-string` gives.
-
-**What would reopen it:**
-
-- A `.jg` window or action whose argument is script text (a `type:'script'` field on a `doit`, not on a record).
-- A WinBox desktop client capture that runs script text and shows its output without the terminal.
 
 ## Settled questions — do not re-investigate
 
