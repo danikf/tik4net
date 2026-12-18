@@ -55,6 +55,7 @@ namespace tik4net.unittests.Cli
             public int SettleMs => CliConsoleEndBeforeSettleTests.SettleMs;
             public int ReceiveTimeoutMs => 5000;
             public string? RomonTarget => null;
+            public string? RelayedTo { get; set; }
             public bool DiscardsResidue => false;
             public bool HasData => false;
             public string PeekResidue() => "";
@@ -120,6 +121,43 @@ namespace tik4net.unittests.Cli
             var ex = Assert.ThrowsException<TikConnectionReceiveTimeoutException>(
                 () => console.SendCommandAndReadAsync(Command, null, CancellationToken.None).GetAwaiter().GetResult());
             StringAssert.Contains(ex.Message, "closed the connection");
+        }
+
+        /// <summary>
+        /// A console relayed over the WinBox relay (RelayedTo set, no /tool romon ssh): the target closing it under a
+        /// command — a <c>/quit</c> typed there — is the relay's end, as it is through /tool romon ssh, not a router
+        /// closing an ordinary connection.
+        /// </summary>
+        [TestMethod]
+        public void AConsoleRelayedOverWinbox_ThatCloses_IsTheRelaysEnd()
+        {
+            var carrier = new ScriptedCarrier(waitMs: SettleMs * 3,
+                new Look { Text = typed => typed + "\r\ninterrupted\n", Received = true },
+                new Look { Text = typed => typed + "\r\ninterrupted\n", EndSeen = true, Ended = true })
+            { RelayedTo = "AA:BB:CC:DD:EE:FF" };
+            var console = new CliConsole(carrier);
+
+            var ex = Assert.ThrowsException<TikRomonRelayEndedException>(
+                () => console.SendCommandAndReadAsync("/quit", null, CancellationToken.None).GetAwaiter().GetResult());
+            Assert.IsTrue(ex.CommandMayHaveRun, "/quit was sent, and it is what ended the relay");
+            StringAssert.Contains(ex.Message, "AA:BB:CC:DD:EE:FF");
+            StringAssert.Contains(ex.Message, "closed its console");
+        }
+
+        /// <summary>
+        /// Over the WinBox relay the /tool romon ssh text is not the relay's: a target whose output carries a
+        /// <c>Welcome back!</c> line of its own is an answer, not the relay ending.
+        /// </summary>
+        [TestMethod]
+        public void AConsoleRelayedOverWinbox_DoesNotReadTheSshRelaysEndText()
+        {
+            var carrier = new ScriptedCarrier(waitMs: SettleMs * 3,
+                new Look { Text = Answer("Welcome back!\r\n"), Received = true })
+            { RelayedTo = "AA:BB:CC:DD:EE:FF" };
+            var console = new CliConsole(carrier);
+
+            string answer = console.SendCommandAndReadAsync(Command, null, CancellationToken.None).GetAwaiter().GetResult();
+            StringAssert.Contains(answer, "Welcome back!");
         }
 
         /// <summary>Control: an uncounted prompt that settles with no end in sight is the answer.</summary>

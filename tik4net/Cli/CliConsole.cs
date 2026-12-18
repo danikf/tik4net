@@ -248,7 +248,8 @@ namespace tik4net.Cli
 
                     // Reached WITHOUT a settled prompt: the response is whatever arrived so far and may end mid-record.
                     if (poll.Ended || sw.ElapsedMilliseconds >= ReceiveTimeoutMs)
-                        return settle.EndWithoutPrompt(Transport, _carrier.RomonTarget, poll.Ended, sw.ElapsedMilliseconds,
+                        return settle.EndWithoutPrompt(Transport, _carrier.RelayedTo, _carrier.RomonTarget != null, poll.Ended,
+                            sw.ElapsedMilliseconds,
                             ReceiveTimeoutMs, stripped, raw.Length);
 
                     await read.WaitAsync(ct).ConfigureAwait(false);

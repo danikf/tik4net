@@ -166,6 +166,8 @@ namespace tik4net.Cli
 
         string? ICliConsoleCarrier.RomonTarget => RomonTarget;
 
+        string? ICliConsoleCarrier.RelayedTo => RomonTarget;
+
         // The residue is drained, gated on what the stream has buffered.
         bool ICliConsoleCarrier.DiscardsResidue => false;
 

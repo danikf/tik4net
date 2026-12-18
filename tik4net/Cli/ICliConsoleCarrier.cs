@@ -38,6 +38,14 @@ namespace tik4net.Cli
         string? RomonTarget { get; }
 
         /// <summary>
+        /// The target's RoMON id when the console runs on a router reached through a RoMON agent, by either relay
+        /// (<see cref="RomonTarget"/> for <c>/tool romon ssh</c>, and the WinBox relay); null for a direct session. The
+        /// session ending under a command is then the relay's end (<see cref="TikRomonRelayEndedException"/>), not a
+        /// router closing an ordinary connection.
+        /// </summary>
+        string? RelayedTo { get; }
+
+        /// <summary>
         /// What happens to the residue of the previous read before a command or key: <c>false</c>, the console drains it
         /// (read on until quiet for <see cref="SettleMs"/>) when <see cref="HasData"/>; <c>true</c>, the carrier drops what
         /// it has collected (<see cref="DiscardResidue"/>), because a pump that owns the socket has already read it.
