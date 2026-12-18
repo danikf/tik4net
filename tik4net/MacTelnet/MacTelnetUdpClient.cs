@@ -459,6 +459,8 @@ namespace tik4net.MacTelnet
 
         string? ICliConsoleCarrier.RomonTarget => _romonTarget;
 
+        string? ICliConsoleCarrier.RelayedTo => _romonTarget;
+
         // The pump has already read and acknowledged the residue: it is dropped (ResetReadBuffer), not drained.
         bool ICliConsoleCarrier.DiscardsResidue => true;
 

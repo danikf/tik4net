@@ -23,7 +23,7 @@ namespace tik4net.WinboxCli
         {
             var carrier = newCarrier();
             var relay = target == null ? null : new WinboxRomonChannel(carrier, target, agentMac);
-            var client = new WinboxCliClient(relay ?? carrier, encoding, timeouts, transportName, TraceChannel);
+            var client = new WinboxCliClient(relay ?? carrier, encoding, timeouts, transportName, TraceChannel, target?.RomonId);
             // A direct login asks for a console without colours (+c), as every terminal login does: RouterOS strips the
             // options before checking the password, and without them it repaints every prompt and echoed keystroke in
             // colour (5.7x the bytes on 6.49.13, Docs/findings-winbox-terminal.md). Through a RoMON agent the login is

@@ -267,6 +267,8 @@ namespace tik4net.integrationtests
         [DataRow(TikConnectionType.Telnet)]
         [DataRow(TikConnectionType.Ssh)]
         [DataRow(TikConnectionType.MacTelnet)]
+        [DataRow(TikConnectionType.WinboxCli)]
+        [DataRow(TikConnectionType.WinboxCliMac)]
         public void Relay_WhenTheTargetEndsTheSession_TheAgentNeverAnswers(TikConnectionType agentTransport)
         {
             RequireTarget();
@@ -419,6 +421,8 @@ namespace tik4net.integrationtests
         [DataRow(TikConnectionType.Telnet)]
         [DataRow(TikConnectionType.Ssh)]
         [DataRow(TikConnectionType.MacTelnet)]
+        [DataRow(TikConnectionType.WinboxCli)]
+        [DataRow(TikConnectionType.WinboxCliMac)]
         public async Task Relay_OpenAsync_CancelledPartWay_LeavesNothingBehind(TikConnectionType agentTransport)
         {
             RequireTargetHost();
@@ -440,7 +444,10 @@ namespace tik4net.integrationtests
                         + string.Join(", ", open.Select(kv => kv.Value)));
                 }
                 WaitForSessions(agent, AgentUser, agentBefore);
-                WaitForRelayedSessions(target, relayedBefore);
+                // A WinBox relay's session on the target outlives the close until the agent reaps it (see the end of
+                // the test): waiting for it here would only run the 20 s out.
+                if (RelaysOverSsh(agentTransport))
+                    WaitForRelayedSessions(target, relayedBefore);
 
                 // A second open, timed: the cancel points are fractions of it. The first is slower (a cold agent),
                 // and cancel points taken from it land after most of the warm opens are done.
@@ -494,10 +501,20 @@ namespace tik4net.integrationtests
                                              + Environment.NewLine + string.Join(Environment.NewLine, log));
 
                 var agentAfter = WaitForSessions(agent, AgentUser, agentBefore);
-                var relayedAfter = WaitForRelayedSessions(target, relayedBefore);
+                var relayedAfter = RelaysOverSsh(agentTransport)
+                    ? WaitForRelayedSessions(target, relayedBefore)
+                    : RelayedSessions(target).Where(kv => !relayedBefore.Contains(kv.Key)).Select(kv => kv.Value).ToArray();
                 Assert.IsTrue(agentAfter.Length <= agentBefore,
                     "sessions left on the agent: " + string.Join(", ", agentAfter));
-                if (relayedAfter.Length > 0 && AgentIsBeforeRouterOs720(agent))
+                if (relayedAfter.Length > 0 && !RelaysOverSsh(agentTransport))
+                    // A WinBox relay's session on the target is ended by the agent, never by the client: closing the
+                    // connection only closes the socket to the agent, and the agent reaps the link later — ~150 s after
+                    // it died on a quiet agent, minutes later on a busy one (Docs/findings-romon.md §5, "Dead WinBox relay
+                    // links hold the agent's slots"). Nothing the client does ends it sooner, so the rows still here are
+                    // not the cancel's leak; what the client could leak is a session on the agent, checked above.
+                    Console.WriteLine("WinBox relay: " + relayedAfter.Length
+                        + " relayed session(s) on the target, left to the agent to reap: " + string.Join(", ", relayedAfter));
+                else if (relayedAfter.Length > 0 && AgentIsBeforeRouterOs720(agent))
                     // A cancel that lands between the target's login and its first prompt leaves a session the
                     // agent has to end, and an agent before 7.20 does not: the terminal's /quit arrives while the
                     // target's shell is not reading yet, and nothing else tells the target the relay is over.

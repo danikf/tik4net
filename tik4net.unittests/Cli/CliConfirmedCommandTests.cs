@@ -69,6 +69,7 @@ namespace tik4net.unittests.Cli
             public int SettleMs => 30;
             public int ReceiveTimeoutMs => 600;
             public string? RomonTarget => null;
+            public string? RelayedTo => null;
             public bool DiscardsResidue => false;
             public bool HasData => false;
             public string PeekResidue() => "";

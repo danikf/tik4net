@@ -583,7 +583,8 @@ namespace tik4net.Cli
             }
             catch (TikRomonRelayEndedException)
             {
-                // The agent's session ended with the relay; there is nothing left to send commands into.
+                // The relay ended — with the agent's session (/tool romon ssh) or with the target's console (WinBox relay);
+                // there is nothing left to send commands into.
                 CloseAfterAbandonedRead();
                 throw;
             }

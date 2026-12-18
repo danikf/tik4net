@@ -91,10 +91,13 @@ namespace tik4net.WinboxCli
         /// <param name="timeouts">The connection's timeouts.</param>
         /// <param name="transportName">"WinBox CLI" / "WinBox CLI MAC": named in exception texts.</param>
         /// <param name="traceChannel">The wire-trace channel (<see cref="WinboxCliSession.TraceChannel"/>).</param>
+        /// <param name="relayedTo">The RoMON target's id when <paramref name="channel"/> is a RoMON relay; null for a
+        /// direct session.</param>
         internal WinboxCliClient(IWinboxM2Channel channel, Encoding encoding, CliClientTimeouts timeouts,
-            string transportName, string traceChannel)
+            string transportName, string traceChannel, string? relayedTo = null)
         {
             _session          = channel ?? throw new ArgumentNullException(nameof(channel));
+            _relayedTo        = relayedTo;
             _transportName    = transportName;
             _traceChannel     = traceChannel;
             _encoding         = encoding ?? Encoding.UTF8;
@@ -438,8 +441,13 @@ namespace tik4net.WinboxCli
 
         private void ThrowIfTerminalClosed(string what)
         {
-            if (_terminalClosed)
-                throw Cli.CliReadTimeout.CreateClosedBeforeWrite(_transportName, ReceiveTimeoutMs, what, null);
+            if (!_terminalClosed)
+                return;
+            // Through a RoMON agent the console that closed was the target's: the relay has ended, before this command.
+            if (_relayedTo != null)
+                throw Cli.RouterOsCliLogin.RomonRelayedConsoleEnded(_transportName, _relayedTo, what, string.Empty,
+                    commandSent: false);
+            throw Cli.CliReadTimeout.CreateClosedBeforeWrite(_transportName, ReceiveTimeoutMs, what, null);
         }
 
         private void SendText(string text) => SendInput(_encoding.GetBytes(text));
@@ -463,8 +471,14 @@ namespace tik4net.WinboxCli
 
         int ICliConsoleCarrier.ReceiveTimeoutMs => ReceiveTimeoutMs;
 
-        // The WinBox relay is M2, not a CLI relay: there is no RoMON target to strip or report.
+        // The WinBox relay is M2, not a CLI relay: no "Welcome back!" and no spliced status line to look for.
         string? ICliConsoleCarrier.RomonTarget => null;
+
+        // But the console is the target's: the target ending it (a /quit typed there, a logout) ends the relay, as it does
+        // through /tool romon ssh. The agent sends no logout for the link then — only the target's Mepty.Close arrives.
+        string? ICliConsoleCarrier.RelayedTo => _relayedTo;
+
+        private readonly string? _relayedTo;
 
         // A late prompt repaint or VT100 probe answer that arrived after the previous read returned is drained, gated on
         // the channel's readiness flag. Before a command it would be mistaken for the command's completion (an early,

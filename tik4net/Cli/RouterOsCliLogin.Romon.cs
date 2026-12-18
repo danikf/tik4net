@@ -308,6 +308,31 @@ namespace tik4net.Cli
             string? command, string received)
             => RomonRelayEnded(transport, relayedTo, command, received, commandSent: true);
 
+        /// <summary>
+        /// The target's console ended under a read relayed to <paramref name="relayedTo"/> over the WinBox relay: the
+        /// target closed the terminal (a <c>/quit</c> typed there, the session logged out), which RoMON reports with no
+        /// logout for the link. The agent's session is intact, but nothing is left on the target to send commands into.
+        /// </summary>
+        /// <param name="transport">Short transport name for the message.</param>
+        /// <param name="relayedTo">The target's RoMON id.</param>
+        /// <param name="command">The command concerned, if any.</param>
+        /// <param name="received">Terminal text of the read, ANSI-stripped; empty when the end was found before a write.</param>
+        /// <param name="commandSent">Whether <paramref name="command"/> had been sent — see
+        /// <see cref="TikRomonRelayEndedException.CommandMayHaveRun"/>.</param>
+        internal static TikRomonRelayEndedException RomonRelayedConsoleEnded(string transport, string relayedTo,
+            string? command, string received, bool commandSent = true)
+        {
+            string what = string.IsNullOrEmpty(command) ? "the last request" : "'" + command!.Trim() + "'";
+            return new TikRomonRelayEndedException(
+                transport + ": the RoMON relay to " + relayedTo + " ended — the target closed its console (the session was "
+                + "logged out there, or the target rebooted). "
+                + (commandSent
+                    ? what + " was running, and may have taken effect on the target."
+                    : "It ended before " + what + " was sent; the command did not run.")
+                + " Nothing ran on the agent. Open a new connection to continue.",
+                commandSent, received.Length == 0 ? null : received);
+        }
+
         private static TikRomonRelayEndedException RomonRelayEnded(string transport, string relayedTo, string? command,
             string received, bool commandSent)
         {
