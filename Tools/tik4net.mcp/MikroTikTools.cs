@@ -589,6 +589,8 @@ public sealed class MikroTikTools
         "ipv6, mac, version, platform, boardName, uptime, softwareId (the RouterOS software id, which licensing " +
         "names the device by) and interfaceName (the router's own interface the announcement left by) — mac is what " +
         "the MAC-layer transports (MacTelnet, WinboxCliMac, WinboxNativeMac) need. " +
+        "A router heard through several of its interfaces is listed once per interface (same softwareId, " +
+        "different mac and interfaceName). " +
         "IMPORTANT: zero rows almost always means the HOST firewall is dropping the inbound UDP 5678 " +
         "broadcast, not that no router is present — it fails silently and looks identical to an empty " +
         "segment. A router on a different subnet is also invisible: MNDP does not cross a router.")]

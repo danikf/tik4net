@@ -137,6 +137,33 @@ namespace tik4net.unittests
         }
 
         [TestMethod]
+        public void FindMacByHost_OneRouterAnnouncingFromTwoInterfaces_NamesOneOfItsMacs()
+        {
+            // A router announces from every interface with that interface's MAC: one router, two MACs, one IP.
+            using (Announce(Announcement(Mac(0x01), "probe", "ether1"), Announcement(Mac(0x02), "probe", "ether2")))
+                CollectionAssert.Contains(new[] { "AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02" },
+                    MndpHelper.FindMacByHost(AnnouncedIPv4.ToString(), Window));
+        }
+
+        [TestMethod]
+        public void FindMacByHost_RefusesTwoClonesBootedApart()
+        {
+            // A cloned VM keeps the software id and the identity; the boot time is what tells the two apart.
+            using (Announce(Announcement(Mac(0x01), "probe", "ether1", uptimeSeconds: 3600),
+                            Announcement(Mac(0x02), "probe", "ether1", uptimeSeconds: 7200)))
+                Assert.IsNull(MndpHelper.FindMacByHost(AnnouncedIPv4.ToString(), Window));
+        }
+
+        [TestMethod]
+        public void FindMacByHost_RefusesTwoMacsWithoutASoftwareId()
+        {
+            // No software id, no evidence that the two MACs are one router.
+            using (Announce(Announcement(Mac(0x01), "probe", "ether1", softwareId: ""),
+                            Announcement(Mac(0x02), "probe", "ether2", softwareId: "")))
+                Assert.IsNull(MndpHelper.FindMacByHost(AnnouncedIPv4.ToString(), Window));
+        }
+
+        [TestMethod]
         public void Discover_WithoutAnEncoding_ThrowsBeforeListening()
         {
             Assert.ThrowsException<ArgumentNullException>(() => MndpHelper.Discover(Window, null));
@@ -185,16 +212,17 @@ namespace tik4net.unittests
 
         private static byte[] Announcement() => Announcement(Mac(0xFF), "fake-router");
 
-        private static byte[] Announcement(byte[] mac, string identity) => Packet(
+        private static byte[] Announcement(byte[] mac, string identity, string interfaceName = "ether1",
+                                           uint uptimeSeconds = 3600, string softwareId = "ABCD-1234") => Packet(
             Tlv(1, mac),
             Tlv(5, Latin1.GetBytes(identity)),
             Tlv(7, Latin1.GetBytes("7.24")),
             Tlv(8, Latin1.GetBytes("MikroTik")),
-            Tlv(10, BitConverter.GetBytes((uint)3600)),
-            Tlv(11, Latin1.GetBytes("ABCD-1234")),
+            Tlv(10, BitConverter.GetBytes(uptimeSeconds)),
+            Tlv(11, Latin1.GetBytes(softwareId)),
             Tlv(12, Latin1.GetBytes("CHR")),
             Tlv(14, new byte[] { 0x01 }),
-            Tlv(16, Latin1.GetBytes("ether1")),
+            Tlv(16, Latin1.GetBytes(interfaceName)),
             Tlv(17, AnnouncedIPv4.GetAddressBytes()));
 
         private static byte[] Packet(params byte[][] tlvs)

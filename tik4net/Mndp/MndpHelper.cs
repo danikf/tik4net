@@ -40,17 +40,61 @@ namespace tik4net.Mndp
         /// (factory-default ones all announce <c>192.168.88.1</c>), and a MAC-layer session opened to whichever
         /// answered first could write to the wrong router. When two do, the answer is <c>null</c>: name the router by
         /// its MAC instead. Setting <see cref="ITikMacLayerConnection.RouterMac"/> skips the lookup altogether.</para>
+        /// <para>One router can announce the address with several MACs: it announces from every interface, each with
+        /// its own MAC (the ports of a bridge, heard by a client on two adapters). Announcements are taken for one
+        /// router when they carry the same software ID, identity and board name and the same boot time (the time
+        /// received less the uptime, within a few seconds — a cloned VM keeps the first three, not its boot time). Then
+        /// the MAC of the first announcement heard is the answer. Without a software ID or an uptime there is nothing
+        /// to tell one router from two, and the answer is <c>null</c>.</para>
         /// </remarks>
         public static string? FindMacByHost(string host, TimeSpan? timeout = null)
         {
             var effectiveTimeout = timeout ?? TimeSpan.FromSeconds(5);
             var encoding = Encoding.GetEncoding("iso-8859-1");
-            var macs = Discover(effectiveTimeout, encoding, stopWhenFirstFound: false)
-                .Where(r => r.IPv4?.ToString() == host)
-                .Select(r => r.Mac)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            return macs.Count == 1 ? macs[0] : null;
+            return FindMacByHostInternal(host, Listen(effectiveTimeout, encoding, stopWhenFirstFound: false));
+        }
+
+        /// <summary>The MAC of the one router announcing <paramref name="host"/> among <paramref name="heard"/>; see <see cref="FindMacByHost"/>.</summary>
+        internal static string? FindMacByHostInternal(string host, IReadOnlyList<HeardAnnouncement> heard)
+        {
+            var onHost = heard.Where(h => h.Router.IPv4?.ToString() == host).ToList();
+            if (onHost.Count == 0) return null;
+
+            var first = onHost[0];
+            return onHost.All(h => IsSameRouter(first, h)) ? first.Router.Mac : null;
+        }
+
+        // How far apart two announcements' boot times (received less uptime) may lie and still be one router: the uptime
+        // is whole seconds, and the router sends from each interface at its own moment.
+        private static readonly TimeSpan BootTimeTolerance = TimeSpan.FromSeconds(5);
+
+        private static bool IsSameRouter(HeardAnnouncement a, HeardAnnouncement b)
+        {
+            if (string.Equals(a.Router.Mac, b.Router.Mac, StringComparison.OrdinalIgnoreCase)) return true;
+
+            TikInstanceDescriptor x = a.Router, y = b.Router;
+            if (string.IsNullOrEmpty(x.SoftwareId) || x.Uptime == TimeSpan.Zero || y.Uptime == TimeSpan.Zero) return false;
+
+            return string.Equals(x.SoftwareId, y.SoftwareId, StringComparison.Ordinal)
+                && string.Equals(x.Identity, y.Identity, StringComparison.Ordinal)
+                && string.Equals(x.BoardName, y.BoardName, StringComparison.Ordinal)
+                && (a.BootedUtc - b.BootedUtc).Duration() <= BootTimeTolerance;
+        }
+
+        /// <summary>An announcement and when it was received.</summary>
+        internal readonly struct HeardAnnouncement
+        {
+            internal HeardAnnouncement(TikInstanceDescriptor router, DateTime receivedUtc)
+            {
+                Router = router;
+                ReceivedUtc = receivedUtc;
+            }
+
+            internal TikInstanceDescriptor Router { get; }
+            internal DateTime ReceivedUtc { get; }
+
+            /// <summary>When the router booted, as the announcement's uptime places it.</summary>
+            internal DateTime BootedUtc => ReceivedUtc - Router.Uptime;
         }
 
         /// <summary>
@@ -93,7 +137,10 @@ namespace tik4net.Mndp
         /// <remarks>
         /// <para>Solicits once a second for <paramref name="timeout"/> and collects every router that answers, one
         /// result per MAC; with <paramref name="stopWhenFirstFound"/>, returns at the first one. Routers that share an
-        /// IP address (factory-default ones all announce <c>192.168.88.1</c>) are each returned.</para>
+        /// IP address (factory-default ones all announce <c>192.168.88.1</c>) are each returned. A router announces
+        /// from every interface with that interface's MAC, so one the client hears through several interfaces is
+        /// returned once per interface (<see cref="TikInstanceDescriptor.InterfaceName"/> differs; the
+        /// <see cref="TikInstanceDescriptor.SoftwareId"/> is the same).</para>
         /// <para>Answers are received on the calling thread, between solicitations, so a discovery does not depend on
         /// the thread pool — a receiver queued to a busy pool would not start before the window is over. The MNDP port is bound shared, so two discoveries can run at once (in this process or
         /// another): RouterOS broadcasts its answers, and every socket bound to the port receives them. A packet that
@@ -104,7 +151,16 @@ namespace tik4net.Mndp
         public static IEnumerable<TikInstanceDescriptor> Discover(TimeSpan timeout, Encoding encoding, bool stopWhenFirstFound = false)
         {
             Guard.ArgumentNotNull(encoding, nameof(encoding));
-            var result = new List<TikInstanceDescriptor>();
+            return DiscoverInternal(timeout, encoding, stopWhenFirstFound);
+        }
+
+        private static List<TikInstanceDescriptor> DiscoverInternal(TimeSpan timeout, Encoding encoding, bool stopWhenFirstFound)
+            => Listen(timeout, encoding, stopWhenFirstFound).Select(h => h.Router).ToList();
+
+        // One announcement per MAC, the first heard, with when it was received.
+        private static List<HeardAnnouncement> Listen(TimeSpan timeout, Encoding encoding, bool stopWhenFirstFound)
+        {
+            var result = new List<HeardAnnouncement>();
 
             using (var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { EnableBroadcast = true })
             {
@@ -134,8 +190,8 @@ namespace tik4net.Mndp
 
                     if (!TryParseResponsePacket(buffer, length, encoding, out var routerDescriptor))
                         continue;
-                    if (!result.Any(r => string.Equals(r.Mac, routerDescriptor.Mac, StringComparison.Ordinal)))
-                        result.Add(routerDescriptor);
+                    if (!result.Any(r => string.Equals(r.Router.Mac, routerDescriptor.Mac, StringComparison.Ordinal)))
+                        result.Add(new HeardAnnouncement(routerDescriptor, DateTime.UtcNow));
                     if (stopWhenFirstFound)
                         break;
                 }
