@@ -1,23 +1,36 @@
 // The /interface branch of the TikLink tree (ARCHITECTURE rule 13). Hand-maintained; LinkTreeTests holds it to the entities'
 // [TikEntity] attributes and Docs/link-tree.md records it.
 
-using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Threading;
 using System.Threading.Tasks;
-using tik4net.Objects;
-using tik4net.Objects.Interface;
+using System.Threading;
+using System;
 using tik4net.Objects.Interface.Bridge;
+using tik4net.Objects.Interface.Dot1x;
 using tik4net.Objects.Interface.Ethernet;
 using tik4net.Objects.Interface.Tunnel;
 using tik4net.Objects.Interface.Vpn;
 using tik4net.Objects.Interface.Wifi;
 using tik4net.Objects.Interface.Wireless;
+using tik4net.Objects.Interface;
 using tik4net.Objects.Wireguard;
+using tik4net.Objects;
 
 namespace tik4net.Link
 {
+    /// <summary>The <c>/interface/dot1x</c> menu of the TikLink tree.</summary>
+    public sealed class TikLinkInterfaceDot1xMenu : TikLinkMenu
+    {
+        /// <summary>The menu over <paramref name="connection"/>.</summary>
+        /// <param name="connection">The connection the menu's children send their commands over.</param>
+        /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
+        public TikLinkInterfaceDot1xMenu(ITikConnection connection)
+            : base(connection)
+        {
+        }
+    }
+
     /// <summary>The <c>/interface</c> branch of the TikLink tree.</summary>
     public static class TikLinkInterfaceExtensions
     {
@@ -39,8 +52,14 @@ namespace tik4net.Link
             /// <summary>The <c>/interface/bridge</c> menu, rows of <see cref="InterfaceBridge"/>.</summary>
             public TikLinkList<InterfaceBridge> Bridge => new(interfaceMenu.InnerConnection);
 
+            /// <summary>The <c>/interface/dot1x</c> menu.</summary>
+            public TikLinkInterfaceDot1xMenu Dot1x => new(interfaceMenu.InnerConnection);
+
             /// <summary>The <c>/interface/eoip</c> menu, rows of <see cref="InterfaceEoip"/>.</summary>
             public TikLinkList<InterfaceEoip> Eoip => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/eoipv6</c> menu, rows of <see cref="InterfaceEoipv6"/>.</summary>
+            public TikLinkList<InterfaceEoipv6> Eoipv6 => new(interfaceMenu.InnerConnection);
 
             /// <summary>The <c>/interface/ethernet</c> menu, rows of <see cref="InterfaceEthernet"/>.</summary>
             public TikLinkSettableList<InterfaceEthernet> Ethernet => new(interfaceMenu.InnerConnection);
@@ -48,8 +67,18 @@ namespace tik4net.Link
             /// <summary>The <c>/interface/gre</c> menu, rows of <see cref="InterfaceGre"/>.</summary>
             public TikLinkList<InterfaceGre> Gre => new(interfaceMenu.InnerConnection);
 
+            /// <summary>The <c>/interface/gre6</c> menu, rows of <see cref="InterfaceGre6"/>.</summary>
+            public TikLinkList<InterfaceGre6> Gre6 => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/6to4</c> menu, rows of <see cref="Interface6to4"/>. Named after the class: a C# name cannot
+            /// start with a digit.</summary>
+            public TikLinkList<Interface6to4> Interface6to4 => new(interfaceMenu.InnerConnection);
+
             /// <summary>The <c>/interface/ipip</c> menu, rows of <see cref="InterfaceIpip"/>.</summary>
             public TikLinkList<InterfaceIpip> Ipip => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/ipipv6</c> menu, rows of <see cref="InterfaceIpipv6"/>.</summary>
+            public TikLinkList<InterfaceIpipv6> Ipipv6 => new(interfaceMenu.InnerConnection);
 
             /// <summary>The <c>/interface/l2tp-client</c> menu, rows of <see cref="L2tpClient"/>.</summary>
             public TikLinkList<L2tpClient> L2tpClient => new(interfaceMenu.InnerConnection);
@@ -62,6 +91,12 @@ namespace tik4net.Link
 
             /// <summary>The <c>/interface/lte</c> menu, rows of <see cref="InterfaceLte"/>.</summary>
             public TikLinkList<InterfaceLte> Lte => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/macsec</c> menu, rows of <see cref="InterfaceMacsec"/>.</summary>
+            public TikLinkList<InterfaceMacsec> Macsec => new(interfaceMenu.InnerConnection);
+
+            /// <summary>The <c>/interface/macvlan</c> menu, rows of <see cref="InterfaceMacvlan"/>.</summary>
+            public TikLinkList<InterfaceMacvlan> Macvlan => new(interfaceMenu.InnerConnection);
 
             /// <summary>The <c>/interface/monitor-traffic</c> command; a result row is <see cref="InterfaceMonitorTraffic"/>.</summary>
             public TikLinkCommand<InterfaceMonitorTraffic> MonitorTraffic => new(interfaceMenu.InnerConnection);
@@ -90,6 +125,9 @@ namespace tik4net.Link
             /// <summary>The <c>/interface/sstp-server</c> menu, rows of <see cref="InterfaceSstpServer"/>.</summary>
             public TikLinkList<InterfaceSstpServer> SstpServer => new(interfaceMenu.InnerConnection);
 
+            /// <summary>The <c>/interface/veth</c> menu, rows of <see cref="InterfaceVeth"/>.</summary>
+            public TikLinkList<InterfaceVeth> Veth => new(interfaceMenu.InnerConnection);
+
             /// <summary>The <c>/interface/vlan</c> menu, rows of <see cref="InterfaceVlan"/>.</summary>
             public TikLinkList<InterfaceVlan> Vlan => new(interfaceMenu.InnerConnection);
 
@@ -107,6 +145,7 @@ namespace tik4net.Link
 
             /// <summary>The <c>/interface/wireless</c> menu, rows of <see cref="InterfaceWireless"/>.</summary>
             public TikLinkList<InterfaceWireless> Wireless => new(interfaceMenu.InnerConnection);
+
         }
 
         /// <summary>The children of <c>/interface/bridge</c>.</summary>
@@ -115,6 +154,15 @@ namespace tik4net.Link
         {
             /// <summary>The <c>/interface/bridge/filter</c> menu, rows of <see cref="BridgeFilter"/>.</summary>
             public TikLinkOrderedList<BridgeFilter> Filter => new(bridge.InnerConnection);
+
+            /// <summary>The <c>/interface/bridge/host</c> menu, rows of <see cref="BridgeHost"/>.</summary>
+            public TikLinkList<BridgeHost> Host => new(bridge.InnerConnection);
+
+            /// <summary>The <c>/interface/bridge/mdb</c> menu, rows of <see cref="BridgeMdb"/>.</summary>
+            public TikLinkList<BridgeMdb> Mdb => new(bridge.InnerConnection);
+
+            /// <summary>The <c>/interface/bridge/msti</c> menu, rows of <see cref="BridgeMsti"/>.</summary>
+            public TikLinkList<BridgeMsti> Msti => new(bridge.InnerConnection);
 
             /// <summary>The <c>/interface/bridge/nat</c> menu, rows of <see cref="BridgeNat"/>.</summary>
             public TikLinkOrderedList<BridgeNat> Nat => new(bridge.InnerConnection);
@@ -127,6 +175,7 @@ namespace tik4net.Link
 
             /// <summary>The <c>/interface/bridge/vlan</c> menu, rows of <see cref="BridgeVlan"/>.</summary>
             public TikLinkList<BridgeVlan> Vlan => new(bridge.InnerConnection);
+
         }
 
         /// <summary>The children of <c>/interface/ethernet</c>.</summary>
@@ -341,6 +390,39 @@ namespace tik4net.Link
             public IAsyncEnumerable<InterfacePppoeClientMonitor> StreamAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
                 => pppoeMonitor.InnerConnection.InterfacePppoeClientMonitorStreamAsync(interfaceName, cancellationToken);
 #endif
+        }
+
+        /// <summary>The children of <c>/interface/dot1x</c>.</summary>
+        /// <param name="dot1x">The parent node.</param>
+        extension(TikLinkInterfaceDot1xMenu dot1x)
+        {
+            /// <summary>The <c>/interface/dot1x/client</c> menu, rows of <see cref="Dot1xClient"/>.</summary>
+            public TikLinkList<Dot1xClient> Client => new(dot1x.InnerConnection);
+
+            /// <summary>The <c>/interface/dot1x/server</c> menu, rows of <see cref="Dot1xServer"/>.</summary>
+            public TikLinkList<Dot1xServer> Server => new(dot1x.InnerConnection);
+
+        }
+
+        /// <summary>The children of <c>/interface/dot1x/server</c>.</summary>
+        /// <param name="server">The parent node.</param>
+        extension(TikLinkList<Dot1xServer> server)
+        {
+            /// <summary>The <c>/interface/dot1x/server/active</c> menu, rows of <see cref="Dot1xServerActive"/>.</summary>
+            public TikLinkDeletableList<Dot1xServerActive> Active => new(server.InnerConnection);
+
+            /// <summary>The <c>/interface/dot1x/server/state</c> menu, rows of <see cref="Dot1xServerState"/>.</summary>
+            public TikLinkReadOnlyList<Dot1xServerState> State => new(server.InnerConnection);
+
+        }
+
+        /// <summary>The children of <c>/interface/macsec</c>.</summary>
+        /// <param name="macsec">The parent node.</param>
+        extension(TikLinkList<InterfaceMacsec> macsec)
+        {
+            /// <summary>The <c>/interface/macsec/profile</c> menu, rows of <see cref="InterfaceMacsecProfile"/>.</summary>
+            public TikLinkList<InterfaceMacsecProfile> Profile => new(macsec.InnerConnection);
+
         }
     }
 }

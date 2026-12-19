@@ -97,6 +97,9 @@ namespace tik4net.Link
             /// <summary>The <c>/tool/romon</c> settings, <see cref="ToolRomon"/>.</summary>
             public TikLinkSingleton<ToolRomon> Romon => new(tool.InnerConnection);
 
+            /// <summary>The <c>/tool/sms</c> settings, <see cref="ToolSms"/>.</summary>
+            public TikLinkSingleton<ToolSms> Sms => new(tool.InnerConnection);
+
             /// <summary>The <c>/tool/torch</c> command; a result row is <see cref="ToolTorch"/>.</summary>
             public TikLinkCommand<ToolTorch> Torch => new(tool.InnerConnection);
 
@@ -105,6 +108,7 @@ namespace tik4net.Link
 
             /// <summary>The <c>/tool/wol</c> command: sends a Wake-on-LAN magic packet.</summary>
             public TikLinkToolWolCommand Wol => new(tool.InnerConnection);
+
         }
 
         /// <summary>The children of <c>/tool/graphing</c>.</summary>
@@ -336,6 +340,15 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public Task<IList<ToolRomonPing>> ExecuteAsync(string romonId, int count = 4, CancellationToken cancellationToken = default(CancellationToken))
                 => romonPing.InnerConnection.RomonPingAsync(romonId, count, cancellationToken);
+        }
+
+        /// <summary>The children of <c>/tool/sms</c>.</summary>
+        /// <param name="sms">The parent node.</param>
+        extension(TikLinkSingleton<ToolSms> sms)
+        {
+            /// <summary>The <c>/tool/sms/inbox</c> menu, rows of <see cref="ToolSmsInbox"/>.</summary>
+            public TikLinkDeletableList<ToolSmsInbox> Inbox => new(sms.InnerConnection);
+
         }
     }
 }

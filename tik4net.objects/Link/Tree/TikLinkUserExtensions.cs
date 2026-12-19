@@ -20,8 +20,18 @@ namespace tik4net.Link
         /// <param name="user">The parent node.</param>
         extension(TikLinkList<User> user)
         {
+            /// <summary>The <c>/user/aaa</c> settings, <see cref="UserAaa"/>.</summary>
+            public TikLinkSingleton<UserAaa> Aaa => new(user.InnerConnection);
+
             /// <summary>The <c>/user/group</c> menu, rows of <see cref="UserGroup"/>.</summary>
             public TikLinkList<UserGroup> Group => new(user.InnerConnection);
+
+            /// <summary>The <c>/user/settings</c> settings, <see cref="UserSettings"/>.</summary>
+            public TikLinkSingleton<UserSettings> Settings => new(user.InnerConnection);
+
+            /// <summary>The <c>/user/ssh-keys</c> menu, rows of <see cref="UserSshKey"/>.</summary>
+            public TikLinkList<UserSshKey> SshKeys => new(user.InnerConnection);
+
         }
     }
 }

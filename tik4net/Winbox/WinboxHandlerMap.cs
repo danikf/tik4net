@@ -63,6 +63,18 @@ namespace tik4net.Winbox
             ["/ip/accounting/uncounted"] =
                 "WinBox's IP Accounting window shows the settings and the snapshot, not the uncounted counters — " +
                 "there is no window for them, so there is nothing to read over M2",
+
+            // Measured on 7.25.3: the MACsec interface is a tab of the interface table, and its profiles have no
+            // window in any catalog plugin.
+            ["/interface/macsec/profile"] =
+                "WinBox has no window for MACsec profiles (7.25.3 catalog) — there is nothing to read over M2",
+            // The routing statistics are CLI/API only: no catalog plugin of 7.25.3 or 7.21.5 has a window for them.
+            ["/routing/stats/process"] =
+                "WinBox has no window for the routing process statistics — there is nothing to read over M2",
+            ["/routing/stats/memory"] =
+                "WinBox has no window for the routing memory statistics — there is nothing to read over M2",
+            ["/routing/stats/origin"] =
+                "WinBox has no window for the routing origin statistics — there is nothing to read over M2",
         };
 
         // Shipped text alias: apiPath → menu-label path (a key of the live .jg-derived map). Used when the
@@ -316,6 +328,49 @@ namespace tik4net.Winbox
             ["/user/aaa"]                    = "/system/users/login-authentication-&-accounting", // singleton
             ["/user/ssh-keys"]               = "/system/users/ssh-keys",
             ["/user/ssh-keys/private"]       = "/system/users/ssh-private-keys",
+            ["/user/settings"]               = "/system/users/user-settings",       // singleton
+            // ── 5.1 entities: IPv6, tunnels, dot1x, IoT, Kid Control, TFTP, User Manager, SMS ──
+            // Measured on 7.25.3 (and 6.49.21, 7.21.5 where the menu exists) against the router's own catalog.
+            ["/ipv6/address"]                = "/ipv6/addresses/ipv6-address",
+            ["/ipv6/neighbor"]               = "/ipv6/neighbors/ipv6-neighbor",
+            ["/ipv6/pool"]                   = "/ipv6/pool/ipv6-pool",
+            ["/ipv6/pool/used"]              = "/ipv6/pool/ipv6-pool-prefix",
+            ["/ipv6/settings"]               = "/ipv6/settings/ipv6-settings",      // singleton
+            ["/ipv6/dhcp-client"]            = "/ipv6/dhcpv6-client/dhcpv6-client",
+            ["/ipv6/dhcp-relay"]             = "/ipv6/dhcpv6-relay/dhcp-relay",
+            ["/ipv6/dhcp-server"]            = "/ipv6/dhcpv6-server/dhcpv6-server",
+            ["/ipv6/dhcp-server/binding"]    = "/ipv6/dhcpv6-server/dhcpv6-binding",
+            ["/ipv6/dhcp-server/option"]     = "/ipv6/dhcpv6-server/dhcpv6-option",
+            ["/ipv6/nd"]                     = "/ipv6/nd/nd",
+            ["/ipv6/nd/prefix"]              = "/ipv6/nd/ipv6-nd-prefix",
+            ["/ipv6/nd/prefix/default"]      = "/ipv6/nd/ipv6-nd-prefix-defaults",  // singleton
+            ["/ipv6/firewall/filter"]        = "/ipv6/firewall/firewall-rule",
+            ["/ipv6/firewall/mangle"]        = "/ipv6/firewall/mangle-rule",
+            ["/ipv6/firewall/nat"]           = "/ipv6/firewall/nat-rule",
+            ["/ipv6/firewall/raw"]           = "/ipv6/firewall/raw-rule",
+            ["/ipv6/firewall/address-list"]  = "/ipv6/firewall/firewall-ipv6-address-list",
+            ["/ipv6/firewall/connection"]    = "/ipv6/firewall/ipv6-connection",
+            // The IPv6 tunnels sit in WinBox's '6to4' and 'GRE6' tabs of the generic interface table.
+            ["/interface/6to4"]              = "/6to4/6to4-tunnel",
+            ["/interface/eoipv6"]            = "/6to4/eoipv6-tunnel",
+            ["/interface/ipipv6"]            = "/6to4/ipipv6-tunnel",
+            ["/interface/gre6"]              = "/gre6/gre6-tunnel",
+            ["/interface/macsec"]            = "/interfaces/macsec",
+            ["/interface/dot1x/client"]      = "/dot1x/dot1x-client",
+            ["/interface/dot1x/server"]      = "/dot1x/dot1x-server",
+            ["/interface/dot1x/server/active"] = "/dot1x/dot1x-interface",          // window title 'Active'
+            ["/interface/dot1x/server/state"] = "/dot1x/state",
+            ["/ip/dhcp-server/matcher"]      = "/ip/dhcp-server/dhcp-option-matcher",
+            ["/ip/kid-control"]              = "/ip/kid-control/kid",
+            ["/ip/kid-control/device"]       = "/ip/kid-control/kid-control-device",
+            ["/ip/tftp"]                     = "/ip/tftp/tftp",
+            ["/ip/tftp/settings"]            = "/ip/tftp/tftp-settings",            // singleton
+            ["/iot/mqtt/brokers"]            = "/iot/mqtt/broker",
+            ["/routing/bgp/vpn"]             = "/routing/bgp/bgp-vpn",
+            ["/tool/sms"]                    = "/tools/sms/sms-settings",           // singleton
+            ["/tool/sms/inbox"]              = "/tools/sms/sms-message",
+            ["/user-manager"]                = "/user-manager/settings",            // singleton
+            ["/user-manager/user/group"]     = "/user-manager/user-group",
             ["/certificate"]                 = "/system/certificates/certificate",
             ["/certificate/settings"]        = "/system/certificates/certificate-settings", // singleton
             ["/certificate/crl"]             = "/system/certificates/crl",
@@ -455,6 +510,12 @@ namespace tik4net.Winbox
             // 'Route List' → 'Route' on [44,1], IPv4 only; IPv6 routes have their own window on [44,12].
             ["/ip/route"]   = new[] { "/ip/routes/route" },
             ["/ipv6/route"] = new[] { "/ipv6/routes/ipv6-route" },
+            // RouterOS 7.21 and 6.x name the DHCPv6 menus 'DHCP Client' / 'DHCP Relay' / 'DHCP Server'; 7.22 'DHCPv6 …'.
+            ["/ipv6/dhcp-client"]            = new[] { "/ipv6/dhcp-client/dhcpv6-client" },
+            ["/ipv6/dhcp-relay"]             = new[] { "/ipv6/dhcp-relay/dhcp-relay" },
+            ["/ipv6/dhcp-server"]            = new[] { "/ipv6/dhcp-server/dhcpv6-server" },
+            ["/ipv6/dhcp-server/binding"]    = new[] { "/ipv6/dhcp-server/dhcpv6-binding" },
+            ["/ipv6/dhcp-server/option"]     = new[] { "/ipv6/dhcp-server/dhcpv6-option" },
 
             // CAPsMAN is a top-level menu on 6.x, not a submenu of Wireless; the window names are the same, the
             // interface list included (subtype 61 of the generic interface table on both).

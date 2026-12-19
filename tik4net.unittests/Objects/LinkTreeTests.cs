@@ -30,6 +30,9 @@ namespace tik4net.unittests.Objects
         {
             // RouterOS 7 has /tool/ping and /ping, but RouterOS 6 only /ping, so the entity keeps sending /ping.
             [typeof(ToolPing)] = "/tool/ping",
+            // /interface/6to4: a C# name cannot start with a digit, so the node is named after the class
+            // (maintainer, 2026-12-19). The node still sends /interface/6to4 — it is the entity's path.
+            [typeof(tik4net.Objects.Interface.Tunnel.Interface6to4)] = "/interface/interface6to4",
         };
 
         /// <summary>RouterOS 7 entities not in the tree yet. Must be empty at the 5.1 tag.</summary>

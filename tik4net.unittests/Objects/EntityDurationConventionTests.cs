@@ -89,6 +89,9 @@ namespace tik4net.unittests.Objects
                 ["IpsecInstalledSa"] = new[] { "add-lifetime" },
                 // A comma-separated LIST of intervals ('30m,10m,5m'), not one duration.
                 ["HotspotUserProfile"] = new[] { "advertise-interval" },
+                // 'disabled', 'hourly', 'daily', 'weekly', 'monthly' or an interval: mostly words, which a
+                // TikDuration would read Unparsed (7.25.3 completion offers the five words).
+                ["UserManagerLimitation"] = new[] { "reset-counters-interval" },
 
                 // Measured: an OpenVPN server reports keepalive-timeout=60 — a bare integer of seconds —
                 // and REFUSES '75s' with 'input does not match any value'. The name is the whole trap: the

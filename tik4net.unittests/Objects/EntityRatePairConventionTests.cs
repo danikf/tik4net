@@ -94,6 +94,21 @@ namespace tik4net.unittests.Objects
                 ["FirewallRaw"] = new[] { "limit", "dst-limit" },
                 ["FirewallMangle"] = new[] { "limit", "dst-limit", "connection-rate", "connection-limit" },
                 ["FirewallNat"] = new[] { "limit", "dst-limit", "connection-rate", "connection-limit" },
+                // The IPv6 firewall takes the IPv4 firewall's matchers in the same spelling.
+                ["Ipv6FirewallFilter"] = new[] { "limit", "dst-limit", "connection-rate", "connection-limit" },
+                ["Ipv6FirewallRaw"] = new[] { "limit", "dst-limit" },
+                ["Ipv6FirewallMangle"] = new[] { "limit", "dst-limit", "connection-rate", "connection-limit" },
+                ["Ipv6FirewallNat"] = new[] { "limit", "dst-limit", "connection-rate", "connection-limit" },
+                // A DHCPv6 binding's rate-limit is the DHCPv4 lease's packed six-value string.
+                ["Ipv6DhcpServerBinding"] = new[] { "rate-limit" },
+                // One direction's current rate each, not a pair: the connection table has one field per direction.
+                ["Ipv6FirewallConnection"] = new[] { "orig-rate", "repl-rate" },
+                // One device's current rate per direction, two fields, as the connection table.
+                ["IpKidControlDevice"] = new[] { "rate-down", "rate-up" },
+                // A route count ('input.limit-process-routes'), a link speed and a script count or 'off'.
+                ["BgpSession"] = new[] { "input.limit-process-routes" },
+                ["Disk"] = new[] { "interface-speed" },
+                ["MqttBroker"] = new[] { "parallel-scripts-limit" },
 
                 // ── A duration, caught here only because its name contains 'limit' ─────────────────
                 // trial-uptime-limit and HotspotUser.limit-uptime used to sit here too; both are now

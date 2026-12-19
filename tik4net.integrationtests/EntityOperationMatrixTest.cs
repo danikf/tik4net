@@ -497,10 +497,16 @@ namespace tik4net.integrationtests
         /// item</i>, while 7.24.4 does not list either (<c>bad command name add</c> / <c>set</c>). The entity
         /// declares what works on both.
         /// </para>
+        /// <para>
+        /// <c>/interface/dot1x/server/active</c> and <c>/user-manager/session</c> list <c>add</c> and nothing to add:
+        /// the completion after <c>add </c> offers only <c>copy-from</c>. On 7.25.3 the first answers the same supout-file
+        /// error, the second <i>"failure: invalid user ID"</i>, and neither creates a row. Both entities declare
+        /// <see cref="TikEntityOperations.Remove"/>.
+        /// </para>
         /// </remarks>
         private static bool IsListedButBroken(string path, string verb)
-            => (path == "/ip/ipsec/active-peers" || path == "/ip/hotspot/active")
-               && (verb == "add" || verb == "set");
+            => ((path == "/ip/ipsec/active-peers" || path == "/ip/hotspot/active") && (verb == "add" || verb == "set"))
+               || ((path == "/interface/dot1x/server/active" || path == "/user-manager/session") && verb == "add");
 
         /// <summary>
         /// A verb a declaration names that RouterOS 6 does not have. One entity declares one verb set, and it

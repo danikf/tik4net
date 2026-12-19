@@ -27,6 +27,12 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 |---|---|---|
 | `/certificate` | `Link.Certificate` | `TikLinkList<Certificate>` |
 
+## Link.Disk
+
+| Router path | Property | Node |
+|---|---|---|
+| `/disk` | `Link.Disk` | `TikLinkList<Disk>` |
+
 ## Link.Execute
 
 | Router path | Property | Node |
@@ -47,21 +53,36 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | `/interface/bonding` | `Link.Interface.Bonding` | `TikLinkList<InterfaceBonding>` |
 | `/interface/bridge` | `Link.Interface.Bridge` | `TikLinkList<InterfaceBridge>` |
 | `/interface/bridge/filter` | `Link.Interface.Bridge.Filter` | `TikLinkOrderedList<BridgeFilter>` |
+| `/interface/bridge/host` | `Link.Interface.Bridge.Host` | `TikLinkList<BridgeHost>` |
+| `/interface/bridge/mdb` | `Link.Interface.Bridge.Mdb` | `TikLinkList<BridgeMdb>` |
+| `/interface/bridge/msti` | `Link.Interface.Bridge.Msti` | `TikLinkList<BridgeMsti>` |
 | `/interface/bridge/nat` | `Link.Interface.Bridge.Nat` | `TikLinkOrderedList<BridgeNat>` |
 | `/interface/bridge/port` | `Link.Interface.Bridge.Port` | `TikLinkOrderedList<BridgePort>` |
 | `/interface/bridge/settings` | `Link.Interface.Bridge.Settings` | `TikLinkSingleton<BridgeSettings>` |
 | `/interface/bridge/vlan` | `Link.Interface.Bridge.Vlan` | `TikLinkList<BridgeVlan>` |
+| `/interface/dot1x` | `Link.Interface.Dot1x` | `TikLinkInterfaceDot1xMenu` |
+| `/interface/dot1x/client` | `Link.Interface.Dot1x.Client` | `TikLinkList<Dot1xClient>` |
+| `/interface/dot1x/server` | `Link.Interface.Dot1x.Server` | `TikLinkList<Dot1xServer>` |
+| `/interface/dot1x/server/active` | `Link.Interface.Dot1x.Server.Active` | `TikLinkDeletableList<Dot1xServerActive>` |
+| `/interface/dot1x/server/state` | `Link.Interface.Dot1x.Server.State` | `TikLinkReadOnlyList<Dot1xServerState>` |
 | `/interface/eoip` | `Link.Interface.Eoip` | `TikLinkList<InterfaceEoip>` |
+| `/interface/eoipv6` | `Link.Interface.Eoipv6` | `TikLinkList<InterfaceEoipv6>` |
 | `/interface/ethernet` | `Link.Interface.Ethernet` | `TikLinkSettableList<InterfaceEthernet>` |
 | `/interface/ethernet/monitor` | `Link.Interface.Ethernet.Monitor` | `TikLinkCommand<EthernetMonitor>` |
 | `/interface/gre` | `Link.Interface.Gre` | `TikLinkList<InterfaceGre>` |
+| `/interface/gre6` | `Link.Interface.Gre6` | `TikLinkList<InterfaceGre6>` |
+| `/interface/interface6to4` (sends `/interface/6to4`) | `Link.Interface.Interface6to4` | `TikLinkList<Interface6to4>` |
 | `/interface/ipip` | `Link.Interface.Ipip` | `TikLinkList<InterfaceIpip>` |
+| `/interface/ipipv6` | `Link.Interface.Ipipv6` | `TikLinkList<InterfaceIpipv6>` |
 | `/interface/l2tp-client` | `Link.Interface.L2tpClient` | `TikLinkList<L2tpClient>` |
 | `/interface/l2tp-server` | `Link.Interface.L2tpServer` | `TikLinkList<InterfaceL2tpServer>` |
 | `/interface/l2tp-server/server` | `Link.Interface.L2tpServer.Server` | `TikLinkSingleton<L2tpServer>` |
 | `/interface/list` | `Link.Interface.List` | `TikLinkList<InterfaceList>` |
 | `/interface/list/member` | `Link.Interface.List.Member` | `TikLinkList<InterfaceListMember>` |
 | `/interface/lte` | `Link.Interface.Lte` | `TikLinkList<InterfaceLte>` |
+| `/interface/macsec` | `Link.Interface.Macsec` | `TikLinkList<InterfaceMacsec>` |
+| `/interface/macsec/profile` | `Link.Interface.Macsec.Profile` | `TikLinkList<InterfaceMacsecProfile>` |
+| `/interface/macvlan` | `Link.Interface.Macvlan` | `TikLinkList<InterfaceMacvlan>` |
 | `/interface/monitor-traffic` | `Link.Interface.MonitorTraffic` | `TikLinkCommand<InterfaceMonitorTraffic>` |
 | `/interface/ovpn-client` | `Link.Interface.OvpnClient` | `TikLinkList<OvpnClient>` |
 | `/interface/ovpn-server` | `Link.Interface.OvpnServer` | `TikLinkList<InterfaceOvpnServer>` |
@@ -76,6 +97,7 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | `/interface/sstp-client` | `Link.Interface.SstpClient` | `TikLinkList<SstpClient>` |
 | `/interface/sstp-server` | `Link.Interface.SstpServer` | `TikLinkList<InterfaceSstpServer>` |
 | `/interface/sstp-server/server` | `Link.Interface.SstpServer.Server` | `TikLinkSingleton<SstpServer>` |
+| `/interface/veth` | `Link.Interface.Veth` | `TikLinkList<InterfaceVeth>` |
 | `/interface/vlan` | `Link.Interface.Vlan` | `TikLinkList<InterfaceVlan>` |
 | `/interface/vrrp` | `Link.Interface.Vrrp` | `TikLinkList<InterfaceVrrp>` |
 | `/interface/vxlan` | `Link.Interface.Vxlan` | `TikLinkList<InterfaceVxlan>` |
@@ -96,6 +118,14 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | `/interface/wireless/security-profiles` | `Link.Interface.Wireless.SecurityProfiles` | `TikLinkList<WirelessSecurityProfile>` |
 | `/interface/wireless/sniffer` | `Link.Interface.Wireless.Sniffer` | `TikLinkSingleton<WirelessSniffer>` |
 
+## Link.Iot
+
+| Router path | Property | Node |
+|---|---|---|
+| `/iot` | `Link.Iot` | `TikLinkIotMenu` |
+| `/iot/mqtt` | `Link.Iot.Mqtt` | `TikLinkIotMqttMenu` |
+| `/iot/mqtt/brokers` | `Link.Iot.Mqtt.Brokers` | `TikLinkList<MqttBroker>` |
+
 ## Link.Ip
 
 | Router path | Property | Node |
@@ -110,6 +140,7 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | `/ip/dhcp-server/alert` | `Link.Ip.DhcpServer.Alert` | `TikLinkList<DhcpServerAlert>` |
 | `/ip/dhcp-server/config` | `Link.Ip.DhcpServer.Config` | `TikLinkSingleton<DhcpServerConfig>` |
 | `/ip/dhcp-server/lease` | `Link.Ip.DhcpServer.Lease` | `TikLinkList<DhcpServerLease>` |
+| `/ip/dhcp-server/matcher` | `Link.Ip.DhcpServer.Matcher` | `TikLinkList<DhcpServerMatcher>` |
 | `/ip/dhcp-server/network` | `Link.Ip.DhcpServer.Network` | `TikLinkList<DhcpServerNetwork>` |
 | `/ip/dhcp-server/option` | `Link.Ip.DhcpServer.Option` | `TikLinkList<DhcpServerOption>` |
 | `/ip/dns` | `Link.Ip.Dns` | `TikLinkSingleton<IpDns>` |
@@ -145,6 +176,8 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | `/ip/ipsec/policy` | `Link.Ip.Ipsec.Policy` | `TikLinkOrderedList<IpsecPolicy>` |
 | `/ip/ipsec/profile` | `Link.Ip.Ipsec.Profile` | `TikLinkList<IpsecProfile>` |
 | `/ip/ipsec/proposal` | `Link.Ip.Ipsec.Proposal` | `TikLinkList<IpsecProposal>` |
+| `/ip/kid-control` | `Link.Ip.KidControl` | `TikLinkList<IpKidControl>` |
+| `/ip/kid-control/device` | `Link.Ip.KidControl.Device` | `TikLinkList<IpKidControlDevice>` |
 | `/ip/neighbor` | `Link.Ip.Neighbor` | `TikLinkReadOnlyList<IpNeighbor>` |
 | `/ip/pool` | `Link.Ip.Pool` | `TikLinkList<IpPool>` |
 | `/ip/proxy` | `Link.Ip.Proxy` | `TikLinkSingleton<IpProxy>` |
@@ -152,12 +185,45 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | `/ip/route` | `Link.Ip.Route` | `TikLinkList<IpRoute>` |
 | `/ip/service` | `Link.Ip.Service` | `TikLinkSettableList<IpService>` |
 | `/ip/settings` | `Link.Ip.Settings` | `TikLinkSingleton<IpSettings>` |
+| `/ip/smb` | `Link.Ip.Smb` | `TikLinkSingleton<IpSmb>` |
+| `/ip/smb/shares` | `Link.Ip.Smb.Shares` | `TikLinkList<SmbShare>` |
+| `/ip/smb/users` | `Link.Ip.Smb.Users` | `TikLinkList<SmbUser>` |
 | `/ip/socks` | `Link.Ip.Socks` | `TikLinkSingleton<IpSocks>` |
 | `/ip/ssh` | `Link.Ip.Ssh` | `TikLinkSingleton<IpSsh>` |
+| `/ip/tftp` | `Link.Ip.Tftp` | `TikLinkOrderedList<IpTftp>` |
+| `/ip/tftp/settings` | `Link.Ip.Tftp.Settings` | `TikLinkSingleton<IpTftpSettings>` |
 | `/ip/traffic-flow` | `Link.Ip.TrafficFlow` | `TikLinkSingleton<IpTrafficFlow>` |
 | `/ip/traffic-flow/target` | `Link.Ip.TrafficFlow.Target` | `TikLinkList<IpTrafficFlowTarget>` |
 | `/ip/upnp` | `Link.Ip.Upnp` | `TikLinkSingleton<IpUpnp>` |
 | `/ip/upnp/interfaces` | `Link.Ip.Upnp.Interfaces` | `TikLinkList<IpUpnpInterface>` |
+| `/ip/vrf` | `Link.Ip.Vrf` | `TikLinkOrderedList<IpVrf>` |
+
+## Link.Ipv6
+
+| Router path | Property | Node |
+|---|---|---|
+| `/ipv6` | `Link.Ipv6` | `TikLinkIpv6Menu` |
+| `/ipv6/address` | `Link.Ipv6.Address` | `TikLinkList<Ipv6Address>` |
+| `/ipv6/dhcp-client` | `Link.Ipv6.DhcpClient` | `TikLinkList<Ipv6DhcpClient>` |
+| `/ipv6/dhcp-relay` | `Link.Ipv6.DhcpRelay` | `TikLinkList<Ipv6DhcpRelay>` |
+| `/ipv6/dhcp-server` | `Link.Ipv6.DhcpServer` | `TikLinkList<Ipv6DhcpServer>` |
+| `/ipv6/dhcp-server/binding` | `Link.Ipv6.DhcpServer.Binding` | `TikLinkList<Ipv6DhcpServerBinding>` |
+| `/ipv6/dhcp-server/option` | `Link.Ipv6.DhcpServer.Option` | `TikLinkList<Ipv6DhcpServerOption>` |
+| `/ipv6/firewall` | `Link.Ipv6.Firewall` | `TikLinkIpv6FirewallMenu` |
+| `/ipv6/firewall/address-list` | `Link.Ipv6.Firewall.AddressList` | `TikLinkList<Ipv6FirewallAddressList>` |
+| `/ipv6/firewall/connection` | `Link.Ipv6.Firewall.Connection` | `TikLinkDeletableList<Ipv6FirewallConnection>` |
+| `/ipv6/firewall/filter` | `Link.Ipv6.Firewall.Filter` | `TikLinkOrderedList<Ipv6FirewallFilter>` |
+| `/ipv6/firewall/mangle` | `Link.Ipv6.Firewall.Mangle` | `TikLinkOrderedList<Ipv6FirewallMangle>` |
+| `/ipv6/firewall/nat` | `Link.Ipv6.Firewall.Nat` | `TikLinkOrderedList<Ipv6FirewallNat>` |
+| `/ipv6/firewall/raw` | `Link.Ipv6.Firewall.Raw` | `TikLinkOrderedList<Ipv6FirewallRaw>` |
+| `/ipv6/nd` | `Link.Ipv6.Nd` | `TikLinkList<Ipv6Nd>` |
+| `/ipv6/nd/prefix` | `Link.Ipv6.Nd.Prefix` | `TikLinkList<Ipv6NdPrefix>` |
+| `/ipv6/nd/prefix/default` | `Link.Ipv6.Nd.Prefix.Default` | `TikLinkSingleton<Ipv6NdPrefixDefault>` |
+| `/ipv6/neighbor` | `Link.Ipv6.Neighbor` | `TikLinkList<Ipv6Neighbor>` |
+| `/ipv6/pool` | `Link.Ipv6.Pool` | `TikLinkList<Ipv6Pool>` |
+| `/ipv6/pool/used` | `Link.Ipv6.Pool.Used` | `TikLinkReadOnlyList<Ipv6PoolUsed>` |
+| `/ipv6/route` | `Link.Ipv6.Route` | `TikLinkList<Ipv6Route>` |
+| `/ipv6/settings` | `Link.Ipv6.Settings` | `TikLinkSingleton<Ipv6Settings>` |
 
 ## Link.Log
 
@@ -200,14 +266,24 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | `/routing/bgp/advertisements` | `Link.Routing.Bgp.Advertisements` | `TikLinkReadOnlyList<BgpAdvertisements>` |
 | `/routing/bgp/connection` | `Link.Routing.Bgp.Connection` | `TikLinkList<BgpConnection>` |
 | `/routing/bgp/instance` | `Link.Routing.Bgp.Instance` | `TikLinkList<BgpInstance>` |
+| `/routing/bgp/session` | `Link.Routing.Bgp.Session` | `TikLinkReadOnlyList<BgpSession>` |
+| `/routing/bgp/template` | `Link.Routing.Bgp.Template` | `TikLinkList<BgpTemplate>` |
+| `/routing/bgp/vpn` | `Link.Routing.Bgp.Vpn` | `TikLinkList<BgpVpn>` |
 | `/routing/filter` | `Link.Routing.Filter` | `TikLinkRoutingFilterMenu` |
 | `/routing/filter/rule` | `Link.Routing.Filter.Rule` | `TikLinkOrderedList<RoutingFilterRule>` |
+| `/routing/id` | `Link.Routing.Id` | `TikLinkList<RoutingId>` |
+| `/routing/nexthop` | `Link.Routing.Nexthop` | `TikLinkReadOnlyList<RoutingNexthop>` |
 | `/routing/ospf` | `Link.Routing.Ospf` | `TikLinkRoutingOspfMenu` |
 | `/routing/ospf/area` | `Link.Routing.Ospf.Area` | `TikLinkList<OspfArea>` |
 | `/routing/ospf/instance` | `Link.Routing.Ospf.Instance` | `TikLinkList<OspfInstance>` |
 | `/routing/ospf/interface-template` | `Link.Routing.Ospf.InterfaceTemplate` | `TikLinkOrderedList<OspfInterfaceTemplate>` |
 | `/routing/ospf/neighbor` | `Link.Routing.Ospf.Neighbor` | `TikLinkSettableList<OspfNeighbor>` |
 | `/routing/rule` | `Link.Routing.Rule` | `TikLinkOrderedList<RoutingRule>` |
+| `/routing/settings` | `Link.Routing.Settings` | `TikLinkSingleton<RoutingSettings>` |
+| `/routing/stats` | `Link.Routing.Stats` | `TikLinkRoutingStatsMenu` |
+| `/routing/stats/memory` | `Link.Routing.Stats.Memory` | `TikLinkReadOnlyList<StatsMemory>` |
+| `/routing/stats/origin` | `Link.Routing.Stats.Origin` | `TikLinkReadOnlyList<StatsOrigin>` |
+| `/routing/stats/process` | `Link.Routing.Stats.Process` | `TikLinkReadOnlyList<StatsProcess>` |
 | `/routing/table` | `Link.Routing.Table` | `TikLinkList<RoutingTable>` |
 
 ## Link.Snmp
@@ -262,6 +338,8 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | `/tool/romon/discover` | `Link.Tool.Romon.Discover` | `TikLinkCommand<ToolRomonDiscover>` |
 | `/tool/romon/ping` | `Link.Tool.Romon.Ping` | `TikLinkCommand<ToolRomonPing>` |
 | `/tool/romon/port` | `Link.Tool.Romon.Port` | `TikLinkList<ToolRomonPort>` |
+| `/tool/sms` | `Link.Tool.Sms` | `TikLinkSingleton<ToolSms>` |
+| `/tool/sms/inbox` | `Link.Tool.Sms.Inbox` | `TikLinkDeletableList<ToolSmsInbox>` |
 | `/tool/torch` | `Link.Tool.Torch` | `TikLinkCommand<ToolTorch>` |
 | `/tool/traceroute` | `Link.Tool.Traceroute` | `TikLinkCommand<ToolTraceroute>` |
 | `/tool/wol` | `Link.Tool.Wol` | `TikLinkToolWolCommand` |
@@ -271,4 +349,22 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | Router path | Property | Node |
 |---|---|---|
 | `/user` | `Link.User` | `TikLinkList<User>` |
+| `/user/aaa` | `Link.User.Aaa` | `TikLinkSingleton<UserAaa>` |
 | `/user/group` | `Link.User.Group` | `TikLinkList<UserGroup>` |
+| `/user/settings` | `Link.User.Settings` | `TikLinkSingleton<UserSettings>` |
+| `/user/ssh-keys` | `Link.User.SshKeys` | `TikLinkList<UserSshKey>` |
+
+## Link.UserManager
+
+| Router path | Property | Node |
+|---|---|---|
+| `/user-manager` | `Link.UserManager` | `TikLinkSingleton<UserManagerSettings>` |
+| `/user-manager/attribute` | `Link.UserManager.Attribute` | `TikLinkList<UserManagerAttribute>` |
+| `/user-manager/limitation` | `Link.UserManager.Limitation` | `TikLinkList<UserManagerLimitation>` |
+| `/user-manager/profile` | `Link.UserManager.Profile` | `TikLinkList<UserManagerProfile>` |
+| `/user-manager/profile-limitation` | `Link.UserManager.ProfileLimitation` | `TikLinkList<UserManagerProfileLimitation>` |
+| `/user-manager/router` | `Link.UserManager.Router` | `TikLinkList<UserManagerRouter>` |
+| `/user-manager/session` | `Link.UserManager.Session` | `TikLinkDeletableList<UserManagerSession>` |
+| `/user-manager/user` | `Link.UserManager.User` | `TikLinkList<UserManagerUser>` |
+| `/user-manager/user-profile` | `Link.UserManager.UserProfile` | `TikLinkList<UserManagerUserProfile>` |
+| `/user-manager/user/group` | `Link.UserManager.User.Group` | `TikLinkList<UserManagerUserGroup>` |

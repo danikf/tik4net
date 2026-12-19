@@ -1,17 +1,18 @@
 // The /ip branch of the TikLink tree (ARCHITECTURE rule 13). Hand-maintained; LinkTreeTests holds it to the entities'
 // [TikEntity] attributes and Docs/link-tree.md records it.
 
-using System.Threading;
 using System.Threading.Tasks;
-using tik4net.Objects.Ip;
+using System.Threading;
 using tik4net.Objects.Ip.DhcpServer;
 using tik4net.Objects.Ip.Dns;
 using tik4net.Objects.Ip.Firewall;
 using tik4net.Objects.Ip.Hotspot;
 using tik4net.Objects.Ip.Ipsec;
 using tik4net.Objects.Ip.Proxy;
+using tik4net.Objects.Ip.Smb;
 using tik4net.Objects.Ip.TrafficFlow;
 using tik4net.Objects.Ip.Upnp;
+using tik4net.Objects.Ip;
 
 namespace tik4net.Link
 {
@@ -108,6 +109,9 @@ namespace tik4net.Link
             /// <summary>The <c>/ip/ipsec</c> menu.</summary>
             public TikLinkIpIpsecMenu Ipsec => new(ip.InnerConnection);
 
+            /// <summary>The <c>/ip/kid-control</c> menu, rows of <see cref="IpKidControl"/>.</summary>
+            public TikLinkList<IpKidControl> KidControl => new(ip.InnerConnection);
+
             /// <summary>The <c>/ip/neighbor</c> menu, rows of <see cref="IpNeighbor"/>.</summary>
             public TikLinkReadOnlyList<IpNeighbor> Neighbor => new(ip.InnerConnection);
 
@@ -126,17 +130,27 @@ namespace tik4net.Link
             /// <summary>The <c>/ip/settings</c> settings, <see cref="IpSettings"/>.</summary>
             public TikLinkSingleton<IpSettings> Settings => new(ip.InnerConnection);
 
+            /// <summary>The <c>/ip/smb</c> settings, <see cref="IpSmb"/>.</summary>
+            public TikLinkSingleton<IpSmb> Smb => new(ip.InnerConnection);
+
             /// <summary>The <c>/ip/socks</c> settings, <see cref="IpSocks"/>.</summary>
             public TikLinkSingleton<IpSocks> Socks => new(ip.InnerConnection);
 
             /// <summary>The <c>/ip/ssh</c> settings, <see cref="IpSsh"/>.</summary>
             public TikLinkSingleton<IpSsh> Ssh => new(ip.InnerConnection);
 
+            /// <summary>The <c>/ip/tftp</c> menu, rows of <see cref="IpTftp"/>.</summary>
+            public TikLinkOrderedList<IpTftp> Tftp => new(ip.InnerConnection);
+
             /// <summary>The <c>/ip/traffic-flow</c> settings, <see cref="IpTrafficFlow"/>.</summary>
             public TikLinkSingleton<IpTrafficFlow> TrafficFlow => new(ip.InnerConnection);
 
             /// <summary>The <c>/ip/upnp</c> settings, <see cref="IpUpnp"/>.</summary>
             public TikLinkSingleton<IpUpnp> Upnp => new(ip.InnerConnection);
+
+            /// <summary>The <c>/ip/vrf</c> menu, rows of <see cref="IpVrf"/>.</summary>
+            public TikLinkOrderedList<IpVrf> Vrf => new(ip.InnerConnection);
+
         }
 
         /// <summary>The children of <c>/ip/dhcp-server</c>.</summary>
@@ -152,11 +166,15 @@ namespace tik4net.Link
             /// <summary>The <c>/ip/dhcp-server/lease</c> menu, rows of <see cref="DhcpServerLease"/>.</summary>
             public TikLinkList<DhcpServerLease> Lease => new(dhcpServer.InnerConnection);
 
+            /// <summary>The <c>/ip/dhcp-server/matcher</c> menu, rows of <see cref="DhcpServerMatcher"/>.</summary>
+            public TikLinkList<DhcpServerMatcher> Matcher => new(dhcpServer.InnerConnection);
+
             /// <summary>The <c>/ip/dhcp-server/network</c> menu, rows of <see cref="DhcpServerNetwork"/>.</summary>
             public TikLinkList<DhcpServerNetwork> Network => new(dhcpServer.InnerConnection);
 
             /// <summary>The <c>/ip/dhcp-server/option</c> menu, rows of <see cref="DhcpServerOption"/>.</summary>
             public TikLinkList<DhcpServerOption> Option => new(dhcpServer.InnerConnection);
+
         }
 
         /// <summary>The children of <c>/ip/dns</c>.</summary>
@@ -322,6 +340,36 @@ namespace tik4net.Link
         {
             /// <summary>The <c>/ip/upnp/interfaces</c> menu, rows of <see cref="IpUpnpInterface"/>.</summary>
             public TikLinkList<IpUpnpInterface> Interfaces => new(upnp.InnerConnection);
+        }
+
+        /// <summary>The children of <c>/ip/tftp</c>.</summary>
+        /// <param name="tftp">The parent node.</param>
+        extension(TikLinkOrderedList<IpTftp> tftp)
+        {
+            /// <summary>The <c>/ip/tftp/settings</c> settings, <see cref="IpTftpSettings"/>.</summary>
+            public TikLinkSingleton<IpTftpSettings> Settings => new(tftp.InnerConnection);
+
+        }
+
+        /// <summary>The children of <c>/ip/smb</c>.</summary>
+        /// <param name="smb">The parent node.</param>
+        extension(TikLinkSingleton<IpSmb> smb)
+        {
+            /// <summary>The <c>/ip/smb/shares</c> menu, rows of <see cref="SmbShare"/>.</summary>
+            public TikLinkList<SmbShare> Shares => new(smb.InnerConnection);
+
+            /// <summary>The <c>/ip/smb/users</c> menu, rows of <see cref="SmbUser"/>.</summary>
+            public TikLinkList<SmbUser> Users => new(smb.InnerConnection);
+
+        }
+
+        /// <summary>The children of <c>/ip/kid-control</c>.</summary>
+        /// <param name="kidControl">The parent node.</param>
+        extension(TikLinkList<IpKidControl> kidControl)
+        {
+            /// <summary>The <c>/ip/kid-control/device</c> menu, rows of <see cref="IpKidControlDevice"/>.</summary>
+            public TikLinkList<IpKidControlDevice> Device => new(kidControl.InnerConnection);
+
         }
     }
 }

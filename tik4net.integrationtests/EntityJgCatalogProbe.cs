@@ -1,4 +1,4 @@
-// EntityJgCatalogProbe.cs — probe: what the router's own WinBox catalog (.jg) says about every entity property.
+﻿// EntityJgCatalogProbe.cs — probe: what the router's own WinBox catalog (.jg) says about every entity property.
 // Audit for the 5.0 entity value model, companion of EntityDefaultValueProbe.
 //
 // WHY THIS EXISTS. The lab routers hold rows of few kinds, so a sweep of printed rows cannot say which fields apply
@@ -77,6 +77,7 @@ namespace tik4net.integrationtests
             var unset = new StringBuilder();
             var noHandler = new StringBuilder();
             var labels = new StringBuilder();
+            var defaults = new StringBuilder();
             var labelIssues = new StringBuilder();
             var valueShapes = new StringBuilder();
             var durationsAsString = new StringBuilder();
@@ -175,8 +176,17 @@ namespace tik4net.integrationtests
 
                         string declared = entity.Type.GetProperty(p.PropertyName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.GetCustomAttribute<TikPropertyAttribute>()?.DefaultValue;
                         if (!field.Def.HasValue) { nNoDef++; continue; }
-                        if (declared == null) { nNoAttr++; continue; }
                         object raw = field.WireType == M2Type.Bool ? (object)(field.Def.Value != 0) : field.Def.Value;
+                        if (declared == null)
+                        {
+                            nNoAttr++;
+                            string suggestedDefault;
+                            try { suggestedDefault = render(raw); }
+                            catch (Exception) { suggestedDefault = null; }
+                            if (suggestedDefault != null)
+                                defaults.AppendLine($"{entity.Type.Name}|{p.PropertyName}|{p.FieldName}|{suggestedDefault}");
+                            continue;
+                        }
                         string catalogDefault;
                         try { catalogDefault = render(raw); }
                         catch (Exception ex) { catalogDefault = "<" + ex.GetType().Name + ">"; }
@@ -231,6 +241,9 @@ namespace tik4net.integrationtests
             report.AppendLine();
             report.AppendLine("## LABELS — suggested WinboxLabel per property (type|property|field|label), for the generator");
             report.Append(labels);
+            report.AppendLine();
+            report.AppendLine("## DEFAULTS — the catalog's def for a property with no DefaultValue (type|property|field|default), for the generator");
+            report.Append(defaults);
             File.WriteAllText(outPath, report.ToString());
             Console.WriteLine(report.ToString().Split('\n')[1] + " → " + outPath);
         }

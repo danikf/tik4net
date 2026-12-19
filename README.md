@@ -62,6 +62,7 @@ Step by step: [Getting started](https://github.com/danikf/tik4net/wiki/Getting-s
 **5.1** — in development:
 * [Typed filters](https://github.com/danikf/tik4net/wiki/High-level-API-reading-data#filters) — `LoadList<T>(x => x.List == "blocked" && x.Disabled == false)`, filtered on the router
 * [TikLink](https://github.com/danikf/tik4net/wiki/TikLink) — `connection.Link.Ip.Firewall.Filter.LoadAll()`, `connection.Link.Tool.Ping.Execute(…)`: the router's menus and commands as typed properties
+* [New entities](https://github.com/danikf/tik4net/wiki/Entity-reference) — IPv6 (addresses, routes, firewall, DHCPv6, ND), [User Manager](https://github.com/danikf/tik4net/wiki/User-Manager-with-TikLink), BGP templates, sessions and VPN, 802.1X, MACsec, VRF, SMB, TFTP, Kid Control, the IPv6 tunnels, disks, SMS and MQTT brokers — about 70 menus more
 * [Commands with no entity](https://github.com/danikf/tik4net/wiki/Entity-helpers#running-script-text-and-reading-its-output) — `connection.ExecuteScript(":put …")` returns a script's output; `RunScript(name)`, `SaveBackup(name)`, `Reboot()`, `Shutdown()`
 
 **5.0** — the current release ([Upgrading from 4.x](https://github.com/danikf/tik4net/wiki/Upgrading-from-4.x-to-5.0)):

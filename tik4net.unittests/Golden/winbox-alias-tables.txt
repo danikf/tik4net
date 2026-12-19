@@ -1,5 +1,5 @@
 # T3 - WinBox shipped alias tables (static tables of WinboxFieldResolver and WinboxHandlerMap)
-ShippedFieldAliases count=93 ci
+ShippedFieldAliases count=104 ci
 ShippedFieldAliases[/caps-man/configuration].AddrPortPairs = null
 ShippedFieldAliases[/caps-man/configuration].AlsoKnownAs = null
 ShippedFieldAliases[/caps-man/configuration].ApiToJg = ci{'rx-chains'='ht-rx-chains', 'tx-chains'='ht-tx-chains'}
@@ -1166,6 +1166,50 @@ ShippedFieldAliases[/ip/settings].SetByAction = null
 ShippedFieldAliases[/ip/settings].ShownOnlyWith = null
 ShippedFieldAliases[/ip/settings].SyntheticFields = ci{'icmp-rate-mask'=WinboxJgField{Allow=null ApiName='icmp-rate-mask' Condition=null Def=null DurationZeroUnit='s' ElementIsRange=false ElementNotKey=0 ElementParts=null ElementScale=1 ElementSeparator=null ElementStatusParts=null ElementUiType=null EnumMap=null ExtraRegistrations=null IsHexPostfix=true IsMillisecondsPostfix=false IsOptional=false IsRange=false IsSecondsPostfix=false IsTimePostfix=false Key=28 KindIdKey=0 MaskKey=0 Min=0 NonPublic=false NotKey=0 OffKey=0 OptInverted=false OptKey=0 PairHalves=null PaneKind=null PaneSelectorKey=0 PaneValues=null Postfix='hex' Prefix=null Radix=16 ReadOnly=false RefHandler=null RefHandlers=null Relative=false Scale=1 Tab=null TicksPerSecond=1 TitleApiName=null TypedFieldId=134217756 UiType=null WireType='u32'}}
 ShippedFieldAliases[/ip/settings].WrittenDespiteMark = null
+ShippedFieldAliases[/ip/smb].AddrPortPairs = null
+ShippedFieldAliases[/ip/smb].AlsoKnownAs = null
+ShippedFieldAliases[/ip/smb].ApiToJg = ci{'enabled'='enable'}
+ShippedFieldAliases[/ip/smb].ConfirmedBy = null
+ShippedFieldAliases[/ip/smb].DerivedBools = null
+ShippedFieldAliases[/ip/smb].ExtraReadFlags = 0
+ShippedFieldAliases[/ip/smb].FallbackFields = null
+ShippedFieldAliases[/ip/smb].JgToApi = ci{'enable'='enabled'}
+ShippedFieldAliases[/ip/smb].KeyToApi = {}
+ShippedFieldAliases[/ip/smb].KeyUiType = {}
+ShippedFieldAliases[/ip/smb].NotReportedKeys = null
+ShippedFieldAliases[/ip/smb].NotReportedNames = null
+ShippedFieldAliases[/ip/smb].NotReportedTabs = null
+ShippedFieldAliases[/ip/smb].NumFlagMembers = null
+ShippedFieldAliases[/ip/smb].OmittedThrough = null
+ShippedFieldAliases[/ip/smb].OmittedWhen = null
+ShippedFieldAliases[/ip/smb].PairedFields = null
+ShippedFieldAliases[/ip/smb].Renames = null
+ShippedFieldAliases[/ip/smb].SetByAction = null
+ShippedFieldAliases[/ip/smb].ShownOnlyWith = null
+ShippedFieldAliases[/ip/smb].SyntheticFields = null
+ShippedFieldAliases[/ip/smb].WrittenDespiteMark = null
+ShippedFieldAliases[/ip/smb/shares].AddrPortPairs = null
+ShippedFieldAliases[/ip/smb/shares].AlsoKnownAs = null
+ShippedFieldAliases[/ip/smb/shares].ApiToJg = ci{}
+ShippedFieldAliases[/ip/smb/shares].ConfirmedBy = null
+ShippedFieldAliases[/ip/smb/shares].DerivedBools = null
+ShippedFieldAliases[/ip/smb/shares].ExtraReadFlags = 0
+ShippedFieldAliases[/ip/smb/shares].FallbackFields = null
+ShippedFieldAliases[/ip/smb/shares].JgToApi = ci{}
+ShippedFieldAliases[/ip/smb/shares].KeyToApi = {}
+ShippedFieldAliases[/ip/smb/shares].KeyUiType = {}
+ShippedFieldAliases[/ip/smb/shares].NotReportedKeys = {16646152}
+ShippedFieldAliases[/ip/smb/shares].NotReportedNames = null
+ShippedFieldAliases[/ip/smb/shares].NotReportedTabs = null
+ShippedFieldAliases[/ip/smb/shares].NumFlagMembers = null
+ShippedFieldAliases[/ip/smb/shares].OmittedThrough = null
+ShippedFieldAliases[/ip/smb/shares].OmittedWhen = null
+ShippedFieldAliases[/ip/smb/shares].PairedFields = null
+ShippedFieldAliases[/ip/smb/shares].Renames = null
+ShippedFieldAliases[/ip/smb/shares].SetByAction = null
+ShippedFieldAliases[/ip/smb/shares].ShownOnlyWith = null
+ShippedFieldAliases[/ip/smb/shares].SyntheticFields = null
+ShippedFieldAliases[/ip/smb/shares].WrittenDespiteMark = null
 ShippedFieldAliases[/ip/socks].AddrPortPairs = null
 ShippedFieldAliases[/ip/socks].AlsoKnownAs = null
 ShippedFieldAliases[/ip/socks].ApiToJg = ci{'auth-method'='authentication-method'}
@@ -1254,6 +1298,50 @@ ShippedFieldAliases[/ip/upnp].SetByAction = null
 ShippedFieldAliases[/ip/upnp].ShownOnlyWith = null
 ShippedFieldAliases[/ip/upnp].SyntheticFields = null
 ShippedFieldAliases[/ip/upnp].WrittenDespiteMark = null
+ShippedFieldAliases[/ip/vrf].AddrPortPairs = null
+ShippedFieldAliases[/ip/vrf].AlsoKnownAs = null
+ShippedFieldAliases[/ip/vrf].ApiToJg = ci{}
+ShippedFieldAliases[/ip/vrf].ConfirmedBy = null
+ShippedFieldAliases[/ip/vrf].DerivedBools = null
+ShippedFieldAliases[/ip/vrf].ExtraReadFlags = 0
+ShippedFieldAliases[/ip/vrf].FallbackFields = null
+ShippedFieldAliases[/ip/vrf].JgToApi = ci{}
+ShippedFieldAliases[/ip/vrf].KeyToApi = {}
+ShippedFieldAliases[/ip/vrf].KeyUiType = {}
+ShippedFieldAliases[/ip/vrf].NotReportedKeys = null
+ShippedFieldAliases[/ip/vrf].NotReportedNames = ci{'dynamic'}
+ShippedFieldAliases[/ip/vrf].NotReportedTabs = null
+ShippedFieldAliases[/ip/vrf].NumFlagMembers = null
+ShippedFieldAliases[/ip/vrf].OmittedThrough = null
+ShippedFieldAliases[/ip/vrf].OmittedWhen = null
+ShippedFieldAliases[/ip/vrf].PairedFields = null
+ShippedFieldAliases[/ip/vrf].Renames = null
+ShippedFieldAliases[/ip/vrf].SetByAction = null
+ShippedFieldAliases[/ip/vrf].ShownOnlyWith = null
+ShippedFieldAliases[/ip/vrf].SyntheticFields = null
+ShippedFieldAliases[/ip/vrf].WrittenDespiteMark = null
+ShippedFieldAliases[/ipv6/address].AddrPortPairs = null
+ShippedFieldAliases[/ipv6/address].AlsoKnownAs = null
+ShippedFieldAliases[/ipv6/address].ApiToJg = ci{'eui-64'='eui64'}
+ShippedFieldAliases[/ipv6/address].ConfirmedBy = null
+ShippedFieldAliases[/ipv6/address].DerivedBools = null
+ShippedFieldAliases[/ipv6/address].ExtraReadFlags = 0
+ShippedFieldAliases[/ipv6/address].FallbackFields = null
+ShippedFieldAliases[/ipv6/address].JgToApi = ci{'eui64'='eui-64'}
+ShippedFieldAliases[/ipv6/address].KeyToApi = {}
+ShippedFieldAliases[/ipv6/address].KeyUiType = {}
+ShippedFieldAliases[/ipv6/address].NotReportedKeys = null
+ShippedFieldAliases[/ipv6/address].NotReportedNames = null
+ShippedFieldAliases[/ipv6/address].NotReportedTabs = null
+ShippedFieldAliases[/ipv6/address].NumFlagMembers = null
+ShippedFieldAliases[/ipv6/address].OmittedThrough = null
+ShippedFieldAliases[/ipv6/address].OmittedWhen = ci{'from-pool-policy'='recommended'}
+ShippedFieldAliases[/ipv6/address].PairedFields = null
+ShippedFieldAliases[/ipv6/address].Renames = null
+ShippedFieldAliases[/ipv6/address].SetByAction = null
+ShippedFieldAliases[/ipv6/address].ShownOnlyWith = null
+ShippedFieldAliases[/ipv6/address].SyntheticFields = null
+ShippedFieldAliases[/ipv6/address].WrittenDespiteMark = null
 ShippedFieldAliases[/ipv6/firewall/address-list].AddrPortPairs = null
 ShippedFieldAliases[/ipv6/firewall/address-list].AlsoKnownAs = null
 ShippedFieldAliases[/ipv6/firewall/address-list].ApiToJg = ci{'list'='name'}
@@ -1276,6 +1364,50 @@ ShippedFieldAliases[/ipv6/firewall/address-list].SetByAction = null
 ShippedFieldAliases[/ipv6/firewall/address-list].ShownOnlyWith = null
 ShippedFieldAliases[/ipv6/firewall/address-list].SyntheticFields = null
 ShippedFieldAliases[/ipv6/firewall/address-list].WrittenDespiteMark = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].AddrPortPairs = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].AlsoKnownAs = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].ApiToJg = ci{'dhcp6-pd-preferred'='dhcpv6-pd-preferred'}
+ShippedFieldAliases[/ipv6/nd/prefix/default].ConfirmedBy = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].DerivedBools = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].ExtraReadFlags = 0
+ShippedFieldAliases[/ipv6/nd/prefix/default].FallbackFields = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].JgToApi = ci{'dhcpv6-pd-preferred'='dhcp6-pd-preferred'}
+ShippedFieldAliases[/ipv6/nd/prefix/default].KeyToApi = {}
+ShippedFieldAliases[/ipv6/nd/prefix/default].KeyUiType = {}
+ShippedFieldAliases[/ipv6/nd/prefix/default].NotReportedKeys = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].NotReportedNames = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].NotReportedTabs = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].NumFlagMembers = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].OmittedThrough = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].OmittedWhen = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].PairedFields = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].Renames = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].SetByAction = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].ShownOnlyWith = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].SyntheticFields = null
+ShippedFieldAliases[/ipv6/nd/prefix/default].WrittenDespiteMark = null
+ShippedFieldAliases[/ipv6/settings].AddrPortPairs = null
+ShippedFieldAliases[/ipv6/settings].AlsoKnownAs = null
+ShippedFieldAliases[/ipv6/settings].ApiToJg = ci{'forward'='ipv6-forward'}
+ShippedFieldAliases[/ipv6/settings].ConfirmedBy = null
+ShippedFieldAliases[/ipv6/settings].DerivedBools = null
+ShippedFieldAliases[/ipv6/settings].ExtraReadFlags = 0
+ShippedFieldAliases[/ipv6/settings].FallbackFields = null
+ShippedFieldAliases[/ipv6/settings].JgToApi = ci{'ipv6-forward'='forward'}
+ShippedFieldAliases[/ipv6/settings].KeyToApi = {}
+ShippedFieldAliases[/ipv6/settings].KeyUiType = {}
+ShippedFieldAliases[/ipv6/settings].NotReportedKeys = null
+ShippedFieldAliases[/ipv6/settings].NotReportedNames = null
+ShippedFieldAliases[/ipv6/settings].NotReportedTabs = null
+ShippedFieldAliases[/ipv6/settings].NumFlagMembers = null
+ShippedFieldAliases[/ipv6/settings].OmittedThrough = null
+ShippedFieldAliases[/ipv6/settings].OmittedWhen = null
+ShippedFieldAliases[/ipv6/settings].PairedFields = null
+ShippedFieldAliases[/ipv6/settings].Renames = null
+ShippedFieldAliases[/ipv6/settings].SetByAction = null
+ShippedFieldAliases[/ipv6/settings].ShownOnlyWith = null
+ShippedFieldAliases[/ipv6/settings].SyntheticFields = null
+ShippedFieldAliases[/ipv6/settings].WrittenDespiteMark = null
 ShippedFieldAliases[/ping].AddrPortPairs = null
 ShippedFieldAliases[/ping].AlsoKnownAs = null
 ShippedFieldAliases[/ping].ApiToJg = ci{'address'='ping-to', 'avg-rtt'='avg', 'count'='packet-count', 'max-rtt'='max', 'min-rtt'='min', 'seq'='seq-#', 'size'='packet-size'}
@@ -1474,6 +1606,28 @@ ShippedFieldAliases[/routing/bgp/peer].SetByAction = null
 ShippedFieldAliases[/routing/bgp/peer].ShownOnlyWith = null
 ShippedFieldAliases[/routing/bgp/peer].SyntheticFields = null
 ShippedFieldAliases[/routing/bgp/peer].WrittenDespiteMark = null
+ShippedFieldAliases[/routing/bgp/session].AddrPortPairs = null
+ShippedFieldAliases[/routing/bgp/session].AlsoKnownAs = null
+ShippedFieldAliases[/routing/bgp/session].ApiToJg = ci{'input.filter'='input-filter', 'local.address'='local-address', 'local.afi'='local-afi', 'local.bytes'='tx-bytes', 'local.capabilities'='local-capabilities', 'local.cluster-id'='local-cluster-id', 'local.eor'='local-eor', 'local.id'='local-id', 'local.messages'='tx-messages', 'output.filter-chain'='output-filter', 'remote.address'='remote-address', 'remote.afi'='remote-afi', 'remote.as'='remote-as', 'remote.bytes'='rx-bytes', 'remote.capabilities'='remote-capabilities', 'remote.eor'='remote-eor', 'remote.id'='remote-id', 'remote.messages'='rx-messages'}
+ShippedFieldAliases[/routing/bgp/session].ConfirmedBy = null
+ShippedFieldAliases[/routing/bgp/session].DerivedBools = null
+ShippedFieldAliases[/routing/bgp/session].ExtraReadFlags = 0
+ShippedFieldAliases[/routing/bgp/session].FallbackFields = null
+ShippedFieldAliases[/routing/bgp/session].JgToApi = ci{'input-filter'='input.filter', 'local-address'='local.address', 'local-afi'='local.afi', 'local-capabilities'='local.capabilities', 'local-cluster-id'='local.cluster-id', 'local-eor'='local.eor', 'local-id'='local.id', 'output-filter'='output.filter-chain', 'remote-address'='remote.address', 'remote-afi'='remote.afi', 'remote-as'='remote.as', 'remote-capabilities'='remote.capabilities', 'remote-eor'='remote.eor', 'remote-id'='remote.id', 'rx-bytes'='remote.bytes', 'rx-messages'='remote.messages', 'tx-bytes'='local.bytes', 'tx-messages'='local.messages'}
+ShippedFieldAliases[/routing/bgp/session].KeyToApi = {}
+ShippedFieldAliases[/routing/bgp/session].KeyUiType = {}
+ShippedFieldAliases[/routing/bgp/session].NotReportedKeys = null
+ShippedFieldAliases[/routing/bgp/session].NotReportedNames = ci{'session'}
+ShippedFieldAliases[/routing/bgp/session].NotReportedTabs = null
+ShippedFieldAliases[/routing/bgp/session].NumFlagMembers = null
+ShippedFieldAliases[/routing/bgp/session].OmittedThrough = null
+ShippedFieldAliases[/routing/bgp/session].OmittedWhen = null
+ShippedFieldAliases[/routing/bgp/session].PairedFields = null
+ShippedFieldAliases[/routing/bgp/session].Renames = null
+ShippedFieldAliases[/routing/bgp/session].SetByAction = null
+ShippedFieldAliases[/routing/bgp/session].ShownOnlyWith = null
+ShippedFieldAliases[/routing/bgp/session].SyntheticFields = null
+ShippedFieldAliases[/routing/bgp/session].WrittenDespiteMark = null
 ShippedFieldAliases[/routing/filter/rule].AddrPortPairs = null
 ShippedFieldAliases[/routing/filter/rule].AlsoKnownAs = null
 ShippedFieldAliases[/routing/filter/rule].ApiToJg = ci{}
@@ -1496,6 +1650,50 @@ ShippedFieldAliases[/routing/filter/rule].SetByAction = null
 ShippedFieldAliases[/routing/filter/rule].ShownOnlyWith = null
 ShippedFieldAliases[/routing/filter/rule].SyntheticFields = null
 ShippedFieldAliases[/routing/filter/rule].WrittenDespiteMark = null
+ShippedFieldAliases[/routing/id].AddrPortPairs = null
+ShippedFieldAliases[/routing/id].AlsoKnownAs = null
+ShippedFieldAliases[/routing/id].ApiToJg = ci{}
+ShippedFieldAliases[/routing/id].ConfirmedBy = null
+ShippedFieldAliases[/routing/id].DerivedBools = null
+ShippedFieldAliases[/routing/id].ExtraReadFlags = 0
+ShippedFieldAliases[/routing/id].FallbackFields = null
+ShippedFieldAliases[/routing/id].JgToApi = ci{}
+ShippedFieldAliases[/routing/id].KeyToApi = {16646152='inactive'}
+ShippedFieldAliases[/routing/id].KeyUiType = {}
+ShippedFieldAliases[/routing/id].NotReportedKeys = null
+ShippedFieldAliases[/routing/id].NotReportedNames = null
+ShippedFieldAliases[/routing/id].NotReportedTabs = null
+ShippedFieldAliases[/routing/id].NumFlagMembers = null
+ShippedFieldAliases[/routing/id].OmittedThrough = null
+ShippedFieldAliases[/routing/id].OmittedWhen = null
+ShippedFieldAliases[/routing/id].PairedFields = null
+ShippedFieldAliases[/routing/id].Renames = null
+ShippedFieldAliases[/routing/id].SetByAction = null
+ShippedFieldAliases[/routing/id].ShownOnlyWith = null
+ShippedFieldAliases[/routing/id].SyntheticFields = null
+ShippedFieldAliases[/routing/id].WrittenDespiteMark = null
+ShippedFieldAliases[/routing/nexthop].AddrPortPairs = null
+ShippedFieldAliases[/routing/nexthop].AlsoKnownAs = null
+ShippedFieldAliases[/routing/nexthop].ApiToJg = ci{'gw-check-ok'='gateway-check-ok', 'immediate-gw.address'='gw-address'}
+ShippedFieldAliases[/routing/nexthop].ConfirmedBy = null
+ShippedFieldAliases[/routing/nexthop].DerivedBools = null
+ShippedFieldAliases[/routing/nexthop].ExtraReadFlags = 0
+ShippedFieldAliases[/routing/nexthop].FallbackFields = null
+ShippedFieldAliases[/routing/nexthop].JgToApi = ci{'gateway-check-ok'='gw-check-ok', 'gw-address'='immediate-gw.address'}
+ShippedFieldAliases[/routing/nexthop].KeyToApi = {}
+ShippedFieldAliases[/routing/nexthop].KeyUiType = {}
+ShippedFieldAliases[/routing/nexthop].NotReportedKeys = null
+ShippedFieldAliases[/routing/nexthop].NotReportedNames = null
+ShippedFieldAliases[/routing/nexthop].NotReportedTabs = null
+ShippedFieldAliases[/routing/nexthop].NumFlagMembers = null
+ShippedFieldAliases[/routing/nexthop].OmittedThrough = null
+ShippedFieldAliases[/routing/nexthop].OmittedWhen = null
+ShippedFieldAliases[/routing/nexthop].PairedFields = null
+ShippedFieldAliases[/routing/nexthop].Renames = null
+ShippedFieldAliases[/routing/nexthop].SetByAction = null
+ShippedFieldAliases[/routing/nexthop].ShownOnlyWith = null
+ShippedFieldAliases[/routing/nexthop].SyntheticFields = null
+ShippedFieldAliases[/routing/nexthop].WrittenDespiteMark = null
 ShippedFieldAliases[/routing/ospf/area].AddrPortPairs = null
 ShippedFieldAliases[/routing/ospf/area].AlsoKnownAs = ci{'inactive'=['invalid']}
 ShippedFieldAliases[/routing/ospf/area].ApiToJg = ci{'name'='area-name'}
@@ -1914,6 +2112,28 @@ ShippedFieldAliases[/tool/romon/ping].SetByAction = null
 ShippedFieldAliases[/tool/romon/ping].ShownOnlyWith = null
 ShippedFieldAliases[/tool/romon/ping].SyntheticFields = ci{'host'=WinboxJgField{Allow=null ApiName='host' Condition=null Def=null DurationZeroUnit='s' ElementIsRange=false ElementNotKey=0 ElementParts=null ElementScale=1 ElementSeparator=null ElementStatusParts=null ElementUiType=null EnumMap=null ExtraRegistrations=null IsHexPostfix=false IsMillisecondsPostfix=false IsOptional=false IsRange=false IsSecondsPostfix=false IsTimePostfix=false Key=1 KindIdKey=0 MaskKey=0 Min=0 NonPublic=false NotKey=0 OffKey=0 OptInverted=false OptKey=0 PairHalves=null PaneKind=null PaneSelectorKey=0 PaneValues=null Postfix=null Prefix=null Radix=0 ReadOnly=true RefHandler=null RefHandlers=null Relative=false Scale=1 Tab=null TicksPerSecond=1 TitleApiName=null TypedFieldId=805306369 UiType='macaddr' WireType='raw'}, 'received'=WinboxJgField{Allow=null ApiName='received' Condition=null Def=null DurationZeroUnit='s' ElementIsRange=false ElementNotKey=0 ElementParts=null ElementScale=1 ElementSeparator=null ElementStatusParts=null ElementUiType=null EnumMap=null ExtraRegistrations=null IsHexPostfix=false IsMillisecondsPostfix=false IsOptional=false IsRange=false IsSecondsPostfix=false IsTimePostfix=false Key=106 KindIdKey=0 MaskKey=0 Min=0 NonPublic=false NotKey=0 OffKey=0 OptInverted=false OptKey=0 PairHalves=null PaneKind=null PaneSelectorKey=0 PaneValues=null Postfix=null Prefix=null Radix=0 ReadOnly=true RefHandler=null RefHandlers=null Relative=false Scale=1 Tab=null TicksPerSecond=1 TitleApiName=null TypedFieldId=134217834 UiType='number' WireType='u32'}, 'sent'=WinboxJgField{Allow=null ApiName='sent' Condition=null Def=null DurationZeroUnit='s' ElementIsRange=false ElementNotKey=0 ElementParts=null ElementScale=1 ElementSeparator=null ElementStatusParts=null ElementUiType=null EnumMap=null ExtraRegistrations=null IsHexPostfix=false IsMillisecondsPostfix=false IsOptional=false IsRange=false IsSecondsPostfix=false IsTimePostfix=false Key=105 KindIdKey=0 MaskKey=0 Min=0 NonPublic=false NotKey=0 OffKey=0 OptInverted=false OptKey=0 PairHalves=null PaneKind=null PaneSelectorKey=0 PaneValues=null Postfix=null Prefix=null Radix=0 ReadOnly=true RefHandler=null RefHandlers=null Relative=false Scale=1 Tab=null TicksPerSecond=1 TitleApiName=null TypedFieldId=134217833 UiType='number' WireType='u32'}, 'time'=WinboxJgField{Allow=null ApiName='time' Condition=null Def=null DurationZeroUnit='ms' ElementIsRange=false ElementNotKey=0 ElementParts=null ElementScale=1 ElementSeparator=null ElementStatusParts=null ElementUiType=null EnumMap=null ExtraRegistrations=null IsHexPostfix=false IsMillisecondsPostfix=true IsOptional=false IsRange=false IsSecondsPostfix=false IsTimePostfix=true Key=100 KindIdKey=0 MaskKey=0 Min=0 NonPublic=false NotKey=0 OffKey=0 OptInverted=false OptKey=0 PairHalves=null PaneKind=null PaneSelectorKey=0 PaneValues=null Postfix='ms' Prefix=null Radix=0 ReadOnly=true RefHandler=null RefHandlers=null Relative=false Scale=1 Tab=null TicksPerSecond=1000 TitleApiName=null TypedFieldId=134217828 UiType='number' WireType='u32'}}
 ShippedFieldAliases[/tool/romon/ping].WrittenDespiteMark = null
+ShippedFieldAliases[/tool/sms].AddrPortPairs = null
+ShippedFieldAliases[/tool/sms].AlsoKnownAs = null
+ShippedFieldAliases[/tool/sms].ApiToJg = ci{'allowed-number'='allowed-numbers', 'port'='interface'}
+ShippedFieldAliases[/tool/sms].ConfirmedBy = null
+ShippedFieldAliases[/tool/sms].DerivedBools = null
+ShippedFieldAliases[/tool/sms].ExtraReadFlags = 0
+ShippedFieldAliases[/tool/sms].FallbackFields = null
+ShippedFieldAliases[/tool/sms].JgToApi = ci{'allowed-numbers'='allowed-number', 'interface'='port'}
+ShippedFieldAliases[/tool/sms].KeyToApi = {}
+ShippedFieldAliases[/tool/sms].KeyUiType = {}
+ShippedFieldAliases[/tool/sms].NotReportedKeys = null
+ShippedFieldAliases[/tool/sms].NotReportedNames = ci{'modem-type'}
+ShippedFieldAliases[/tool/sms].NotReportedTabs = null
+ShippedFieldAliases[/tool/sms].NumFlagMembers = null
+ShippedFieldAliases[/tool/sms].OmittedThrough = null
+ShippedFieldAliases[/tool/sms].OmittedWhen = null
+ShippedFieldAliases[/tool/sms].PairedFields = null
+ShippedFieldAliases[/tool/sms].Renames = null
+ShippedFieldAliases[/tool/sms].SetByAction = null
+ShippedFieldAliases[/tool/sms].ShownOnlyWith = null
+ShippedFieldAliases[/tool/sms].SyntheticFields = null
+ShippedFieldAliases[/tool/sms].WrittenDespiteMark = null
 ShippedFieldAliases[/tool/sniffer].AddrPortPairs = ci{'server'='port'}
 ShippedFieldAliases[/tool/sniffer].AlsoKnownAs = null
 ShippedFieldAliases[/tool/sniffer].ApiToJg = ci{'filter-cpu'='cpu', 'filter-direction'='direction', 'filter-dst-ip-address'='dst-ip-address', 'filter-dst-ipv6-address'='dst-ipv6-address', 'filter-dst-mac-address'='dst-mac-address', 'filter-dst-port'='dst-port', 'filter-interface'='interfaces', 'filter-ip-address'='ip-address', 'filter-ip-protocol'='ip-protocol', 'filter-ipv6-address'='ipv6-address', 'filter-mac-address'='mac-address', 'filter-mac-protocol'='mac-protocol', 'filter-operator-between-entries'='filter-operation', 'filter-src-ip-address'='src-ip-address', 'filter-src-ipv6-address'='src-ipv6-address', 'filter-src-mac-address'='src-mac-address', 'filter-src-port'='src-port', 'filter-vlan'='vlan', 'quick-rows'='rows', 'quick-show-frame'='show-frame', 'streaming-server'='server'}
@@ -2024,6 +2244,28 @@ ShippedFieldAliases[/user].SetByAction = ci{'password'=('change-password', 'new-
 ShippedFieldAliases[/user].ShownOnlyWith = null
 ShippedFieldAliases[/user].SyntheticFields = null
 ShippedFieldAliases[/user].WrittenDespiteMark = null
+ShippedFieldAliases[/user-manager].AddrPortPairs = null
+ShippedFieldAliases[/user-manager].AlsoKnownAs = null
+ShippedFieldAliases[/user-manager].ApiToJg = ci{}
+ShippedFieldAliases[/user-manager].ConfirmedBy = null
+ShippedFieldAliases[/user-manager].DerivedBools = null
+ShippedFieldAliases[/user-manager].ExtraReadFlags = 0
+ShippedFieldAliases[/user-manager].FallbackFields = null
+ShippedFieldAliases[/user-manager].JgToApi = ci{}
+ShippedFieldAliases[/user-manager].KeyToApi = {}
+ShippedFieldAliases[/user-manager].KeyUiType = {}
+ShippedFieldAliases[/user-manager].NotReportedKeys = null
+ShippedFieldAliases[/user-manager].NotReportedNames = ci{'active-sessions'}
+ShippedFieldAliases[/user-manager].NotReportedTabs = null
+ShippedFieldAliases[/user-manager].NumFlagMembers = null
+ShippedFieldAliases[/user-manager].OmittedThrough = null
+ShippedFieldAliases[/user-manager].OmittedWhen = null
+ShippedFieldAliases[/user-manager].PairedFields = null
+ShippedFieldAliases[/user-manager].Renames = null
+ShippedFieldAliases[/user-manager].SetByAction = null
+ShippedFieldAliases[/user-manager].ShownOnlyWith = null
+ShippedFieldAliases[/user-manager].SyntheticFields = null
+ShippedFieldAliases[/user-manager].WrittenDespiteMark = null
 ShippedFieldAliases[/user/group].AddrPortPairs = null
 ShippedFieldAliases[/user/group].AlsoKnownAs = null
 ShippedFieldAliases[/user/group].ApiToJg = ci{'policy'='policies'}
@@ -2065,6 +2307,6 @@ WinboxFieldResolver.TabPrefixedTabs = ci{'loop-protect', 'mlag'}
 WinboxFieldResolver.TorchProtocols = {103='pim', 112='vrrp', 115='l2tp', 12='pup', 132='sctp', 136='udp-lite', 17='udp', 1='icmp', 20='hmp', 22='xns-idp', 256='any', 27='rdp', 29='iso-tp4', 2='igmp', 33='dccp', 36='xtp', 37='ddp', 38='idpr-cmtp', 3='ggp', 41='ipv6-encap', 43='ipv6-route', 44='ipv6-frag', 46='rsvp', 47='gre', 4='ipencap', 50='ipsec-esp', 51='ipsec-ah', 58='icmpv6', 59='ipv6-nonxt', 5='st', 60='ipv6-opts', 6='tcp', 73='rspf', 81='vmtp', 89='ospf', 8='egp', 94='ipip', 97='etherip', 98='encap'}
 WinboxFieldResolver.WepAlgoMap = {0='none', 1='40bit-wep', 2='104bit-wep', 3='aes-ccm', 4='tkip'}
 WinboxHandlerMap.ActionVerbAlias = ci{'/system/backup/save'=['backup-config', 'backup']}
-WinboxHandlerMap.NoWinboxWindow = ci{'/ip/accounting/uncounted'='WinBox's IP Accounting window shows the settings and the snapshot, not the uncounted counters — there is no window for them, so there is nothing to read over M2', '/routing/bgp/advertisements'='WinBox exposes it as the BGP session window's 'Dump Adv.' action, which writes a file — there is no window listing advertisements, so there is nothing to read over M2'}
-WinboxHandlerMap.OlderCatalogAlias = ci{'/caps-man/aaa'=['/capsman/caps-aaa'], '/caps-man/access-list'=['/capsman/caps-access-rule'], '/caps-man/channel'=['/capsman/caps-channel'], '/caps-man/configuration'=['/capsman/caps-configuration'], '/caps-man/datapath'=['/capsman/caps-datapath-configuration'], '/caps-man/interface'=['/capsman/cap-interface'], '/caps-man/manager'=['/capsman/caps-manager'], '/caps-man/manager/interface'=['/capsman/caps-manager-interface'], '/caps-man/provisioning'=['/capsman/caps-provisioning'], '/caps-man/radio'=['/capsman/caps-radio'], '/caps-man/rates'=['/capsman/caps-rate'], '/caps-man/registration-table'=['/capsman/caps-ap-client'], '/caps-man/remote-cap'=['/capsman/caps-remote-ap'], '/caps-man/security'=['/capsman/caps-security-configuration'], '/interface/wireless'=['/wireless/wireless'], '/interface/wireless/access-list'=['/wireless/ap-access-rule'], '/interface/wireless/channels'=['/wireless/wireless-channel'], '/interface/wireless/connect-list'=['/wireless/station-connect-rule'], '/interface/wireless/registration-table'=['/wireless/ap-client'], '/interface/wireless/security-profiles'=['/wireless/security-profile'], '/interface/wireless/sniffer'=['/wireless/wireless-sniffer-settings'], '/ip/accounting'=['/ip/accounting/traffic-accounting'], '/ip/accounting/web-access'=['/ip/accounting/traffic-accounting-web-access'], '/ip/route'=['/ip/routes/route'], '/ipv6/route'=['/ipv6/routes/ipv6-route'], '/ppp/aaa'=['/ppp/ppp-authentication&accounting'], '/routing/bgp/instance'=['/routing/bgp/bgp-instance'], '/routing/bgp/network'=['/routing/bgp/bgp-network'], '/routing/bgp/peer'=['/routing/bgp/bgp-peer'], '/system/backup'=['/files/backup'], '/system/ntp/client'=['/system/sntp-client/sntp-client'], '/user/aaa'=['/system/users/login-authentication&accounting']}
-WinboxHandlerMap.ShippedAlias = ci{'/caps-man/aaa'='/wireless/capsman/caps-aaa', '/caps-man/access-list'='/wireless/capsman/caps-access-rule', '/caps-man/channel'='/wireless/capsman/caps-channel', '/caps-man/configuration'='/wireless/capsman/caps-configuration', '/caps-man/datapath'='/wireless/capsman/caps-datapath-configuration', '/caps-man/interface'='/wireless/capsman/cap-interface', '/caps-man/manager'='/wireless/capsman/caps-manager', '/caps-man/manager/interface'='/wireless/capsman/caps-manager-interface', '/caps-man/provisioning'='/wireless/capsman/caps-provisioning', '/caps-man/radio'='/wireless/capsman/caps-radio', '/caps-man/rates'='/wireless/capsman/caps-rate', '/caps-man/registration-table'='/wireless/capsman/caps-ap-client', '/caps-man/remote-cap'='/wireless/capsman/caps-remote-ap', '/caps-man/security'='/wireless/capsman/caps-security-configuration', '/certificate'='/system/certificates/certificate', '/certificate/crl'='/system/certificates/crl', '/certificate/settings'='/system/certificates/certificate-settings', '/disk'='/system/disks/disk', '/file'='/files/file', '/interface'='/interfaces/interface', '/interface/bonding'='/interfaces/bonding', '/interface/bridge'='/bridge/bridge', '/interface/bridge/filter'='/bridge/bridge-filter-rule', '/interface/bridge/host'='/bridge/host', '/interface/bridge/mdb'='/bridge/bridge-mdb-entry', '/interface/bridge/msti'='/bridge/bridge-msti', '/interface/bridge/nat'='/bridge/bridge-nat-rule', '/interface/bridge/port'='/bridge/bridge-port', '/interface/bridge/settings'='/bridge/bridge-settings', '/interface/bridge/vlan'='/bridge/bridge-vlan', '/interface/eoip'='/interfaces/eoip-tunnel', '/interface/ethernet'='/interfaces/ethernet', '/interface/gre'='/interfaces/gre-tunnel', '/interface/ipip'='/interfaces/ip-tunnel', '/interface/l2tp-client'='/ppp/l2tp-client', '/interface/l2tp-server'='/ppp/l2tp-server-binding', '/interface/l2tp-server/server'='/ppp/l2tp-server', '/interface/list'='/interfaces/interface-list', '/interface/list/member'='/interfaces/interface-list-member', '/interface/lte'='/interfaces/lte', '/interface/macvlan'='/interfaces/macvlan', '/interface/ovpn-client'='/ppp/ovpn-client', '/interface/ovpn-server'='/ppp/ovpn-server-binding', '/interface/ovpn-server/server'='/ppp/ovpn-server', '/interface/pppoe-client'='/ppp/pppoe-client', '/interface/pppoe-server'='/ppp/pppoe-server-binding', '/interface/pppoe-server/server'='/ppp/pppoe-service', '/interface/pptp-client'='/ppp/pptp-client', '/interface/pptp-server'='/ppp/pptp-server-binding', '/interface/pptp-server/server'='/ppp/pptp-server', '/interface/sstp-client'='/ppp/sstp-client', '/interface/sstp-server'='/ppp/sstp-server-binding', '/interface/sstp-server/server'='/ppp/sstp-server', '/interface/veth'='/interfaces/veth', '/interface/vlan'='/interfaces/vlan', '/interface/vrrp'='/interfaces/vrrp', '/interface/vxlan'='/interfaces/vxlan', '/interface/wifi'='/wifi/wifi', '/interface/wifi/aaa'='/wifi/wifi-aaa', '/interface/wifi/access-list'='/wifi/access-list', '/interface/wifi/cap'='/wifi/cap', '/interface/wifi/capsman'='/wifi/capsman', '/interface/wifi/channel'='/wifi/wifi-channel', '/interface/wifi/configuration'='/wifi/wifi-configuration', '/interface/wifi/datapath'='/wifi/wifi-datapath', '/interface/wifi/interworking'='/wifi/wifi-interworking', '/interface/wifi/provisioning'='/wifi/provisioning', '/interface/wifi/radio'='/wifi/radio', '/interface/wifi/registration-table'='/wifi/registration', '/interface/wifi/security'='/wifi/wifi-security', '/interface/wifi/steering'='/wifi/wifi-steering', '/interface/wireguard'='/wireguard/wireguard', '/interface/wireguard/peers'='/wireguard/wireguard-peer', '/interface/wireless'='/wireless/wireless/wireless', '/interface/wireless/access-list'='/wireless/wireless/ap-access-rule', '/interface/wireless/channels'='/wireless/wireless/wireless-channel', '/interface/wireless/connect-list'='/wireless/wireless/station-connect-rule', '/interface/wireless/registration-table'='/wireless/wireless/ap-client', '/interface/wireless/security-profiles'='/wireless/wireless/security-profile', '/interface/wireless/sniffer'='/wireless/wireless/wireless-sniffer-settings', '/ip/address'='/ip/addresses/address', '/ip/arp'='/ip/arp/arp', '/ip/cloud'='/ip/cloud/cloud', '/ip/dhcp-client'='/ip/dhcp-client/dhcp-client', '/ip/dhcp-client/option'='/ip/dhcp-client/dhcp-client-option', '/ip/dhcp-relay'='/ip/dhcp-relay/dhcp-relay', '/ip/dhcp-server'='/ip/dhcp-server/dhcp-server', '/ip/dhcp-server/alert'='/ip/dhcp-server/dhcp-alert', '/ip/dhcp-server/config'='/ip/dhcp-server/dhcp-config', '/ip/dhcp-server/lease'='/ip/dhcp-server/dhcp-lease', '/ip/dhcp-server/network'='/ip/dhcp-server/dhcp-network', '/ip/dhcp-server/option'='/ip/dhcp-server/dhcp-option', '/ip/dns'='/ip/dns/dns-settings', '/ip/dns/cache'='/ip/dns/dns-entry', '/ip/dns/cache/all'='/ip/dns/dns-entry', '/ip/dns/static'='/ip/dns/dns-static-entry', '/ip/firewall/address-list'='/ip/firewall/firewall-address-list', '/ip/firewall/connection/tracking'='/ip/firewall/connection-tracking', '/ip/firewall/filter'='/ip/firewall/firewall-rule', '/ip/firewall/layer7-protocol'='/ip/firewall/firewall-l7-protocol', '/ip/firewall/mangle'='/ip/firewall/mangle-rule', '/ip/firewall/nat'='/ip/firewall/nat-rule', '/ip/firewall/raw'='/ip/firewall/raw-rule', '/ip/firewall/service-port'='/ip/firewall/firewalling-service', '/ip/hotspot'='/ip/hotspot/hotspot-server', '/ip/hotspot/active'='/ip/hotspot/hotspot-active-user', '/ip/hotspot/cookie'='/ip/hotspot/cookies', '/ip/hotspot/host'='/ip/hotspot/hotspot-host', '/ip/hotspot/ip-binding'='/ip/hotspot/hotspot-ip-binding', '/ip/hotspot/profile'='/ip/hotspot/hotspot-server-profile', '/ip/hotspot/service-port'='/ip/hotspot/hotspot-service-port', '/ip/hotspot/user'='/ip/hotspot/hotspot-user', '/ip/hotspot/user/profile'='/ip/hotspot/hotspot-user-profile', '/ip/hotspot/walled-garden'='/ip/hotspot/walled-garden-entry', '/ip/hotspot/walled-garden/ip'='/ip/hotspot/walled-garden-ip-entry', '/ip/ipsec/active-peers'='/ip/ipsec/ipsec-remote-peer', '/ip/ipsec/group'='/ip/ipsec/ipsec-group', '/ip/ipsec/identity'='/ip/ipsec/ipsec-identity', '/ip/ipsec/installed-sa'='/ip/ipsec/ipsec-sa', '/ip/ipsec/key'='/ip/ipsec/ipsec-key', '/ip/ipsec/key/rsa'='/ip/ipsec/ipsec-key', '/ip/ipsec/mode-config'='/ip/ipsec/ipsec-mode-config', '/ip/ipsec/peer'='/ip/ipsec/ipsec-peer', '/ip/ipsec/policy'='/ip/ipsec/ipsec-policy', '/ip/ipsec/profile'='/ip/ipsec/ipsec-profile', '/ip/ipsec/proposal'='/ip/ipsec/ipsec-proposal', '/ip/ipsec/settings'='/ip/ipsec/ipsec-user-settings', '/ip/neighbor'='/ip/neighbors/neighbour', '/ip/pool'='/ip/pool/ip-pool', '/ip/proxy'='/ip/web-proxy/web-proxy-settings', '/ip/proxy/access'='/ip/web-proxy/web-proxy-rule', '/ip/route'='/ip/routes/routes', '/ip/service'='/ip/services/ip-service', '/ip/settings'='/ip/settings/ip-settings', '/ip/smb'='/ip/smb/smb-settings', '/ip/smb/shares'='/ip/smb/smb-share', '/ip/smb/users'='/ip/smb/smb-user', '/ip/socks'='/ip/socks/socks-settings', '/ip/ssh'='/ip/ssh/ssh-settings', '/ip/traffic-flow'='/ip/traffic-flow/traffic-flow-settings', '/ip/traffic-flow/target'='/ip/traffic-flow/traffic-flow-target', '/ip/upnp'='/ip/upnp/upnp-settings', '/ip/upnp/interfaces'='/ip/upnp/upnp', '/ip/vrf'='/ip/vrf/vrf', '/ipv6/route'='/ipv6/routes/routes6', '/log'='/log/log-entry', '/ping'='/tools/ping/ping', '/port'='/system/ports/port', '/port/remote-access'='/system/ports/remote-port', '/ppp/aaa'='/ppp/ppp-authentication-&-accounting', '/ppp/active'='/ppp/ppp-active-user', '/ppp/profile'='/ppp/ppp-profile', '/ppp/secret'='/ppp/ppp-secret', '/queue/interface'='/queues/interface-queue', '/queue/simple'='/queues/simple-queue', '/queue/tree'='/queues/queue', '/queue/type'='/queues/queue-type', '/radius'='/radius/radius-server', '/radius/incoming'='/radius/radius-incoming', '/routing/bfd/configuration'='/routing/bfd/bfd-configuration', '/routing/bfd/session'='/routing/bfd/bfd-session', '/routing/bgp/connection'='/routing/bgp/bgp-connection', '/routing/bgp/session'='/routing/bgp/bgp-session', '/routing/bgp/template'='/routing/bgp/bgp-template', '/routing/filter/community-list'='/routing/filters/community-set', '/routing/filter/rule'='/routing/filters/routing-filter-rule', '/routing/id'='/routing/router-id/router-id', '/routing/igmp-proxy/interface'='/routing/igmp-proxy/igmp-proxy-interface', '/routing/nexthop'='/routing/nexthops/nexthop', '/routing/ospf/area'='/routing/ospf/ospf-area', '/routing/ospf/area/range'='/routing/ospf/ospf-area-range', '/routing/ospf/instance'='/routing/ospf/ospf-instance', '/routing/ospf/interface'='/routing/ospf/ospf-interface', '/routing/ospf/interface-template'='/routing/ospf/ospf-interface-template', '/routing/ospf/lsa'='/routing/ospf/ospf-lsa', '/routing/ospf/neighbor'='/routing/ospf/ospf-neighbor', '/routing/ospf/static-neighbor'='/routing/ospf/ospf-static-neighbor', '/routing/rip/instance'='/routing/rip/rip-instance', '/routing/rip/interface'='/routing/rip/rip-interface', '/routing/rip/neighbor'='/routing/rip/rip-neighbor', '/routing/rule'='/routing/rules/policy-routing-rule', '/routing/settings'='/routing/settings/routing-settings', '/routing/table'='/routing/tables/routing-table', '/snmp'='/ip/snmp/snmp-settings', '/snmp/community'='/ip/snmp/snmp-community', '/system/backup'='/files/backup-config', '/system/clock'='/system/clock/clock', '/system/console'='/system/console/console', '/system/health'='/system/health/health', '/system/history'='/system/history/history', '/system/identity'='/system/identity/identity', '/system/leds'='/system/leds/led-trigger', '/system/leds/settings'='/system/leds/led-settings', '/system/license'='/system/license/license', '/system/logging'='/system/logging/log-rule', '/system/logging/action'='/system/logging/log-action', '/system/note'='/system/note/system-note', '/system/ntp/client'='/system/ntp-client/ntp-client', '/system/ntp/server'='/system/ntp-server/ntp-server', '/system/package'='/system/packages/package', '/system/reboot'='/system/reboot/reboot', '/system/resource'='/system/resources/resources', '/system/routerboard'='/system/routerboard/routerboard', '/system/scheduler'='/system/scheduler/schedule', '/system/script'='/system/scripts/script', '/system/script/environment'='/system/scripts/variable', '/system/script/job'='/system/scripts/job', '/system/shutdown'='/system/shutdown/shutdown', '/system/upgrade/mirror'='/system/packages/upgrade-mirror', '/system/watchdog'='/system/watchdog/watchdog', '/tool/bandwidth-server'='/tools/btest-server/btest-server-settings', '/tool/bandwidth-test'='/tools/bandwidth-test/bandwidth-test', '/tool/e-mail'='/tools/email/email-settings', '/tool/flood-ping'='/tools/flood-ping/flood-ping', '/tool/graphing'='/tools/graphing/graphing-settings', '/tool/graphing/interface'='/tools/graphing/interface-graphing-rule', '/tool/graphing/queue'='/tools/graphing/queue-graphing-rule', '/tool/graphing/resource'='/tools/graphing/resource-graphing-rule', '/tool/ip-scan'='/tools/ip-scan/ip-scan', '/tool/mac-server'='/tools/mac-server/mac-telnet-server', '/tool/mac-server/mac-winbox'='/tools/mac-server/mac-winbox-server', '/tool/mac-server/ping'='/tools/mac-server/mac-ping-server', '/tool/mac-server/sessions'='/tools/mac-server/mac-session', '/tool/netwatch'='/tools/netwatch/netwatch-host', '/tool/ping'='/tools/ping/ping', '/tool/profile'='/tools/profile/profile', '/tool/romon'='/tools/romon/romon-settings', '/tool/romon/discover'='/tools/romon/romon-discovery', '/tool/romon/ping'='/tools/romon/romon-ping', '/tool/romon/port'='/tools/romon/romon-port', '/tool/sniffer'='/tools/packet-sniffer/packet-sniffer-settings', '/tool/sniffer/connection'='/tools/packet-sniffer/sniffer-connection', '/tool/sniffer/host'='/tools/packet-sniffer/sniffer-host', '/tool/sniffer/packet'='/tools/packet-sniffer/sniffer-packet', '/tool/sniffer/protocol'='/tools/packet-sniffer/sniffer-protocol', '/tool/torch'='/tools/torch/torch', '/tool/traceroute'='/tools/traceroute/traceroute', '/tool/traffic-generator/packet-template'='/tools/traffic-generator/packet-template', '/tool/traffic-generator/port'='/tools/traffic-generator/traffic-generator-port', '/tool/traffic-generator/stream'='/tools/traffic-generator/packet-stream', '/tool/wol'='/tools/wol/wake-on-lan', '/user'='/system/users/user', '/user/aaa'='/system/users/login-authentication-&-accounting', '/user/active'='/system/users/active-user', '/user/group'='/system/users/group', '/user/ssh-keys'='/system/users/ssh-keys', '/user/ssh-keys/private'='/system/users/ssh-private-keys'}
+WinboxHandlerMap.NoWinboxWindow = ci{'/interface/macsec/profile'='WinBox has no window for MACsec profiles (7.25.3 catalog) — there is nothing to read over M2', '/ip/accounting/uncounted'='WinBox's IP Accounting window shows the settings and the snapshot, not the uncounted counters — there is no window for them, so there is nothing to read over M2', '/routing/bgp/advertisements'='WinBox exposes it as the BGP session window's 'Dump Adv.' action, which writes a file — there is no window listing advertisements, so there is nothing to read over M2', '/routing/stats/memory'='WinBox has no window for the routing memory statistics — there is nothing to read over M2', '/routing/stats/origin'='WinBox has no window for the routing origin statistics — there is nothing to read over M2', '/routing/stats/process'='WinBox has no window for the routing process statistics — there is nothing to read over M2'}
+WinboxHandlerMap.OlderCatalogAlias = ci{'/caps-man/aaa'=['/capsman/caps-aaa'], '/caps-man/access-list'=['/capsman/caps-access-rule'], '/caps-man/channel'=['/capsman/caps-channel'], '/caps-man/configuration'=['/capsman/caps-configuration'], '/caps-man/datapath'=['/capsman/caps-datapath-configuration'], '/caps-man/interface'=['/capsman/cap-interface'], '/caps-man/manager'=['/capsman/caps-manager'], '/caps-man/manager/interface'=['/capsman/caps-manager-interface'], '/caps-man/provisioning'=['/capsman/caps-provisioning'], '/caps-man/radio'=['/capsman/caps-radio'], '/caps-man/rates'=['/capsman/caps-rate'], '/caps-man/registration-table'=['/capsman/caps-ap-client'], '/caps-man/remote-cap'=['/capsman/caps-remote-ap'], '/caps-man/security'=['/capsman/caps-security-configuration'], '/interface/wireless'=['/wireless/wireless'], '/interface/wireless/access-list'=['/wireless/ap-access-rule'], '/interface/wireless/channels'=['/wireless/wireless-channel'], '/interface/wireless/connect-list'=['/wireless/station-connect-rule'], '/interface/wireless/registration-table'=['/wireless/ap-client'], '/interface/wireless/security-profiles'=['/wireless/security-profile'], '/interface/wireless/sniffer'=['/wireless/wireless-sniffer-settings'], '/ip/accounting'=['/ip/accounting/traffic-accounting'], '/ip/accounting/web-access'=['/ip/accounting/traffic-accounting-web-access'], '/ip/route'=['/ip/routes/route'], '/ipv6/dhcp-client'=['/ipv6/dhcp-client/dhcpv6-client'], '/ipv6/dhcp-relay'=['/ipv6/dhcp-relay/dhcp-relay'], '/ipv6/dhcp-server'=['/ipv6/dhcp-server/dhcpv6-server'], '/ipv6/dhcp-server/binding'=['/ipv6/dhcp-server/dhcpv6-binding'], '/ipv6/dhcp-server/option'=['/ipv6/dhcp-server/dhcpv6-option'], '/ipv6/route'=['/ipv6/routes/ipv6-route'], '/ppp/aaa'=['/ppp/ppp-authentication&accounting'], '/routing/bgp/instance'=['/routing/bgp/bgp-instance'], '/routing/bgp/network'=['/routing/bgp/bgp-network'], '/routing/bgp/peer'=['/routing/bgp/bgp-peer'], '/system/backup'=['/files/backup'], '/system/ntp/client'=['/system/sntp-client/sntp-client'], '/user/aaa'=['/system/users/login-authentication&accounting']}
+WinboxHandlerMap.ShippedAlias = ci{'/caps-man/aaa'='/wireless/capsman/caps-aaa', '/caps-man/access-list'='/wireless/capsman/caps-access-rule', '/caps-man/channel'='/wireless/capsman/caps-channel', '/caps-man/configuration'='/wireless/capsman/caps-configuration', '/caps-man/datapath'='/wireless/capsman/caps-datapath-configuration', '/caps-man/interface'='/wireless/capsman/cap-interface', '/caps-man/manager'='/wireless/capsman/caps-manager', '/caps-man/manager/interface'='/wireless/capsman/caps-manager-interface', '/caps-man/provisioning'='/wireless/capsman/caps-provisioning', '/caps-man/radio'='/wireless/capsman/caps-radio', '/caps-man/rates'='/wireless/capsman/caps-rate', '/caps-man/registration-table'='/wireless/capsman/caps-ap-client', '/caps-man/remote-cap'='/wireless/capsman/caps-remote-ap', '/caps-man/security'='/wireless/capsman/caps-security-configuration', '/certificate'='/system/certificates/certificate', '/certificate/crl'='/system/certificates/crl', '/certificate/settings'='/system/certificates/certificate-settings', '/disk'='/system/disks/disk', '/file'='/files/file', '/interface'='/interfaces/interface', '/interface/6to4'='/6to4/6to4-tunnel', '/interface/bonding'='/interfaces/bonding', '/interface/bridge'='/bridge/bridge', '/interface/bridge/filter'='/bridge/bridge-filter-rule', '/interface/bridge/host'='/bridge/host', '/interface/bridge/mdb'='/bridge/bridge-mdb-entry', '/interface/bridge/msti'='/bridge/bridge-msti', '/interface/bridge/nat'='/bridge/bridge-nat-rule', '/interface/bridge/port'='/bridge/bridge-port', '/interface/bridge/settings'='/bridge/bridge-settings', '/interface/bridge/vlan'='/bridge/bridge-vlan', '/interface/dot1x/client'='/dot1x/dot1x-client', '/interface/dot1x/server'='/dot1x/dot1x-server', '/interface/dot1x/server/active'='/dot1x/dot1x-interface', '/interface/dot1x/server/state'='/dot1x/state', '/interface/eoip'='/interfaces/eoip-tunnel', '/interface/eoipv6'='/6to4/eoipv6-tunnel', '/interface/ethernet'='/interfaces/ethernet', '/interface/gre'='/interfaces/gre-tunnel', '/interface/gre6'='/gre6/gre6-tunnel', '/interface/ipip'='/interfaces/ip-tunnel', '/interface/ipipv6'='/6to4/ipipv6-tunnel', '/interface/l2tp-client'='/ppp/l2tp-client', '/interface/l2tp-server'='/ppp/l2tp-server-binding', '/interface/l2tp-server/server'='/ppp/l2tp-server', '/interface/list'='/interfaces/interface-list', '/interface/list/member'='/interfaces/interface-list-member', '/interface/lte'='/interfaces/lte', '/interface/macsec'='/interfaces/macsec', '/interface/macvlan'='/interfaces/macvlan', '/interface/ovpn-client'='/ppp/ovpn-client', '/interface/ovpn-server'='/ppp/ovpn-server-binding', '/interface/ovpn-server/server'='/ppp/ovpn-server', '/interface/pppoe-client'='/ppp/pppoe-client', '/interface/pppoe-server'='/ppp/pppoe-server-binding', '/interface/pppoe-server/server'='/ppp/pppoe-service', '/interface/pptp-client'='/ppp/pptp-client', '/interface/pptp-server'='/ppp/pptp-server-binding', '/interface/pptp-server/server'='/ppp/pptp-server', '/interface/sstp-client'='/ppp/sstp-client', '/interface/sstp-server'='/ppp/sstp-server-binding', '/interface/sstp-server/server'='/ppp/sstp-server', '/interface/veth'='/interfaces/veth', '/interface/vlan'='/interfaces/vlan', '/interface/vrrp'='/interfaces/vrrp', '/interface/vxlan'='/interfaces/vxlan', '/interface/wifi'='/wifi/wifi', '/interface/wifi/aaa'='/wifi/wifi-aaa', '/interface/wifi/access-list'='/wifi/access-list', '/interface/wifi/cap'='/wifi/cap', '/interface/wifi/capsman'='/wifi/capsman', '/interface/wifi/channel'='/wifi/wifi-channel', '/interface/wifi/configuration'='/wifi/wifi-configuration', '/interface/wifi/datapath'='/wifi/wifi-datapath', '/interface/wifi/interworking'='/wifi/wifi-interworking', '/interface/wifi/provisioning'='/wifi/provisioning', '/interface/wifi/radio'='/wifi/radio', '/interface/wifi/registration-table'='/wifi/registration', '/interface/wifi/security'='/wifi/wifi-security', '/interface/wifi/steering'='/wifi/wifi-steering', '/interface/wireguard'='/wireguard/wireguard', '/interface/wireguard/peers'='/wireguard/wireguard-peer', '/interface/wireless'='/wireless/wireless/wireless', '/interface/wireless/access-list'='/wireless/wireless/ap-access-rule', '/interface/wireless/channels'='/wireless/wireless/wireless-channel', '/interface/wireless/connect-list'='/wireless/wireless/station-connect-rule', '/interface/wireless/registration-table'='/wireless/wireless/ap-client', '/interface/wireless/security-profiles'='/wireless/wireless/security-profile', '/interface/wireless/sniffer'='/wireless/wireless/wireless-sniffer-settings', '/iot/mqtt/brokers'='/iot/mqtt/broker', '/ip/address'='/ip/addresses/address', '/ip/arp'='/ip/arp/arp', '/ip/cloud'='/ip/cloud/cloud', '/ip/dhcp-client'='/ip/dhcp-client/dhcp-client', '/ip/dhcp-client/option'='/ip/dhcp-client/dhcp-client-option', '/ip/dhcp-relay'='/ip/dhcp-relay/dhcp-relay', '/ip/dhcp-server'='/ip/dhcp-server/dhcp-server', '/ip/dhcp-server/alert'='/ip/dhcp-server/dhcp-alert', '/ip/dhcp-server/config'='/ip/dhcp-server/dhcp-config', '/ip/dhcp-server/lease'='/ip/dhcp-server/dhcp-lease', '/ip/dhcp-server/matcher'='/ip/dhcp-server/dhcp-option-matcher', '/ip/dhcp-server/network'='/ip/dhcp-server/dhcp-network', '/ip/dhcp-server/option'='/ip/dhcp-server/dhcp-option', '/ip/dns'='/ip/dns/dns-settings', '/ip/dns/cache'='/ip/dns/dns-entry', '/ip/dns/cache/all'='/ip/dns/dns-entry', '/ip/dns/static'='/ip/dns/dns-static-entry', '/ip/firewall/address-list'='/ip/firewall/firewall-address-list', '/ip/firewall/connection/tracking'='/ip/firewall/connection-tracking', '/ip/firewall/filter'='/ip/firewall/firewall-rule', '/ip/firewall/layer7-protocol'='/ip/firewall/firewall-l7-protocol', '/ip/firewall/mangle'='/ip/firewall/mangle-rule', '/ip/firewall/nat'='/ip/firewall/nat-rule', '/ip/firewall/raw'='/ip/firewall/raw-rule', '/ip/firewall/service-port'='/ip/firewall/firewalling-service', '/ip/hotspot'='/ip/hotspot/hotspot-server', '/ip/hotspot/active'='/ip/hotspot/hotspot-active-user', '/ip/hotspot/cookie'='/ip/hotspot/cookies', '/ip/hotspot/host'='/ip/hotspot/hotspot-host', '/ip/hotspot/ip-binding'='/ip/hotspot/hotspot-ip-binding', '/ip/hotspot/profile'='/ip/hotspot/hotspot-server-profile', '/ip/hotspot/service-port'='/ip/hotspot/hotspot-service-port', '/ip/hotspot/user'='/ip/hotspot/hotspot-user', '/ip/hotspot/user/profile'='/ip/hotspot/hotspot-user-profile', '/ip/hotspot/walled-garden'='/ip/hotspot/walled-garden-entry', '/ip/hotspot/walled-garden/ip'='/ip/hotspot/walled-garden-ip-entry', '/ip/ipsec/active-peers'='/ip/ipsec/ipsec-remote-peer', '/ip/ipsec/group'='/ip/ipsec/ipsec-group', '/ip/ipsec/identity'='/ip/ipsec/ipsec-identity', '/ip/ipsec/installed-sa'='/ip/ipsec/ipsec-sa', '/ip/ipsec/key'='/ip/ipsec/ipsec-key', '/ip/ipsec/key/rsa'='/ip/ipsec/ipsec-key', '/ip/ipsec/mode-config'='/ip/ipsec/ipsec-mode-config', '/ip/ipsec/peer'='/ip/ipsec/ipsec-peer', '/ip/ipsec/policy'='/ip/ipsec/ipsec-policy', '/ip/ipsec/profile'='/ip/ipsec/ipsec-profile', '/ip/ipsec/proposal'='/ip/ipsec/ipsec-proposal', '/ip/ipsec/settings'='/ip/ipsec/ipsec-user-settings', '/ip/kid-control'='/ip/kid-control/kid', '/ip/kid-control/device'='/ip/kid-control/kid-control-device', '/ip/neighbor'='/ip/neighbors/neighbour', '/ip/pool'='/ip/pool/ip-pool', '/ip/proxy'='/ip/web-proxy/web-proxy-settings', '/ip/proxy/access'='/ip/web-proxy/web-proxy-rule', '/ip/route'='/ip/routes/routes', '/ip/service'='/ip/services/ip-service', '/ip/settings'='/ip/settings/ip-settings', '/ip/smb'='/ip/smb/smb-settings', '/ip/smb/shares'='/ip/smb/smb-share', '/ip/smb/users'='/ip/smb/smb-user', '/ip/socks'='/ip/socks/socks-settings', '/ip/ssh'='/ip/ssh/ssh-settings', '/ip/tftp'='/ip/tftp/tftp', '/ip/tftp/settings'='/ip/tftp/tftp-settings', '/ip/traffic-flow'='/ip/traffic-flow/traffic-flow-settings', '/ip/traffic-flow/target'='/ip/traffic-flow/traffic-flow-target', '/ip/upnp'='/ip/upnp/upnp-settings', '/ip/upnp/interfaces'='/ip/upnp/upnp', '/ip/vrf'='/ip/vrf/vrf', '/ipv6/address'='/ipv6/addresses/ipv6-address', '/ipv6/dhcp-client'='/ipv6/dhcpv6-client/dhcpv6-client', '/ipv6/dhcp-relay'='/ipv6/dhcpv6-relay/dhcp-relay', '/ipv6/dhcp-server'='/ipv6/dhcpv6-server/dhcpv6-server', '/ipv6/dhcp-server/binding'='/ipv6/dhcpv6-server/dhcpv6-binding', '/ipv6/dhcp-server/option'='/ipv6/dhcpv6-server/dhcpv6-option', '/ipv6/firewall/address-list'='/ipv6/firewall/firewall-ipv6-address-list', '/ipv6/firewall/connection'='/ipv6/firewall/ipv6-connection', '/ipv6/firewall/filter'='/ipv6/firewall/firewall-rule', '/ipv6/firewall/mangle'='/ipv6/firewall/mangle-rule', '/ipv6/firewall/nat'='/ipv6/firewall/nat-rule', '/ipv6/firewall/raw'='/ipv6/firewall/raw-rule', '/ipv6/nd'='/ipv6/nd/nd', '/ipv6/nd/prefix'='/ipv6/nd/ipv6-nd-prefix', '/ipv6/nd/prefix/default'='/ipv6/nd/ipv6-nd-prefix-defaults', '/ipv6/neighbor'='/ipv6/neighbors/ipv6-neighbor', '/ipv6/pool'='/ipv6/pool/ipv6-pool', '/ipv6/pool/used'='/ipv6/pool/ipv6-pool-prefix', '/ipv6/route'='/ipv6/routes/routes6', '/ipv6/settings'='/ipv6/settings/ipv6-settings', '/log'='/log/log-entry', '/ping'='/tools/ping/ping', '/port'='/system/ports/port', '/port/remote-access'='/system/ports/remote-port', '/ppp/aaa'='/ppp/ppp-authentication-&-accounting', '/ppp/active'='/ppp/ppp-active-user', '/ppp/profile'='/ppp/ppp-profile', '/ppp/secret'='/ppp/ppp-secret', '/queue/interface'='/queues/interface-queue', '/queue/simple'='/queues/simple-queue', '/queue/tree'='/queues/queue', '/queue/type'='/queues/queue-type', '/radius'='/radius/radius-server', '/radius/incoming'='/radius/radius-incoming', '/routing/bfd/configuration'='/routing/bfd/bfd-configuration', '/routing/bfd/session'='/routing/bfd/bfd-session', '/routing/bgp/connection'='/routing/bgp/bgp-connection', '/routing/bgp/session'='/routing/bgp/bgp-session', '/routing/bgp/template'='/routing/bgp/bgp-template', '/routing/bgp/vpn'='/routing/bgp/bgp-vpn', '/routing/filter/community-list'='/routing/filters/community-set', '/routing/filter/rule'='/routing/filters/routing-filter-rule', '/routing/id'='/routing/router-id/router-id', '/routing/igmp-proxy/interface'='/routing/igmp-proxy/igmp-proxy-interface', '/routing/nexthop'='/routing/nexthops/nexthop', '/routing/ospf/area'='/routing/ospf/ospf-area', '/routing/ospf/area/range'='/routing/ospf/ospf-area-range', '/routing/ospf/instance'='/routing/ospf/ospf-instance', '/routing/ospf/interface'='/routing/ospf/ospf-interface', '/routing/ospf/interface-template'='/routing/ospf/ospf-interface-template', '/routing/ospf/lsa'='/routing/ospf/ospf-lsa', '/routing/ospf/neighbor'='/routing/ospf/ospf-neighbor', '/routing/ospf/static-neighbor'='/routing/ospf/ospf-static-neighbor', '/routing/rip/instance'='/routing/rip/rip-instance', '/routing/rip/interface'='/routing/rip/rip-interface', '/routing/rip/neighbor'='/routing/rip/rip-neighbor', '/routing/rule'='/routing/rules/policy-routing-rule', '/routing/settings'='/routing/settings/routing-settings', '/routing/table'='/routing/tables/routing-table', '/snmp'='/ip/snmp/snmp-settings', '/snmp/community'='/ip/snmp/snmp-community', '/system/backup'='/files/backup-config', '/system/clock'='/system/clock/clock', '/system/console'='/system/console/console', '/system/health'='/system/health/health', '/system/history'='/system/history/history', '/system/identity'='/system/identity/identity', '/system/leds'='/system/leds/led-trigger', '/system/leds/settings'='/system/leds/led-settings', '/system/license'='/system/license/license', '/system/logging'='/system/logging/log-rule', '/system/logging/action'='/system/logging/log-action', '/system/note'='/system/note/system-note', '/system/ntp/client'='/system/ntp-client/ntp-client', '/system/ntp/server'='/system/ntp-server/ntp-server', '/system/package'='/system/packages/package', '/system/reboot'='/system/reboot/reboot', '/system/resource'='/system/resources/resources', '/system/routerboard'='/system/routerboard/routerboard', '/system/scheduler'='/system/scheduler/schedule', '/system/script'='/system/scripts/script', '/system/script/environment'='/system/scripts/variable', '/system/script/job'='/system/scripts/job', '/system/shutdown'='/system/shutdown/shutdown', '/system/upgrade/mirror'='/system/packages/upgrade-mirror', '/system/watchdog'='/system/watchdog/watchdog', '/tool/bandwidth-server'='/tools/btest-server/btest-server-settings', '/tool/bandwidth-test'='/tools/bandwidth-test/bandwidth-test', '/tool/e-mail'='/tools/email/email-settings', '/tool/flood-ping'='/tools/flood-ping/flood-ping', '/tool/graphing'='/tools/graphing/graphing-settings', '/tool/graphing/interface'='/tools/graphing/interface-graphing-rule', '/tool/graphing/queue'='/tools/graphing/queue-graphing-rule', '/tool/graphing/resource'='/tools/graphing/resource-graphing-rule', '/tool/ip-scan'='/tools/ip-scan/ip-scan', '/tool/mac-server'='/tools/mac-server/mac-telnet-server', '/tool/mac-server/mac-winbox'='/tools/mac-server/mac-winbox-server', '/tool/mac-server/ping'='/tools/mac-server/mac-ping-server', '/tool/mac-server/sessions'='/tools/mac-server/mac-session', '/tool/netwatch'='/tools/netwatch/netwatch-host', '/tool/ping'='/tools/ping/ping', '/tool/profile'='/tools/profile/profile', '/tool/romon'='/tools/romon/romon-settings', '/tool/romon/discover'='/tools/romon/romon-discovery', '/tool/romon/ping'='/tools/romon/romon-ping', '/tool/romon/port'='/tools/romon/romon-port', '/tool/sms'='/tools/sms/sms-settings', '/tool/sms/inbox'='/tools/sms/sms-message', '/tool/sniffer'='/tools/packet-sniffer/packet-sniffer-settings', '/tool/sniffer/connection'='/tools/packet-sniffer/sniffer-connection', '/tool/sniffer/host'='/tools/packet-sniffer/sniffer-host', '/tool/sniffer/packet'='/tools/packet-sniffer/sniffer-packet', '/tool/sniffer/protocol'='/tools/packet-sniffer/sniffer-protocol', '/tool/torch'='/tools/torch/torch', '/tool/traceroute'='/tools/traceroute/traceroute', '/tool/traffic-generator/packet-template'='/tools/traffic-generator/packet-template', '/tool/traffic-generator/port'='/tools/traffic-generator/traffic-generator-port', '/tool/traffic-generator/stream'='/tools/traffic-generator/packet-stream', '/tool/wol'='/tools/wol/wake-on-lan', '/user'='/system/users/user', '/user-manager'='/user-manager/settings', '/user-manager/user/group'='/user-manager/user-group', '/user/aaa'='/system/users/login-authentication-&-accounting', '/user/active'='/system/users/active-user', '/user/group'='/system/users/group', '/user/settings'='/system/users/user-settings', '/user/ssh-keys'='/system/users/ssh-keys', '/user/ssh-keys/private'='/system/users/ssh-private-keys'}

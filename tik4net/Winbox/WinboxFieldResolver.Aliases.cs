@@ -1616,6 +1616,43 @@ namespace tik4net.Winbox
                         "tx-packets-per-second", "fp-rx-bits-per-second", "fp-tx-bits-per-second",
                         "fp-rx-packets-per-second", "fp-tx-packets-per-second",
                     }),
+
+                // ── 5.1 entities: the WinBox label against the API name, measured by NativePrint_ReturnsNoFieldTheApisPrintDoesNot
+                // on 7.25.3 (native-only name → the API's name for the same value; names the API's get does not know are
+                // notReportedNames).
+                ["/ip/smb"] = new FieldAliasSet(both: Ci(("enabled", "enable"))),
+                // 0xFE0008: on /routing/id the API's inactive flag, as on the routing tables; on /ip/smb/shares a flag the API
+                // prints under no name at all (7.25.3 and 7.21.5 rows have neither inactive nor invalid).
+                ["/ip/smb/shares"] = new FieldAliasSet(notReportedKeys: new[] { WinboxM2Protocol.RecordKey.Invalid }),
+                ["/routing/id"] = RoutingInactive(),
+                // The built-in 'main' VRF reads dynamic natively; the API's get has no such field (7.25.3).
+                ["/ip/vrf"] = new FieldAliasSet(notReportedNames: new[] { "dynamic" }),
+                // from-pool-policy: absent at its default recommended even on a row with from-pool, printed once strict (a
+                // t4n row on 7.25.3).
+                ["/ipv6/address"] = new FieldAliasSet(both: Ci(("eui-64", "eui64")),
+                    omittedWhen: Ci(("from-pool-policy", "recommended"))),
+                ["/ipv6/settings"] = new FieldAliasSet(both: Ci(("forward", "ipv6-forward"))),
+                ["/ipv6/nd/prefix/default"] = new FieldAliasSet(both: Ci(("dhcp6-pd-preferred", "dhcpv6-pd-preferred"))),
+                // tx = what the router sent (local.*), rx = what the peer sent (remote.*): on the lab's eBGP session native
+                // tx-bytes 4712 / rx-bytes 5447 / tx-messages 248 / rx-messages 285 read the same as the API's local.bytes,
+                // remote.bytes, local.messages, remote.messages (7.25.3).
+                ["/routing/bgp/session"] = new FieldAliasSet(
+                    both: Ci(("input.filter", "input-filter"), ("output.filter-chain", "output-filter"),
+                             ("local.address", "local-address"), ("local.afi", "local-afi"),
+                             ("local.capabilities", "local-capabilities"), ("local.cluster-id", "local-cluster-id"),
+                             ("local.eor", "local-eor"), ("local.id", "local-id"),
+                             ("remote.address", "remote-address"), ("remote.afi", "remote-afi"), ("remote.as", "remote-as"),
+                             ("remote.capabilities", "remote-capabilities"), ("remote.eor", "remote-eor"),
+                             ("remote.id", "remote-id"),
+                             ("local.bytes", "tx-bytes"), ("remote.bytes", "rx-bytes"),
+                             ("local.messages", "tx-messages"), ("remote.messages", "rx-messages")),
+                    notReportedNames: new[] { "session" }),
+                ["/routing/nexthop"] = new FieldAliasSet(
+                    both: Ci(("gw-check-ok", "gateway-check-ok"), ("immediate-gw.address", "gw-address"))),
+                ["/tool/sms"] = new FieldAliasSet(
+                    both: Ci(("allowed-number", "allowed-numbers"), ("port", "interface")),
+                    notReportedNames: new[] { "modem-type" }),
+                ["/user-manager"] = new FieldAliasSet(notReportedNames: new[] { "active-sessions" }),
             };
 
         /// <summary>
