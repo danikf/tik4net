@@ -270,8 +270,22 @@ the bare `TimeoutException` is the truer answer — and it keeps `TikOpenRetry` 
 ### 9.1 SESSIONSTART is the one packet that cannot be resent by the normal path
 
 `MacLayerTransport.StartSession()` sends SESSIONSTART, waits for the router's ACK, resends every 300 ms,
-and gives up after 2 s — letting authentication fail on its own deadline, since a second error there
-would only hide the first.
+and gives up after the connect budget (at least 2 s) — letting authentication fail on its own deadline, since
+a second error there would only hide the first.
+
+A router can also **refuse** the session: it answers SESSIONSTART with END (type `0xFF`, our session key) at
+once, and again for every resend. Over MAC-WinBox that is how RouterOS refuses a session while it holds its
+100 WinBox/Dude sessions — the MAC-layer form of the TCP reset in [findings-romon.md](findings-romon.md), "The
+WinBox session limit" (7.25.3: with the 100 slots held over TCP every SESSIONSTART is ended within ~20 ms; with
+one slot free the same open succeeds in 0.7 s). `StartSession`
+stops at the first END (`SessionStartRefused`), and `WinboxMacM2Session` reports it as the session limit
+(`WinboxSessionLimitException`), which `TikOpenRetry` retries after 1, 2 and 4 s. Over a RoMON agent the MAC
+refusal is not followed by the reap on full slots that a TCP refusal triggers: the agent's dead relay links stood,
+and every MAC-WinBox open was refused for at least 90 s (three opens of 30 s each).
+
+The handshake that follows SESSIONSTART is synchronous. A cancelled WinBox CLI open closes the carrier under it
+(`WinboxCliClient.LoginAsync`), which ends whichever wait it is in; WinBox native's open does not, and its
+`ConnectTimeout` is the bound.
 
 It needs its own retry because it falls outside every other mechanism:
 

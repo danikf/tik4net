@@ -164,6 +164,10 @@ namespace tik4net.Winbox
         private void MacAuthEcSrp5(string user, string pass, int timeoutMs)
         {
             StartSession();
+            // The router ends a MAC-WinBox session it is asked to start while it holds its limit of WinBox sessions, the
+            // MAC-layer form of the TCP reset WinboxTcpTransport reports (measured on 7.25.3 with the 100 slots held).
+            if (SessionStartRefused)
+                throw new WinboxSessionLimitException(null, overMacLayer: true);
 
             var client = new EcSrp5Client(user, EcSrp5PrivateKeyOverride);
             SendHandshakeFrame(client.Hello);

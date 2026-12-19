@@ -283,7 +283,8 @@ counts: rows of closed WinBox sessions linger there (70–90 of them after a bur
 A refused connection is closed or reset before the router sends a byte; `WinboxTcpTransport.ReadExact` reports that
 case as this limit (`WinboxSessionLimitException`) rather than as a generic closure, and `TikOpenRetry` opens again
 after 1, 2 and 4 s (`WinboxSessionLimitTest`). (7.24, CHR `free` licence; the CHR licence levels limit nothing but
-throughput.)
+throughput.) Over the MAC layer the same limit ends the session in answer to its SESSIONSTART
+([findings-mactelnet.md](findings-mactelnet.md) §9.1), reported and retried the same way (7.25.3).
 
 **Dead WinBox relay links hold the agent's slots.** Every WinBox relay link — WinBox native or WinBox CLI — leaves
 its session on the target when the client closes, and on the agent that dead link keeps one of the 100 slots until

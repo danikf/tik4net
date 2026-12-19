@@ -144,7 +144,7 @@ namespace tik4net.Connection
                 : LinkSilent(ex) != null
                 ? "RoMON link opened but silent"
                 : SessionLimit(ex) != null
-                ? "connection closed by the router before any byte (its WinBox/Dude session limit)"
+                ? "session refused by the router (its WinBox/Dude session limit)"
                 : silence != null
                 ? $"login unanswered by the router ({silence.WaitDescription})"
                 : SilentClosure(ex) != null

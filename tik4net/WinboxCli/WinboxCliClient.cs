@@ -135,18 +135,31 @@ namespace tik4net.WinboxCli
         {
             return Task.Run(async () =>
             {
-                _session.Open(host, port, user, pass, _loginTimeoutMs, ReceiveTimeoutMs, _sendTimeoutMs);
+                // Everything up to the prompt is synchronous down to the socket, and a step of it can wait seconds: a
+                // RoMON agent holding its WinBox sessions refuses until it reaps them. A cancel closes the carrier under
+                // it, which ends whichever wait it is in, and the failure that follows is reported as the cancel.
+                using (ct.CanBeCanceled ? ct.Register(_session.Dispose) : default(CancellationTokenRegistration))
+                {
+                    try
+                    {
+                        _session.Open(host, port, user, pass, _loginTimeoutMs, ReceiveTimeoutMs, _sendTimeoutMs);
 
-                // Open one mepty terminal and keep it for the whole connection. The password is supplied
-                // here (not via a Login:/Password: prompt) — auth already happened at the M2 layer, so the
-                // session starts directly at the RouterOS shell (or the change-password nag). The login
-                // size hint stays at 80x25, the size measured to work (RouterOS rejects oversized values with an
-                // error response carrying no SESSION_ID); the real width comes from the VT100 cursor-probe
-                // answered by the wide _vt100 below.
-                _sessionId = OpenTerminalSession(terminalPassword ?? pass, "vt102", 80, 25);
-                SendTerminalReady(_sessionId);
+                        // Open one mepty terminal and keep it for the whole connection. The password is supplied
+                        // here (not via a Login:/Password: prompt) — auth already happened at the M2 layer, so the
+                        // session starts directly at the RouterOS shell (or the change-password nag). The login
+                        // size hint stays at 80x25, the size measured to work (RouterOS rejects oversized values with
+                        // an error response carrying no SESSION_ID); the real width comes from the VT100 cursor-probe
+                        // answered by the wide _vt100 below.
+                        _sessionId = OpenTerminalSession(terminalPassword ?? pass, "vt102", 80, 25);
+                        SendTerminalReady(_sessionId);
 
-                WaitForPromptSync();
+                        WaitForPromptSync();
+                    }
+                    catch (Exception ex) when (ct.IsCancellationRequested && !(ex is OperationCanceledException))
+                    {
+                        throw new OperationCanceledException("The open was cancelled.", ex, ct);
+                    }
+                }
                 await Terminal.DrainAsync(RouterOsCliLogin.PostLoginDrainMs, ct).ConfigureAwait(false);
 
                 // From here the terminal is idle between commands, and a RouterOS terminal is written to

@@ -438,7 +438,7 @@ namespace tik4net.Cli
             // The cancel check in OpenOnceAsync is also what ends the retry loop on a cancel: TikOpenRetry retries
             // only a refusal.
             => retryRefusedLogin
-                ? TikOpenRetry.RunAsync(() => OpenOnceAsync(attempt, ct), TikOpenRetry.IsTransientRefusal)
+                ? TikOpenRetry.RunAsync(() => OpenOnceAsync(attempt, ct), TikOpenRetry.IsTransientRefusal, ct)
                 : OpenOnceAsync(attempt, ct);
 
         private async Task OpenOnceAsync(Func<CliTerminalOpen> attempt, CancellationToken cancellationToken)

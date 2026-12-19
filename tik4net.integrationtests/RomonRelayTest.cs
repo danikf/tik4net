@@ -452,9 +452,12 @@ namespace tik4net.integrationtests
                 // A second open, timed: the cancel points are fractions of it. The first is slower (a cold agent),
                 // and cancel points taken from it land after most of the warm opens are done.
                 var watch = Stopwatch.StartNew();
+                long full;
                 using (var relay = await setup.CreateAsync(agentTransport))
+                {
+                    full = watch.ElapsedMilliseconds;   // the open alone; the read after it is no part of what is cancelled
                     Assert.AreEqual(TargetId, relay.LoadSingle<ToolRomon>().CurrentId.Value, true);
-                long full = watch.ElapsedMilliseconds;
+                }
 
                 var log = new List<string> { $"full open {full} ms" };
                 int cancelled = 0;
@@ -464,11 +467,15 @@ namespace tik4net.integrationtests
                     using (var cts = new CancellationTokenSource(delay))
                     {
                         watch.Restart();
+                        // When the open came back, opened or cancelled: what a cancel is measured by. An open that won
+                        // the race goes on to a first read, which over a WinBox CLI MAC relay alone takes 4-5 s (the
+                        // target's coloured echo of the first commands, 5.1 todo) and says nothing about the cancel.
+                        long returned = -1;
                         try
                         {
                             using (var relay = await setup.CreateAsync(agentTransport, cts.Token))
                             {
-                                long opened = watch.ElapsedMilliseconds;
+                                long opened = returned = watch.ElapsedMilliseconds;
                                 log.Add($"cancel at {delay} ms: opened in {opened} ms");
                                 // An open may outrun a cancel that lands as it finishes; one that goes on to
                                 // succeed long after the token fired did not look at it.
@@ -481,8 +488,9 @@ namespace tik4net.integrationtests
                         }
                         catch (OperationCanceledException)
                         {
+                            returned = watch.ElapsedMilliseconds;
                             cancelled++;
-                            log.Add($"cancel at {delay} ms: cancelled after {watch.ElapsedMilliseconds} ms");
+                            log.Add($"cancel at {delay} ms: cancelled after {returned} ms");
                         }
                         catch (Exception ex) when (!(ex is AssertFailedException))
                         {
@@ -490,8 +498,8 @@ namespace tik4net.integrationtests
                                         + ex.Message + Environment.NewLine + string.Join(Environment.NewLine, log));
                         }
 
-                        Assert.IsTrue(watch.ElapsedMilliseconds < delay + 5000,
-                            $"cancel at {delay} ms took {watch.ElapsedMilliseconds} ms to come back"
+                        Assert.IsTrue(returned < delay + 5000,
+                            $"cancel at {delay} ms took {returned} ms to come back"
                             + Environment.NewLine + string.Join(Environment.NewLine, log));
                     }
                 }
