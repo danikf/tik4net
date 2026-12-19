@@ -455,7 +455,8 @@ namespace tik4net.Winbox
                         min: dict.TryGetValue("min", out var mnv) && mnv is int mni ? mni : 0,
                         radix: RadixOf(dict), elementScale: ElementScaleOf(dict),
                         relative: RelativeOf(dict), refHandlers: ExtractRefHandlers(dict),
-                        elementStatusParts: ElementStatusPartsOf(dict));
+                        elementStatusParts: ElementStatusPartsOf(dict),
+                        flagValue: FlagValueOf(dict, ty), flagInverted: FlagInvertedOf(dict, ty));
                 }
             }
         }
@@ -666,7 +667,8 @@ namespace tik4net.Winbox
             IReadOnlyList<WinboxJgField>? extraRegistrations = null, bool nonPublic = false,
             long min = 0, int radix = 0, string? prefix = null, int elementScale = 1,
             bool relative = false, IReadOnlyList<WinboxHandler>? refHandlers = null,
-            IReadOnlyList<WinboxJgElementPart>? elementStatusParts = null, bool optInverted = false)
+            IReadOnlyList<WinboxJgElementPart>? elementStatusParts = null, bool optInverted = false,
+            long? flagValue = null, bool flagInverted = false)
         {
             string apiName = WinboxFieldResolver.NormalizeLabel(label);
             if (string.IsNullOrEmpty(apiName)) return;
@@ -695,7 +697,8 @@ namespace tik4net.Winbox
                 elementIsRange: elementIsRange, titleApiName: titleName,
                 extraRegistrations: extraRegistrations, nonPublic: nonPublic, min: min, radix: radix,
                 prefix: prefix, elementScale: elementScale, relative: relative, refHandlers: refHandlers)
-                { ElementStatusParts = elementStatusParts, Tab = tab, OptInverted = optKey != 0 && optInverted };
+                { ElementStatusParts = elementStatusParts, Tab = tab, OptInverted = optKey != 0 && optInverted,
+                  FlagValue = flagValue, FlagInverted = flagInverted };
             _labels[field] = label;
             if (!nonPublic) _publicKeys.Add((HandlerOfOwner(handlerKey), key));
             if (!_fieldsByLabel.TryGetValue(handlerKey, out var ownLabels))
@@ -775,7 +778,16 @@ namespace tik4net.Winbox
         private static string? ElementUiTypeOf(Dictionary<string, object> dict)
         {
             var child = ElementChild(dict, out _);
-            return child != null && child.TryGetValue("type", out var tv) ? tv as string : null;
+            string? type = child != null && child.TryGetValue("type", out var tv) ? tv as string : null;
+            // A range list's element is a tuple of its two ends, each typed but with no key of its own — the values ride
+            // in the field's flat [lo,hi,…] array. Its common part type is what an end is: /ip/kid-control's days are
+            // {multinumberrange, c:[{tuple, sep:'-', c:[{interval},{interval}]}]}, times of day in seconds.
+            if (type == "tuple" && !child!.ContainsKey("id") && child.TryGetValue("c", out var cv) && cv is List<object> ends
+                && ends.Count == 2 && ends.All(e => e is Dictionary<string, object> d && !d.ContainsKey("id"))
+                && ends.Select(e => ((Dictionary<string, object>)e).TryGetValue("type", out var et) ? et as string : null)
+                       .Distinct().ToList() is List<string?> types && types.Count == 1 && types[0] != null)
+                return types[0];
+            return type;
         }
 
         /// <summary>
@@ -925,6 +937,15 @@ namespace tik4net.Winbox
         private static WinboxJgElementPart? PartOf(Dictionary<string, object> node)
         {
             string? ty = node.TryGetValue("type", out var tv) ? tv as string : null;
+            // An optional part is its one child: the BGP template's AS is {tuple, c:[{as u2c3005}, {opt, c:[{as u2c3006}]}]},
+            // the sub-AS written as as=65001/65002 and left out as as=65001 (types.tuple.fromstr stops at an opt with no token).
+            if (ty == "opt" && !node.ContainsKey("id")
+                && node.TryGetValue("c", out var ov) && ov is List<object> optChildren && optChildren.Count == 1
+                && optChildren[0] is Dictionary<string, object> optChild)
+                return PartOf(optChild) is WinboxJgElementPart inner
+                    ? new WinboxJgElementPart(inner.Key, inner.UiType, inner.MaskKey, inner.Alternatives, inner.EnumMap,
+                        inner.RefHandler, inner.Radix, inner.Prefix, inner.Continues, inner.RefHandlers, isOptional: true)
+                    : null;
             if (ty == "union")
             {
                 if (!(node.TryGetValue("c", out var cv) && cv is List<object> members)) return null;
@@ -941,7 +962,7 @@ namespace tik4net.Winbox
             // was already passed through as null pre-nullable (unchanged runtime behaviour).
             return new WinboxJgElementPart(dec.Value.key, ty!, DecodedKeyOf(node, "maskid"),
                 enumMap: ExtractEnumMap(node), refHandler: ExtractRefHandler(node),
-                radix: RadixOf(node));
+                radix: RadixOf(node), refHandlers: ExtractRefHandlers(node));
         }
 
         // The `allow` mask of a LIST's element — see the call site.
@@ -1453,13 +1474,26 @@ namespace tik4net.Winbox
 
         private static WinboxHandler? AsHandler(int[]? path) => path == null ? (WinboxHandler?)null : path;
 
+        // A flag declaration's `val` (see WinboxJgField.FlagValue), or null.
+        private static long? FlagValueOf(Dictionary<string, object> dict, string? ty)
+            => ty == "flag" && dict.TryGetValue("val", out var v) && v is int n ? n : (long?)null;
+
+        // Whether a flag declaration says `inv:1` (see WinboxJgField.FlagInverted).
+        private static bool FlagInvertedOf(Dictionary<string, object> dict, string? ty)
+            => ty == "flag" && dict.TryGetValue("inv", out var v) && v is int n && n != 0;
+
         // Every dynamic path under a dropdown's own `values`, in declaration order and without duplicates —
-        // the tables webfig's enm.pair tries one after another (see WinboxJgField.RefHandlers). Only
-        // `values` is searched: a list field's element child is ExtractRefHandler's business, and a single
-        // source needs no list.
+        // the tables webfig's enm.pair tries one after another (see WinboxJgField.RefHandlers). A LIST field
+        // carries no `values` of its own: its element child does, when that child is the dropdown (the
+        // /ip/vrf interfaces element draws from the interfaces AND the interface lists, where `all` and `none`
+        // live). A single source needs no list.
         private static IReadOnlyList<WinboxHandler>? ExtractRefHandlers(Dictionary<string, object> node)
         {
-            if (!node.TryGetValue("values", out var vv)) return null;
+            if (!node.TryGetValue("values", out var vv))
+            {
+                var child = node.ContainsKey("id") ? ElementChild(node, out _) : null;
+                if (child == null || !child.TryGetValue("values", out vv)) return null;
+            }
             var found = new List<int[]>();
             CollectDynamicPaths(vv, found, 0);
             return found.Count > 1 ? found.Select(h => (WinboxHandler)h).ToList() : null;

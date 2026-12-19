@@ -174,7 +174,7 @@ namespace tik4net.Winbox
             // rides at its own sub-key. Encoding it needs the whole set, not just IPv4 — see EncodeAddr.
             if (wireType == M2Type.Message && value.Length > 0)
             {
-                result.Add(M2Message.MessageSys(key, EncodeAddr(value, jg?.Allow, apiName, _apiPath)));
+                result.Add(M2Message.MessageSys(key, EncodeAddr(value, jg?.Allow, apiName, _apiPath, resolveRef)));
                 return result;
             }
 
@@ -195,6 +195,7 @@ namespace tik4net.Winbox
                 "clockdate" or "dateandtime" or "date" => EncodeDateAndTime(key, value, apiName, uiType, result),
                 "interval" => EncodeInterval(key, value, jg, apiName, result),
                 "network" => EncodeNetwork(key, value, jg, apiName, result),
+                "network6" => EncodeNetwork6(key, value, jg, result),
                 "ipaddr" => EncodeIpAddr(key, value, jg, apiName, result),
                 NumberNetmaskUiType when jg != null && jg.MaskKey != 0
                     => EncodeNumberNetmask(key, value, jg, apiName, result),
@@ -207,7 +208,7 @@ namespace tik4net.Winbox
                 "multibits" or "set" => EncodeBitSet(key, value, jg, apiName, resolveRefTable, result),
                 "enm" => EncodeReference(key, value, jg, resolveRef, ref unresolvedReference, result),
                 "numberrange" when jg != null && jg.MaskKey != 0 => EncodeNumberRange(key, value, jg, apiName, result),
-                "multinumberrange" or "numberrangelist" => EncodeNumberRangeList(key, value, apiName, result),
+                "multinumberrange" or "numberrangelist" => EncodeNumberRangeList(key, value, jg, apiName, result),
                 "multinumber" => EncodeNumberList(key, value, jg, apiName, resolveRef, result),
                 // .jg M-prefix: a MESSAGE array
                 "multi" when jg?.WireType == M2Type.MessageArray
@@ -619,6 +620,25 @@ namespace tik4net.Winbox
             return true;
         }
 
+        // The typed encoder of a scalar "network6" (a case of EncodeField): the address at the key and the PREFIX LENGTH
+        // itself at the maskid sibling (types.network6: addr + '/' + val[1]), a bare address being /128. Without the
+        // sibling the router reads no prefix: /ipv6/pool add prefix=2001:db8:4e00::/40 answered "prefix and/or parent
+        // pool name must be specified" (7.25.3). False for a value that is not IPv6, so a union's other family can
+        // take it.
+        private static bool EncodeNetwork6(int key, string value, WinboxJgField? jg, List<byte[]> result)
+        {
+            if (value.Length == 0) return true;
+            var parts = value.Split('/');
+            byte[]? v6 = PackIpV6(parts[0]);
+            if (v6 == null) return false;
+            uint len = 128;
+            if (parts.Length > 1 && (!uint.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out len) || len > 128))
+                return false;
+            result.Add(M2Message.Addr6Sys(key, v6));
+            if (jg != null && jg.MaskKey != 0) result.Add(EncodeU32(jg.MaskKey, len));
+            return true;
+        }
+
         // The typed encoder of "ipaddr" (a case of EncodeField). True when the value
         // is encoded (EncodeField returns what is in result); false to fall through to the generic encoders.
         private bool EncodeIpAddr(int key, string value, WinboxJgField? jg, string apiName, List<byte[]> result)
@@ -806,7 +826,7 @@ namespace tik4net.Winbox
 
         // The typed encoder of "multinumberrange" / "numberrangelist" (a case of EncodeField). True when the value
         // is encoded (EncodeField returns what is in result); false to fall through to the generic encoders.
-        private bool EncodeNumberRangeList(int key, string value, string apiName, List<byte[]> result)
+        private bool EncodeNumberRangeList(int key, string value, WinboxJgField? jg, string apiName, List<byte[]> result)
         {
             // A list of number ranges: bridge-vlan 'vlan-ids', firewall 'dst-port'/'dscp'/'pcp', … .
             // webfig types.multinumberrange.put (no id2) and types.numberrangelist (inherits def) both
@@ -814,7 +834,8 @@ namespace tik4net.Winbox
             // (not-wrapped) field negates via its not-flag bool (RouterOS "!80"), handled above along
             // with the opt flag. Empty → unset.
             if (value.Length == 0) return true;
-            var nums = ParseNumberRangeList(value, apiName);
+            var nums = ParseNumberRangeList(value, apiName,
+                string.Equals(jg?.ElementUiType, "interval", StringComparison.OrdinalIgnoreCase));
             if (nums.Count == 0) return true;
             result.Add(M2Message.U32ArraySys(key, nums.ToArray()));
             return true;
@@ -1267,10 +1288,13 @@ namespace tik4net.Winbox
             var parts = jg.ElementParts!;
             string sep = string.IsNullOrEmpty(jg.ElementSeparator) ? "/" : jg.ElementSeparator!;
             string[] tokens = value.Split(new[] { sep }, StringSplitOptions.None);
-            if (tokens.Length != parts.Count) return false;
+            // Fewer tokens than parts leaves the trailing parts unset only where they are optional, as types.tuple.fromstr
+            // stops at an opt part with no token: the BGP template's as=65001 is the AS alone, as=65001/65002 the AS and its
+            // sub-AS. A required part left out would keep whatever the router held there.
+            if (tokens.Length > parts.Count || parts.Skip(tokens.Length).Any(p => !p.IsOptional)) return false;
 
             var encoded = new List<byte[]>();
-            for (int i = 0; i < parts.Count; i++)
+            for (int i = 0; i < tokens.Length; i++)
             {
                 var part = parts[i];
                 if (part.Alternatives != null || part.Key == 0) return false;
@@ -1291,6 +1315,10 @@ namespace tik4net.Winbox
                 {
                     if (!long.TryParse(tokens[i].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) return false;
                 }
+                else if (string.Equals(part.UiType, "as", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!TryParseAsNumber(tokens[i].Trim(), out n)) return false;
+                }
                 else return false;
                 if (n < 0 || n > uint.MaxValue) return false;
                 encoded.Add(EncodeU32(part.Key, (uint)n));
@@ -1299,10 +1327,23 @@ namespace tik4net.Winbox
             return true;
         }
 
+        // An AS number as types.as.fromstr reads one: plain (65001) or asdot (1.10 = 1*65536 + 10).
+        private static bool TryParseAsNumber(string text, out long n)
+        {
+            n = 0;
+            int dot = text.IndexOf('.');
+            if (dot < 0) return long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out n) && n <= uint.MaxValue;
+            if (!ushort.TryParse(text.Substring(0, dot), NumberStyles.None, CultureInfo.InvariantCulture, out ushort high)
+                || !ushort.TryParse(text.Substring(dot + 1), NumberStyles.None, CultureInfo.InvariantCulture, out ushort low))
+                return false;
+            n = (long)high * 0x10000 + low;
+            return true;
+        }
+
         // Parse a RouterOS number-range list ("10,20-30,4000") into the flat [lo,hi,lo,hi,…] u32 array webfig
         // sends for a multinumberrange field. A bare "n" is the range [n,n]. Throws (loud) on a non-numeric
         // token rather than dropping it — a malformed vlan-id list should fail, not silently truncate.
-        private List<int> ParseNumberRangeList(string value, string apiName)
+        private List<int> ParseNumberRangeList(string value, string apiName, bool durations = false)
         {
             var nums = new List<int>();
             foreach (var part in value.Split(','))
@@ -1312,6 +1353,13 @@ namespace tik4net.Winbox
                 int dash = p.IndexOf('-', 1); // skip a leading '-' so a negative low bound is not mis-split
                 string loS = dash > 0 ? p.Substring(0, dash) : p;
                 string hiS = dash > 0 ? p.Substring(dash + 1) : p;
+                // Ends that are durations (a range list of intervals, /ip/kid-control's 8h-20h) are seconds on the wire.
+                if (durations && WinboxValueFormat.TryParseDuration(loS.Trim(), 1, out long loT)
+                    && WinboxValueFormat.TryParseDuration(hiS.Trim(), 1, out long hiT))
+                {
+                    nums.Add(unchecked((int)loT)); nums.Add(unchecked((int)hiT));
+                    continue;
+                }
                 if (!int.TryParse(loS.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int lo) || !int.TryParse(hiS.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int hi))
                     throw new WinboxFieldResolutionException(
                         $"WinBox native: cannot parse number-range token '{p}' for field '{apiName}' on " +
@@ -1381,7 +1429,7 @@ namespace tik4net.Winbox
 
             if (string.Equals(jg.ElementUiType, "addr", StringComparison.OrdinalIgnoreCase))
             {
-                fields.AddRange(EncodeAddr(element, jg.Allow, apiName, _apiPath));
+                fields.AddRange(EncodeAddr(element, jg.Allow, apiName, _apiPath, resolveRef));
                 return fields.ToArray();
             }
 
@@ -1454,7 +1502,9 @@ namespace tik4net.Winbox
                     }
             if (part.RefHandler != null && resolveRef != null && !long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
             {
-                int? id = resolveRef(part.RefHandler.Value, value);
+                int? id = null;
+                foreach (WinboxHandler table in part.ReferenceTables)
+                    if ((id = resolveRef(table, value)) != null) break;
                 if (id == null)
                     throw new WinboxFieldValueException(
                         $"input does not match any value of {apiName} (element '{value}')");

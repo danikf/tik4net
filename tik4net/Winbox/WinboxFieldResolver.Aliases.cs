@@ -196,6 +196,16 @@ namespace tik4net.Winbox
             /// </summary>
             public readonly int ExtraReadFlags;
 
+            /// <summary>
+            /// A word the API prints for one wire value of a field the catalog gives no member for, keyed by API name:
+            /// the all-ones "not set" marker of a reference (<c>/tool/sms</c> port 4294967295 → <c>none</c>, where other
+            /// menus print <c>*FFFFFFFF</c>, §32.6), or a zero that is no quantity (<c>/ipv6/nd</c> mtu 0 →
+            /// <c>unspecified</c>, where the RouterOS-wide word is <c>auto</c>). Applied as a member of the field's enum
+            /// map, so the decode reads the word and a write of the word sends the value; for a <c>set</c> the value is the
+            /// BIT the word names (<c>/routing/bgp/session</c> capabilities bit 5 → <c>enhe</c>). Measured per path.
+            /// </summary>
+            public readonly IReadOnlyDictionary<string, IReadOnlyDictionary<long, string>>? ValueWords;
+
             /// <param name="both">API name → <c>.jg</c> label pairs that rename one value in both directions — "one name
             /// for one value": each goes into <see cref="ApiToJg"/> as written and into <see cref="JgToApi"/> reversed.</param>
             /// <param name="apiToJgOnly">Encode-only spellings, laid over <paramref name="both"/>: an API name a write may
@@ -222,6 +232,7 @@ namespace tik4net.Winbox
             /// <param name="confirmedBy">See <see cref="ConfirmedBy"/>.</param>
             /// <param name="setByAction">See <see cref="SetByAction"/>.</param>
             /// <param name="extraReadFlags">See <see cref="ExtraReadFlags"/>.</param>
+            /// <param name="valueWords">See <see cref="ValueWords"/>.</param>
             public FieldAliasSet(IReadOnlyDictionary<string, string>? both = null,
                 IReadOnlyDictionary<string, string>? apiToJgOnly = null, IReadOnlyDictionary<string, string>? jgToApiOnly = null,
                 IReadOnlyDictionary<int, string>? keyToApi = null, IReadOnlyDictionary<int, string>? keyUiType = null,
@@ -240,7 +251,8 @@ namespace tik4net.Winbox
                 IReadOnlyList<FieldRename>? renames = null,
                 IReadOnlyDictionary<string, string>? confirmedBy = null,
                 IReadOnlyDictionary<string, Tuple<string, string, string>>? setByAction = null,
-                IReadOnlyList<VersionedOmission>? omittedThrough = null, int extraReadFlags = 0)
+                IReadOnlyList<VersionedOmission>? omittedThrough = null, int extraReadFlags = 0,
+                IReadOnlyDictionary<string, IReadOnlyDictionary<long, string>>? valueWords = null)
             {
                 var apiToJg = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 var jgToApi = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -273,6 +285,7 @@ namespace tik4net.Winbox
                 ConfirmedBy = confirmedBy;
                 SetByAction = setByAction;
                 ExtraReadFlags = extraReadFlags;
+                ValueWords = valueWords;
             }
         }
 
@@ -361,6 +374,58 @@ namespace tik4net.Winbox
                 {
                     ["default"] = Tuple.Create(TikSpecialProperties.Id, "*0"),
                 });
+
+        // The BGP connection's and template's filter and policy settings: the API groups them under input./output.,
+        // the window spells them flat. Each written natively on a t4n connection or template and read back over the
+        // API (7.25.3).
+        private static readonly (string, string)[] BgpFilterPairs =
+        {
+            ("input.filter", "input-filter"), ("output.filter-chain", "output-filter"),
+            ("input.accept-communities", "input-accept-communities"), ("input.accept-ext-communities", "input-accept-ext-communities"),
+            ("input.accept-large-communities", "input-accept-large-communities"), ("input.accept-nlri", "input-accept-nlri"),
+            ("input.filter-communities", "input-filter-communities"), ("input.filter-ext-communities", "input-filter-ext-communities"),
+            ("input.filter-large-communities", "input-filter-large-communities"), ("input.filter-unknown", "input-filter-unknown"),
+            ("input.affinity", "input-affinity"), ("input.allow-as", "allow-as-in"), ("output.affinity", "output-affinity"),
+            ("output.as-override", "as-override"), ("output.default-originate", "default-originate"),
+            ("output.default-prepend", "default-prepend"), ("output.keep-sent-attributes", "keep-sent-attributes"),
+            ("output.network", "output-network"), ("output.no-client-to-client-reflection", "no-client-to-client-reflection"),
+            ("output.no-early-cut", "no-early-cut"), ("output.redistribute", "output-redistribute"),
+            ("output.remove-private-as", "remove-private-as"), ("cisco-vpls-nlri-len-fmt", "cisco-vpls-nlri-length-format"),
+        };
+
+        // BGP connection and template settings no box of the window declares, each moved alone over the API on a t4n row and
+        // the raw record read back (7.25.3): input.filter-nlri 0x2C202B, the route limits 0x2C2039/0x2C203A, save-to 0x2C2035,
+        // the add-path sets 0x2C2021/0x2C2022 (ip moved each to bit 1, the AFI map's), output.filter-select the window's
+        // 'Output Selection Policy' 0x2C2034, and on a template output.network-blackhole 0x2C2025 (the connection window has it).
+        private static Dictionary<string, WinboxJgField> BgpUnwindowedFields(bool withNetworkBlackhole = false)
+        {
+            var afi = new Dictionary<int, string> { [1] = "ip", [2] = "ipv6", [3] = "l2vpn", [4] = "vpnv4", [5] = "vpnv6", [6] = "l2vpn cisco", [14] = "evpn" };
+            var d = new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["input.filter-nlri"] = new WinboxJgField("input.filter-nlri", 0x2C202B, M2Type.String, false, uiType: "string"),
+                ["input.limit-process-routes-ipv4"] = new WinboxJgField("input.limit-process-routes-ipv4", 0x2C2039, M2Type.U32, false, uiType: "number"),
+                ["input.limit-process-routes-ipv6"] = new WinboxJgField("input.limit-process-routes-ipv6", 0x2C203A, M2Type.U32, false, uiType: "number"),
+                ["save-to"] = new WinboxJgField("save-to", 0x2C2035, M2Type.String, false, uiType: "string"),
+                ["input.add-path"] = new WinboxJgField("input.add-path", 0x2C2021, M2Type.U32, false, enumMap: afi, uiType: "set"),
+                ["output.add-path"] = new WinboxJgField("output.add-path", 0x2C2022, M2Type.U32, false, enumMap: afi, uiType: "set"),
+                ["output.filter-select"] = new WinboxJgField("output.filter-select", 0x2C2034, M2Type.String, false, uiType: "string"),
+                // revised moved 0x2C203E from absent to 1; the router completes the field to default and revised.
+                ["input.attr-error-handling"] = new WinboxJgField("input.attr-error-handling", 0x2C203E, M2Type.U32, false,
+                    enumMap: new Dictionary<int, string> { [0] = "default", [1] = "revised" }, uiType: "enm"),
+            };
+            if (withNetworkBlackhole)
+                d["output.network-blackhole"] = new WinboxJgField("output.network-blackhole", 0x2C2025, M2Type.Bool, false, uiType: "bool");
+            return d;
+        }
+
+        // FieldAliasSet.ValueWords, from (API name, wire value, printed word).
+        private static Dictionary<string, IReadOnlyDictionary<long, string>> Words(params (string Name, long Value, string Word)[] words)
+        {
+            var d = new Dictionary<string, IReadOnlyDictionary<long, string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in words.GroupBy(w => w.Name, StringComparer.OrdinalIgnoreCase))
+                d[g.Key] = g.ToDictionary(w => w.Value, w => w.Word);
+            return d;
+        }
 
         private static Dictionary<string, string> Ci(params (string, string)[] pairs)
         {
@@ -1236,6 +1301,14 @@ namespace tik4net.Winbox
                                                               uiType: "enm", refHandler: new WinboxHandler(20, 0)),
                     }),
 
+                // /ipv6/route shares /ip/route's handler and flags: active and connect read as the numflag members the API
+                // prints (7.25.3: active=true connect=true on the connected rows, where native read active=4), and the
+                // window's 'Immediate Gateway' is the API's immediate-gw.
+                ["/ipv6/route"] = new FieldAliasSet(
+                    writtenDespiteMark: new[] { "vrf-interface" },
+                    both: Ci(("pref-src", "pref-source"), ("immediate-gw", "immediate-gateway")),
+                    numFlagMembers: new[] { "active", "connect", "static", "dhcp" }),
+
                 // /system/history: 'undoable' is a numflag member (u4=0), and the API prints undoable=true on
                 // every such row (7.24). Its redoable and floating-undo members have not been seen printed.
                 ["/system/history"] = new FieldAliasSet(numFlagMembers: new[] { "undoable" }),
@@ -1295,16 +1368,31 @@ namespace tik4net.Winbox
                 // u2c3006), which claim them first: the remote AS reached no name at all. The key is the same in every
                 // 7.x catalog at hand (7.24, 7.25) and reads 65002 where the API prints remote.as=65002 (7.25.1). Its
                 // Sub AS is left out: no lab connection carries one, so the API's spelling of the pair is unmeasured.
+                // The dotted input./output./local./remote. names the window spells flat: see BgpFilterPairs. Each pairing
+                // written natively on a t4n connection and read back over the API (7.25.3).
                 ["/routing/bgp/connection"] = new FieldAliasSet(
-                    both: Ci(("remote.address", "remote-address"), ("local.role", "local-role"),
-                             ("input.filter", "input-filter"), ("output.filter-chain", "output-filter")),
+                    both: Ci(BgpFilterPairs.Concat(new[]
+                    {
+                        ("remote.address", "remote-address"), ("local.role", "local-role"),
+                        ("output.network-blackhole", "network-blackhole"),
+                        ("local.address", "local-address"), ("local.port", "local-port"), ("local.ttl", "tx-ttl"),
+                        ("remote.port", "remote-port"), ("remote.ttl", "rx-min-ttl"), ("remote.allowed-as", "remote-allow-as"),
+                        ("templates", "template"),
+                    }).ToArray()),
+                    fallbackFields: BgpUnwindowedFields(),
                     syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
                     {
                         ["remote.as"] = new WinboxJgField("remote.as", 0x2C2011, M2Type.U32, false, uiType: "as"),
                     },
                     // The state flag, as the routing tables name it (see RoutingInactive): a connection with no
                     // local address reads inactive=true over the API and 0xFE0008=true natively (7.24.2).
-                    keyToApi: new Dictionary<int, string> { [WinboxM2Protocol.RecordKey.Invalid] = "inactive" }),
+                    // local.default-address: 0x2C2106, an addr the window leaves unnamed — the connection's own address
+                    // when local.address is unset (192.168.4.236 on the lab's connection, 7.25.3). Read-only.
+                    keyToApi: new Dictionary<int, string>
+                    {
+                        [WinboxM2Protocol.RecordKey.Invalid] = "inactive", [0x2C2106] = "local.default-address",
+                    },
+                    keyUiType: new Dictionary<int, string> { [0x2C2106] = "addr" }),
 
                 // The BGP instance window calls the router id 'IP'. Confirmed by value: with the API's
                 // router-id set to 10.99.0.13, native reports ip=10.99.0.13. The state flag 0xFE0008 is the API's
@@ -1620,17 +1708,47 @@ namespace tik4net.Winbox
                 // ── 5.1 entities: the WinBox label against the API name, measured by NativePrint_ReturnsNoFieldTheApisPrintDoesNot
                 // on 7.25.3 (native-only name → the API's name for the same value; names the API's get does not know are
                 // notReportedNames).
-                ["/ip/smb"] = new FieldAliasSet(both: Ci(("enabled", "enable"))),
+                // The window's 'Comment' (s3) is the settings' own comment, which the system comment key 0xFE0009 (not carried
+                // here) would otherwise claim the name from; the API prints comment=MikrotikSMB, the value at 0x3 (7.25.3).
+                ["/ip/smb"] = new FieldAliasSet(both: Ci(("enabled", "enable")),
+                    keyToApi: new Dictionary<int, string> { [0x3] = "comment" }),
+                // An entry of its own so that /ip/smb's is not looked up for it: a user's comment is 0xFE0009, and 0x3 is
+                // something else on its rows.
+                ["/ip/smb/users"] = new FieldAliasSet(),
                 // 0xFE0008: on /routing/id the API's inactive flag, as on the routing tables; on /ip/smb/shares a flag the API
                 // prints under no name at all (7.25.3 and 7.21.5 rows have neither inactive nor invalid).
                 ["/ip/smb/shares"] = new FieldAliasSet(notReportedKeys: new[] { WinboxM2Protocol.RecordKey.Invalid }),
                 ["/routing/id"] = RoutingInactive(),
+                // vrf: 0x2, which the 7.25 window does not declare; it moved from 0 to 1 when the settings were pointed at a
+                // second VRF over the API (7.25.3). Read-only: a native write of it has not been measured.
+                ["/ip/tftp/settings"] = new FieldAliasSet(
+                    fallbackFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["vrf"] = new WinboxJgField("vrf", 0x2, M2Type.U32, true, uiType: "enm", refHandler: new WinboxHandler(20, 101)),
+                    }),
                 // The built-in 'main' VRF reads dynamic natively; the API's get has no such field (7.25.3).
                 ["/ip/vrf"] = new FieldAliasSet(notReportedNames: new[] { "dynamic" }),
                 // from-pool-policy: absent at its default recommended even on a row with from-pool, printed once strict (a
                 // t4n row on 7.25.3).
+                // link-local / global: the scope numflag u5 (0 Global, 1 Link Local, 2 Multicast); the API prints
+                // link-local=true on the u5=1 rows, global=true on a static 2001:db8:: row (u5=0) and neither on ::1 (u5=3),
+                // 7.25.3. Multicast has not been seen printed.
+                // actual-interface: 0x7, unnamed in the window; it carries the row's interface id on every row (lo 1, ether1
+                // 2, ether2 3) and followed a t4n address moved from ether2 to ether1 (7.25.3). Read-only.
                 ["/ipv6/address"] = new FieldAliasSet(both: Ci(("eui-64", "eui64")),
-                    omittedWhen: Ci(("from-pool-policy", "recommended"))),
+                    omittedWhen: Ci(("from-pool-policy", "recommended")),
+                    numFlagMembers: new[] { "link-local", "global" },
+                    fallbackFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["actual-interface"] = new WinboxJgField("actual-interface", 0x7, M2Type.U32, true,
+                                                                  uiType: "enm", refHandler: new WinboxHandler(20, 0)),
+                    }),
+                // An unset MTU, reachable time, retransmit interval and hop limit ride as 0 (no option flag), and the API
+                // prints `unspecified` for each; setting 1480/30s/2s/63 moved them to those numbers (7.25.3).
+                ["/ipv6/nd"] = new FieldAliasSet(
+                    both: Ci(("dns", "dns-servers"), ("pref64", "pref64-prefixes")),
+                    valueWords: Words(("mtu", 0, "unspecified"), ("reachable-time", 0, "unspecified"),
+                                      ("retransmit-interval", 0, "unspecified"), ("hop-limit", 0, "unspecified"))),
                 ["/ipv6/settings"] = new FieldAliasSet(both: Ci(("forward", "ipv6-forward"))),
                 ["/ipv6/nd/prefix/default"] = new FieldAliasSet(both: Ci(("dhcp6-pd-preferred", "dhcpv6-pd-preferred"))),
                 // tx = what the router sent (local.*), rx = what the peer sent (remote.*): on the lab's eBGP session native
@@ -1646,13 +1764,216 @@ namespace tik4net.Winbox
                              ("remote.id", "remote-id"),
                              ("local.bytes", "tx-bytes"), ("remote.bytes", "rx-bytes"),
                              ("local.messages", "tx-messages"), ("remote.messages", "rx-messages")),
+                    // Unnamed in the window, 7.25.3: 0x2C3005 carries 65001, the session's local AS (the instance's; the peer
+                    // is 65002 at remote.as), and 0x2C2130 the session's start as Unix seconds, which the API prints as
+                    // last-started in the router's local time (1797670050 = 2026-12-19 09:47:30 CET).
+                    // input.procid 0x2C2129 and output.procid 0x2C212A: both 20 until output.affinity=alone gave the output
+                    // its own process, 21, at 0x2C212A (7.25.3).
+                    keyToApi: new Dictionary<int, string>
+                    {
+                        [0x2C3005] = "local.as", [0x2C2130] = "last-started",
+                        [0x2C2129] = "input.procid", [0x2C212A] = "output.procid",
+                        [0x2C2132] = "last-stopped",
+                    },
+                    // last-stopped 0x2C2132: UTC as last-started is; after a session restart 1797681257 read as the API's
+                    // 12:54:17 on the CET router (7.25.3).
+                    keyUiType: new Dictionary<int, string>
+                    {
+                        [0x2C2130] = WinboxRecordCodec.UtcDateAndTimeUiType, [0x2C2132] = WinboxRecordCodec.UtcDateAndTimeUiType,
+                    },
+                    // Capability bit 5 is set on the local side and the catalog's map {1 mp, 2 rr, 30 as4, 31 gr} has no
+                    // member for it; the API prints enhe, the only capability it names that the map lacks (7.25.3).
+                    valueWords: Words(("local.capabilities", 5, "enhe"), ("remote.capabilities", 5, "enhe")),
                     notReportedNames: new[] { "session" }),
+                // The window's Immediate Gateway tab is one message list, M93, that five fields read one element sub-key
+                // each of (see WinboxFieldResolver.BuildSharedListFields); the API prints them as immediate-gw.*. Two
+                // more sub-keys are in no window: 0x8B the interface index (1 on lo, 7 on ether1, 8 on ether2, as the
+                // API's immediate-gw.interface-idx) and 0x89 a bool, false on every row as immediate-gw.blackhole is
+                // (7.25.3). 0x8C (0 everywhere) and the bgp-vpn flag (0x109 or 0x2C1001, both false) stay unnamed.
                 ["/routing/nexthop"] = new FieldAliasSet(
-                    both: Ci(("gw-check-ok", "gateway-check-ok"), ("immediate-gw.address", "gw-address"))),
+                    both: Ci(("gw-check-ok", "gateway-check-ok"), ("immediate-gw.address", "gw-address"),
+                             ("immediate-gw.weight", "weight"), ("immediate-gw.flap-count", "flap-count"),
+                             ("immediate-gw.mpls-peer-id", "mpls-peer-id"), ("immediate-gw.mpls-label", "mpls-label")),
+                    fallbackFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["immediate-gw.interface-idx"] = new WinboxJgField("immediate-gw.interface-idx", 0x93, M2Type.MessageArray, true,
+                            uiType: "multi", elementParts: new[] { new WinboxJgElementPart(0x8B, "number", 0) }),
+                        ["immediate-gw.blackhole"] = new WinboxJgField("immediate-gw.blackhole", 0x93, M2Type.MessageArray, true,
+                            uiType: "multi", elementParts: new[] { new WinboxJgElementPart(0x89, "bool", 0) }),
+                    }),
+                // The inbox shares /tool/sms's handler; an entry of its own keeps the settings' keys and synthetics off its rows.
+                ["/tool/sms/inbox"] = new FieldAliasSet(),
+                // /tool/sms port is ONE API field over two boxes, and 'Modem Type' (b10) says which the router fills:
+                // a serial port (port=serial0: b10=false, the window's 'Port' u4 carries the /port id) or an LTE
+                // interface (port=none: b10=true, 'Interface' ue carries the all-ones marker, which the API prints
+                // `none`). Measured on 7.25.3 by setting port=serial0 then port=none over the API; the keys are the
+                // same in the 6.49, 7.21 and 7.25 catalogs.
                 ["/tool/sms"] = new FieldAliasSet(
-                    both: Ci(("allowed-number", "allowed-numbers"), ("port", "interface")),
+                    both: Ci(("allowed-number", "allowed-numbers")),
+                    keyToApi: new Dictionary<int, string> { [0x4] = "port", [0xE] = "port" },
+                    valueWords: Words(("port", WinboxJgField.UnsetSentinel, "none")),
+                    // The window leaves these unnamed; each moved alone when set over the API on 7.25.3 (polling=yes,
+                    // then remove-sent-sms-after-send=yes and sms-storage=modem). 0x64 (bool) and 0x65 (string) are
+                    // presumably status and last-ussd, read-only and not movable on a router without a modem.
+                    syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["polling"] = new WinboxJgField("polling", 0x17, M2Type.Bool, false, uiType: "bool"),
+                        ["remove-sent-sms-after-send"] = new WinboxJgField("remove-sent-sms-after-send", 0x18, M2Type.Bool, false,
+                                                                           uiType: "bool"),
+                        ["sms-storage"] = new WinboxJgField("sms-storage", 0x15, M2Type.U32, false,
+                                                            enumMap: new Dictionary<int, string> { [0] = "modem", [1] = "sim" },
+                                                            uiType: "enm"),
+                    },
                     notReportedNames: new[] { "modem-type" }),
+                ["/routing/bgp/template"] = new FieldAliasSet(both: Ci(BgpFilterPairs),
+                    fallbackFields: BgpUnwindowedFields(withNetworkBlackhole: true)),
+                // The VPN's import./export. settings, flat in the window; each written natively and read back over the API (7.25.3).
+                ["/routing/bgp/vpn"] = new FieldAliasSet(
+                    both: Ci(("import.route-targets", "import-route-targets"), ("export.route-targets", "export-route-targets"),
+                             ("import.filter-chain", "import-filter"), ("export.filter-chain", "export-filter"),
+                             ("export.filter-select", "export-select"), ("export.redistribute", "redistribute"))),
+                // The time-unlimited-rate windows per day: the window's 'Unlimited Rate Mon' is the API's tur-mon (7.25.3).
+                ["/ip/kid-control"] = new FieldAliasSet(
+                    both: Ci(("tur-mon", "unlimited-rate-mon"), ("tur-tue", "unlimited-rate-tue"), ("tur-wed", "unlimited-rate-wed"),
+                             ("tur-thu", "unlimited-rate-thu"), ("tur-fri", "unlimited-rate-fri"), ("tur-sat", "unlimited-rate-sat"),
+                             ("tur-sun", "unlimited-rate-sun"))),
+                ["/ipv6/dhcp-client"] = new FieldAliasSet(
+                    both: Ci(("allow-reconfigure", "allow-reconfigure-messages"), ("custom-duid", "custom-client-duid"),
+                             ("default-route-tables", "routing-tables"), ("prefix-address-lists", "address-list"))),
+                // preference: 0xEE, which the window does not draw; preference=33 moved it from 255 (7.25.3).
+                ["/ipv6/dhcp-server"] = new FieldAliasSet(
+                    both: Ci(("add-dns-entries", "add-dns-entries-for-bindings"), ("add-dns-entries-suffix", "dns-entry-suffix"),
+                             ("address-lists", "address-list"), ("dhcp-option", "dhcp-options"),
+                             // 6.49's window labels the pool 'Address Pool6' (s14).
+                             ("address-pool", "address-pool6")),
+                    fallbackFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["preference"] = new WinboxJgField("preference", 0xEE, M2Type.U32, false, uiType: "number"),
+                    }),
+                ["/ipv6/dhcp-server/binding"] = new FieldAliasSet(
+                    both: Ci(("address-lists", "address-list"), ("dhcp-option", "dhcp-options"), ("prefix-pool", "prefix-or-address-pool"),
+                             ("ia-type", "binding-type"))),
+                ["/ipv6/nd/prefix"] = new FieldAliasSet(both: Ci(("dhcp6-pd-preferred", "dhcpv6-pd-preferred"))),
+                // The IPv6 firewall windows label port and address-list-timeout as 'Any Port' and 'Timeout'.
+                ["/ipv6/firewall/filter"] = new FieldAliasSet(both: Ci(("port", "any-port"), ("address-list-timeout", "timeout"))),
+                // The IPv6 NAT window draws no connection-state or tcp-flags box, yet a NAT rule carries them in the filter
+                // window's keys, with the filter window's maps: connection-state=established,related moved 0x81 to 6
+                // (opt 0x1A1, '!' 0xE2), tcp-flags=syn,!ack 0x56=2 and 0x57=16 (opt 0x197, '!' 0xD3), 7.25.3.
+                ["/ipv6/firewall/nat"] = new FieldAliasSet(both: Ci(("port", "any-port"), ("address-list-timeout", "timeout")),
+                    syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["connection-state"] = new WinboxJgField("connection-state", 0x81, M2Type.U32, false,
+                            enumMap: new Dictionary<int, string> { [0] = "invalid", [1] = "established", [2] = "related", [3] = "new", [8] = "untracked" },
+                            uiType: "set", optKey: 0x1A1, notKey: 0xE2),
+                        ["tcp-flags"] = new WinboxJgField("tcp-flags", 0x56, M2Type.U32, false,
+                            enumMap: new Dictionary<int, string>
+                            {
+                                [0] = "fin", [1] = "syn", [2] = "rst", [3] = "psh", [4] = "ack", [5] = "urg", [6] = "ece", [7] = "cwr",
+                            },
+                            uiType: "multitristate", maskKey: 0x57, optKey: 0x197, notKey: 0xD3),
+                    }),
+                // The IPv6 Raw window draws no bridge-port or packet-mark boxes either, and a raw rule carries them in the
+                // same keys /ip/firewall/raw does (packet-mark=!t4npm {0x19A, 0x1D, 0x1E}, in-bridge-port=!ether2
+                // {0x1B0, 0xD1, 0x54=3}, the lists at 0x44C/0x44D, 7.25.3).
+                ["/ipv6/firewall/raw"] = new FieldAliasSet(both: Ci(("port", "any-port"), ("address-list-timeout", "timeout")),
+                    syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["packet-mark"] = new WinboxJgField("packet-mark", 0x1E, M2Type.String, false, optKey: 0x19A, notKey: 0x1D),
+                        ["in-bridge-port"] = FirewallBridgePort("in-bridge-port", 0x54, 0x1B0, 0xD1),
+                        ["out-bridge-port"] = FirewallBridgePort("out-bridge-port", 0x55, 0x1B1, 0xD2),
+                        ["in-bridge-port-list"] = new WinboxJgField("in-bridge-port-list", 0x44C, M2Type.U32, false,
+                            uiType: "enm", refHandler: new WinboxHandler(20, 90), optKey: 0xBB8, notKey: 0x7D0),
+                        ["out-bridge-port-list"] = new WinboxJgField("out-bridge-port-list", 0x44D, M2Type.U32, false,
+                            uiType: "enm", refHandler: new WinboxHandler(20, 90), optKey: 0xBB9, notKey: 0x7D1),
+                    }),
+                // new-hop-limit is mangle's new-ttl over the same two keys: increment:3 is {0x3EE=1, 0x3EF=3}, set:7
+                // {0x3EE=0, 0x3EF=7} (7.25.3).
+                ["/ipv6/firewall/mangle"] = new FieldAliasSet(both: Ci(("port", "any-port"), ("address-list-timeout", "timeout"),
+                    ("new-dscp", "new-dscp-(tos)"), ("new-mss", "new-tcp-mss")),
+                    syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["new-hop-limit"] = new WinboxJgField("new-hop-limit", 0x3EE, M2Type.U32, false, uiType: WinboxJgCatalog.TupleUiType,
+                            elementSeparator: ":",
+                            elementParts: new[]
+                            {
+                                new WinboxJgElementPart(0x3EE, "enm", 0,
+                                    enumMap: new Dictionary<int, string> { [0] = "set", [1] = "increment", [2] = "decrement" }),
+                                new WinboxJgElementPart(0x3EF, "number", 0),
+                            }),
+                    }),
+                // Matched by label only: a broker added to test them cannot be removed again without wedging the router's
+                // mqtt process (see MqttBroker), so these three are not round-tripped.
+                ["/iot/mqtt/brokers"] = new FieldAliasSet(
+                    both: Ci(("parallel-scripts-limit", "parallel-script-limit"), ("will-qos", "will-message-qos"),
+                             ("will-retain", "retain-will-message"))),
+                ["/interface/veth"] = new FieldAliasSet(both: Ci(("gateway6", "ipv6-gateway"))),
+                // The MACVLAN window draws none of the ethernet-like ARP and loop-protect boxes; each moved alone over the API
+                // in the keys and maps the ethernet window declares them with (arp=proxy-arp 0x3EA 1→2, arp-timeout=33s
+                // 0x1003B, loop-protect=on 0x416 0→2, disable-time=7m 0x419 300→420, send-interval=7s 0x418 5→7; 7.25.3).
+                ["/interface/macvlan"] = new FieldAliasSet(
+                    fallbackFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["arp"] = new WinboxJgField("arp", 0x3EA, M2Type.U32, false,
+                            enumMap: new Dictionary<int, string> { [0] = "disabled", [1] = "enabled", [2] = "proxy-arp", [3] = "reply-only", [4] = "local-proxy-arp" },
+                            uiType: "enm"),
+                        ["arp-timeout"] = new WinboxJgField("arp-timeout", 0x1003B, M2Type.U32, false, uiType: "interval", isOptional: true),
+                        ["loop-protect"] = new WinboxJgField("loop-protect", 0x416, M2Type.U32, false,
+                            enumMap: new Dictionary<int, string> { [0] = "default", [1] = "off", [2] = "on" }, uiType: "enm"),
+                        ["loop-protect-disable-time"] = new WinboxJgField("loop-protect-disable-time", 0x419, M2Type.U32, false, uiType: "interval"),
+                        ["loop-protect-send-interval"] = new WinboxJgField("loop-protect-send-interval", 0x418, M2Type.U32, false, uiType: "interval"),
+                    }),
+                // The EoIPv6 window declares its DSCP at u3eb, but the router keeps dscp at 0x7D7 (dscp=17 moved it from 256,
+                // the inherit the other tunnels' u7d7 declares) and arp-accept at 0x3EB (arp-accept=yes moved it false→true),
+                // 7.25.3. Both replace the window's field.
+                ["/interface/eoipv6"] = new FieldAliasSet(
+                    syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["dscp"] = new WinboxJgField("dscp", 0x7D7, M2Type.U32, false,
+                            enumMap: new Dictionary<int, string> { [256] = "inherit" }, uiType: "enm", def: 256),
+                        ["arp-accept"] = new WinboxJgField("arp-accept", 0x3EB, M2Type.Bool, false, uiType: "bool"),
+                    }),
+                // /ip/tftp allow-overwrite 0xD and allow-rollover 0xC, bools the window does not draw; each moved alone (7.25.3).
+                ["/ip/tftp"] = new FieldAliasSet(
+                    fallbackFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["allow-overwrite"] = new WinboxJgField("allow-overwrite", 0xD, M2Type.Bool, false, uiType: "bool"),
+                        ["allow-rollover"] = new WinboxJgField("allow-rollover", 0xC, M2Type.Bool, false, uiType: "bool"),
+                    }),
+                // dont-fragment: 0x7D8, a bool the gre6 window does not draw; dont-fragment=inherit moved it false→true, and
+                // the GRE window declares the same key as {enm, b7d8, ['no','inherit']} (7.25.3).
+                ["/interface/gre6"] = new FieldAliasSet(
+                    fallbackFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["dont-fragment"] = new WinboxJgField("dont-fragment", 0x7D8, M2Type.Bool, false,
+                            enumMap: new Dictionary<int, string> { [0] = "no", [1] = "inherit" }, uiType: "enm"),
+                    }),
+                // The 7.25 dot1x server window still labels the reauthentication period 'Reauth. Timeout' (ub, opt bc); the
+                // API prints reauth-period, which moved 0xB (7.25.3) — and reauth-timeout on 7.21.5.
+                ["/interface/dot1x/server"] = new FieldAliasSet(
+                    apiToJgOnly: Ci(("reauth-period", "reauth-timeout")),
+                    alsoKnownAs: new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["reauth-timeout"] = new[] { "reauth-period" },
+                    },
+                    renames: new[] { new FieldRename("reauth-timeout", new Version(7, 21, 5), "reauth-period", new Version(7, 25)) }),
+                ["/disk"] = new FieldAliasSet(both: Ci(("compress", "mount-compress"), ("ramdisk-size", "ram-disk-size"))),
                 ["/user-manager"] = new FieldAliasSet(notReportedNames: new[] { "active-sessions" }),
+                // The window names the rate limits direction first ('Rx Rate Limit'), the API last (rate-limit-rx), and calls
+                // uptime-limit 'Session Limit'. Each paired by a t4n row whose every rate held a different number, and the
+                // session limit by moving it to 1h (7.25.3).
+                ["/user-manager/limitation"] = new FieldAliasSet(
+                    both: Ci(("rate-limit-rx", "rx-rate-limit"), ("rate-limit-tx", "tx-rate-limit"),
+                             ("rate-limit-burst-rx", "rx-rate-limit-burst"), ("rate-limit-burst-tx", "tx-rate-limit-burst"),
+                             ("rate-limit-burst-threshold-rx", "rx-rate-limit-burst-threshold"),
+                             ("rate-limit-burst-threshold-tx", "tx-rate-limit-burst-threshold"),
+                             ("rate-limit-burst-time-rx", "rx-rate-limit-burst-time"),
+                             ("rate-limit-burst-time-tx", "tx-rate-limit-burst-time"),
+                             ("rate-limit-min-rx", "rx-min-rate-limit"), ("rate-limit-min-tx", "tx-min-rate-limit"),
+                             ("uptime-limit", "session-limit"))),
+                // default-name: 0x5, unnamed in the window; it kept the built-in's name when a built-in group and a built-in
+                // attribute were renamed over the API (7.25.3).
+                ["/user-manager/user/group"] = new FieldAliasSet(keyToApi: new Dictionary<int, string> { [0x5] = "default-name" }),
+                ["/user-manager/attribute"] = new FieldAliasSet(keyToApi: new Dictionary<int, string> { [0x5] = "default-name" }),
             };
 
         /// <summary>
@@ -1680,6 +2001,18 @@ namespace tik4net.Winbox
                 ["protocol"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["ip-encap"] = "ipencap",
+                },
+                // /ipv6/dhcp-server/binding: the window's Binding Type {1 Address, 2 Prefix} is the API's ia-type, which the
+                // router completes to na and pd (non-temporary address, prefix delegation), 7.25.3.
+                ["binding-type"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["address"] = "na", ["prefix"] = "pd",
+                },
+                // /user-manager/attribute: the vendors keep their capitals — the router completes vendor-id= to Cisco,
+                // Microsoft, Mikrotik and standard, and prints vendor-id=Mikrotik (7.25.3); the label fold lowercased them.
+                ["vendor-id"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["cisco"] = "Cisco", ["microsoft"] = "Microsoft", ["mikrotik"] = "Mikrotik",
                 },
                 // /ip/firewall/mangle: the window captions the action 'change DSCP (TOS)'; RouterOS writes change-dscp.
                 ["action"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

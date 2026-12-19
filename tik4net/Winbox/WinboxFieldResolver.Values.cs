@@ -24,7 +24,8 @@ namespace tik4net.Winbox
         /// table, the same [20,0] every <c>type:'enm'</c> interface reference resolves against.</summary>
         internal static readonly WinboxHandler AddrIfaceRefHandler = new WinboxHandler(20, 0);
 
-        private  const int AddrVrfSubKey    = 0xFEFF23;   // ufeff23 — '@vrf' suffix (dropdown id)
+        private  const int AddrVrfSubKey    = 0xFEFF23;
+        private static readonly WinboxHandler AddrVrfRefHandler = new WinboxHandler(20, 101);   // ufeff23 — '@vrf' suffix (dropdown id)
         internal const int AddrPrefixSubKey = 0xFEFF25;   // ufeff25 — '/len' prefix length, u32
         internal const int AddrDnsSubKey    = 0xFEFF26;   // sfeff26 — DNS name, string
         private  const int AddrRdSubKey     = 0xFEFF27;   // sfeff27 — route distinguisher, string
@@ -55,48 +56,86 @@ namespace tik4net.Winbox
         /// master.js writes <c>val.sfeff26=str</c> where every other branch takes <c>l[i]</c>.
         /// </para>
         /// </remarks>
-        internal static byte[][] EncodeAddr(string value, string? allow, string apiName, string? apiPath)
+        internal static byte[][] EncodeAddr(string value, string? allow, string apiName, string? apiPath,
+            Func<WinboxHandler, string, int?>? resolveRef = null)
         {
             allow = allow ?? DefaultAddrAllow;
             var parts = value.Split('/', '%', '@', '&');
             string head = parts[0];
             var sub = new List<byte[]>();
+            bool wholeIsDns = false;
 
             if (allow.IndexOf('4') >= 0 && PackIpV4(head) is uint v4)
                 sub.Add(M2Message.U32Sys(AddrV4SubKey, unchecked((int)v4)));
             else if (allow.IndexOf('6') >= 0 && PackIpV6(head) is byte[] v6)
                 sub.Add(M2Message.Addr6Sys(AddrV6SubKey, v6));
             else if (allow.IndexOf('D') >= 0)
+            {
                 sub.Add(M2Message.StringSys(AddrDnsSubKey, value));
+                wholeIsDns = true;
+            }
             else if (allow.IndexOf('R') >= 0)
                 sub.Add(M2Message.StringSys(AddrRdSubKey, head));
             else if (allow.IndexOf('m') >= 0 && TikMacText.TryParse(head, lenient: true, out byte[]? mac))
                 sub.Add(M2Message.RawSys(AddrMacSubKey, mac!)); // non-null: TikMacText.TryParse only returns true after setting mac
-            else
+            // A bare interface name where the field takes one ('i'): the API's gateway=ether1. webfig's fromstr wants
+            // the '%ether1' spelling for the same value, and both land the interface's id at ufeff22 — a connected
+            // route's gateway reads back as exactly that, {ufeff1f=9, ufeff22=<id>} (7.25.3).
+            else if (head.Length > 0 && allow.IndexOf('i') >= 0 && resolveRef != null
+                     && resolveRef(AddrIfaceRefHandler, head) is int ifaceId)
+                sub.Add(EncodeU32(AddrIfaceSubKey, unchecked((uint)ifaceId)));
+            else if (head.Length > 0 || parts.Length == 1)
                 throw new WinboxFieldValueException(
                     $"input does not match any value of {apiName}");
+            if (wholeIsDns) return sub.ToArray();
 
-            // '/len' — the only suffix with a self-contained value. '%iface' and '@vrf' name a record in a
-            // dropdown table ([20,0] / [20,101]) and would need the same reference resolution the enm path
-            // does; refuse them loudly rather than dropping the qualifier and silently addressing something
-            // else (an fe80:: link-local without its %iface is a different destination).
-            int slash = value.IndexOf('/');
-            if (slash >= 0 && allow.IndexOf('D') < 0)
+            // The qualifiers, each after its own separator, as types.addr.fromstr reads them: '/len' a prefix length,
+            // '%iface' an interface and '@vrf' a VRF (both by name, through their dropdown tables), '&rd' a route
+            // distinguisher. One a field does not take changes what the value means, so it is refused rather than
+            // trimmed off — an fe80:: link-local without its %iface is a different destination.
+            int off = head.Length;
+            for (int i = 1; i < parts.Length; i++)
             {
-                // A prefix on a field that does not accept one changes what the value means, so it is a bad
-                // value rather than something to trim off (webfig's fromstr returns null here too).
-                if (allow.IndexOf('/') < 0 || !int.TryParse(value.Substring(slash + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int plen))
-                    throw new WinboxFieldValueException($"input does not match any value of {apiName}");
-                sub.Add(EncodeU32(AddrPrefixSubKey, (uint)plen));
+                char sep = value[off];
+                string token = parts[i];
+                off += token.Length + 1;
+                switch (sep)
+                {
+                    case '/':
+                        if (allow.IndexOf('/') < 0 || !int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out int plen)
+                            || plen < 0 || plen > 128)
+                            throw new WinboxFieldValueException($"input does not match any value of {apiName}");
+                        sub.Add(EncodeU32(AddrPrefixSubKey, (uint)plen));
+                        break;
+                    case '%':
+                        sub.Add(EncodeU32(AddrIfaceSubKey, ResolveAddrQualifier(allow.IndexOf('i') >= 0 || allow.IndexOf('%') >= 0,
+                            AddrIfaceRefHandler, token, value, apiName, apiPath, resolveRef)));
+                        break;
+                    case '@':
+                        sub.Add(EncodeU32(AddrVrfSubKey, ResolveAddrQualifier(allow.IndexOf('v') >= 0,
+                            AddrVrfRefHandler, token, value, apiName, apiPath, resolveRef)));
+                        break;
+                    default: // '&'
+                        if (allow.IndexOf('R') < 0) throw new WinboxFieldValueException($"input does not match any value of {apiName}");
+                        sub.Add(M2Message.StringSys(AddrRdSubKey, token));
+                        break;
+                }
             }
-            if (value.IndexOfAny(new[] { '%', '@' }) >= 0)
-                throw new WinboxFieldResolutionException(
-                    $"WinBox native: address '{value}' for field '{apiName}' on '{apiPath}' carries an " +
-                    "interface ('%') or VRF ('@') qualifier, which is not yet encodable over native WinBox M2 " +
-                    $"(it would have to resolve the name against the {AddrIfaceSubKey:X}/{AddrVrfSubKey:X} " +
-                    "dropdown). Use an Api/REST/CLI connection for this value.");
-
             return sub.ToArray();
+        }
+
+        // The id of the row a '%iface' / '@vrf' qualifier names.
+        private static uint ResolveAddrQualifier(bool allowed, WinboxHandler table, string name, string value, string apiName,
+            string? apiPath, Func<WinboxHandler, string, int?>? resolveRef)
+        {
+            if (!allowed) throw new WinboxFieldValueException($"input does not match any value of {apiName}");
+            if (resolveRef == null)
+                throw new WinboxFieldResolutionException(
+                    $"WinBox native: address '{value}' for field '{apiName}' on '{apiPath}' names a row of {table} by name, "
+                    + "and this write has no table to look it up in. Use an Api/REST/CLI connection for this value.");
+            return resolveRef(table, name) is int id
+                ? unchecked((uint)id)
+                : throw new WinboxFieldValueException($"input does not match any value of {apiName} ('{name}')");
         }
 
         private static byte[] EncodeU32(int key, uint n)
@@ -127,6 +166,9 @@ namespace tik4net.Winbox
         private static byte[] ParseRaw(string v)
         {
             string hex = (v ?? "").Replace(":", "").Replace("-", "").Replace(" ", "");
+            // The API takes a 0x in front of the digits: /ipv6/dhcp-client custom-duid=0x0001 stores 00 01 and prints 0001
+            // (7.25.3); read as text it went out as the six bytes of "0x0001".
+            if (hex.Length > 2 && hex[0] == '0' && (hex[1] == 'x' || hex[1] == 'X')) hex = hex.Substring(2);
             if (hex.Length == 0) return new byte[0];
             return TikHexText.TryParse(hex, out byte[]? bytes) ? bytes! : Encoding.UTF8.GetBytes(v ?? "");
         }

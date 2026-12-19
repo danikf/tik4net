@@ -67,7 +67,7 @@ namespace tik4net.integrationtests
             using (var api = LabSetup(TikConnectionType.Api).Create(TikConnectionType.Api))
             {
                 string name = "t4n" + Guid.NewGuid().ToString("N").Substring(0, 8);
-                string id = api.CreateCommandAndParameters("/interface/vrrp/add", "name", name, "interface", "ether2",
+                string id = api.CreateCommandAndParameters("/interface/vrrp/add", "name", name, "interface", TestConstants.Interface,
                     "vrid", "201", "disabled", "yes").ExecuteScalar();
                 try
                 {

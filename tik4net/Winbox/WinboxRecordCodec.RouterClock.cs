@@ -181,6 +181,21 @@ namespace tik4net.Winbox
         }
 
         /// <summary>
+        /// The router's offset from UTC in seconds: its own clock (an epoch in its timezone, <see cref="RouterClockEpochSeconds"/>)
+        /// against the UTC instant it was read, rounded to the quarter hour every timezone is a multiple of, so a local
+        /// clock a few minutes out does not show. <c>null</c> when the clock cannot be read.
+        /// </summary>
+        private long? RouterUtcOffsetSeconds()
+        {
+            long? routerNow = RouterClockEpochSeconds();
+            if (routerNow == null) return null;
+            DateTime readAt;
+            lock (_uptimeLock) readAt = _clockFetchedAt;
+            double utcNow = (readAt - Epoch).TotalSeconds;
+            return (long)Math.Round((routerNow.Value - utcNow) / 900.0) * 900;
+        }
+
+        /// <summary>
         /// Seeds the boot moment a <c>relative</c> <c>dateandtime</c> is dated from, so the rendering can
         /// be pinned without a router. Nothing in the library calls it - the value is computed from the
         /// uptime singleton <c>[24,2]</c> and the timezone singleton <c>[24,0]</c>.

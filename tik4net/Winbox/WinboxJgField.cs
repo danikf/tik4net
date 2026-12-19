@@ -37,6 +37,21 @@ namespace tik4net.Winbox
         /// </summary>
         internal WinboxHandler? RefHandler { get; }
 
+        /// <summary>
+        /// Every table the part's dropdown draws from, in order, when there is more than one (webfig's
+        /// <c>enm.pair</c>); <c>null</c> for a single source, which <see cref="RefHandler"/> names. The
+        /// <c>/ip/vrf</c> interfaces element is an interface or an interface list.
+        /// </summary>
+        internal IReadOnlyList<WinboxHandler>? RefHandlers { get; }
+
+        /// <summary>Every table to try for a reference, in order: <see cref="RefHandlers"/>, or the single
+        /// <see cref="RefHandler"/>; empty when the part is not a reference.</summary>
+        internal IEnumerable<WinboxHandler> ReferenceTables
+            => RefHandlers ?? (RefHandler != null ? new[] { RefHandler.Value } : Array.Empty<WinboxHandler>());
+
+        /// <summary>The part is wrapped in a <c>type:'opt'</c>: a tuple value may leave it out (the BGP template's sub-AS).</summary>
+        internal bool IsOptional { get; }
+
         /// <summary>The text of a <c>type:'prefix'</c> wrapper around the part (<c>'via '</c>), printed in front of it
         /// when the element carries it. Set only on <see cref="WinboxJgField.ElementStatusParts"/>.</summary>
         internal string? Prefix { get; }
@@ -48,10 +63,12 @@ namespace tik4net.Winbox
         internal WinboxJgElementPart(int key, string uiType, int maskKey,
             IReadOnlyList<WinboxJgElementPart>? alternatives = null,
             IReadOnlyDictionary<int, string>? enumMap = null,
-            WinboxHandler? refHandler = null, int radix = 0, string? prefix = null, bool continues = false)
+            WinboxHandler? refHandler = null, int radix = 0, string? prefix = null, bool continues = false,
+            IReadOnlyList<WinboxHandler>? refHandlers = null, bool isOptional = false)
         {
             Key = key; UiType = uiType; MaskKey = maskKey; Alternatives = alternatives; EnumMap = enumMap;
-            RefHandler = refHandler; Radix = radix; Prefix = prefix; Continues = continues;
+            RefHandler = refHandler; Radix = radix; Prefix = prefix; Continues = continues; RefHandlers = refHandlers;
+            IsOptional = isOptional;
         }
     }
 
@@ -598,6 +615,21 @@ namespace tik4net.Winbox
         internal string? Tab { get; set; }
 
         /// <summary>
+        /// The <c>val</c> of a <c>type:'flag'</c> declaration: the flag is set when the key holds exactly this value
+        /// (<c>types.flag.get</c>: <c>val == attrs.val ? 1 : 0</c>), not when it is non-zero. <c>null</c> for any other
+        /// field. <c>/routing/bgp/session</c>'s Established is <c>u2c2108</c> with <c>val:6</c>, and a live session
+        /// carries 6 there.
+        /// </summary>
+        internal long? FlagValue { get; set; }
+
+        /// <summary>
+        /// A <c>type:'flag'</c> declared <c>inv:1</c>: the flag is set when the key is NOT (<c>types.flag.get</c>:
+        /// <c>attrs.inv ? (val ? 0 : 1) : val</c>). <c>/routing/nexthop</c>'s Unresolved is <c>bc3</c> with <c>inv:1</c>; a
+        /// resolved nexthop carries true there and the API prints unresolved=false (7.25.3).
+        /// </summary>
+        internal bool FlagInverted { get; set; }
+
+        /// <summary>
         /// The same field under a different API name — for a field a window gives a label another field of
         /// that window already claimed, and which is therefore reachable only under a qualified name.
         /// </summary>
@@ -611,13 +643,27 @@ namespace tik4net.Winbox
                 OptKey, NotKey, IsRange, Allow, Def, PaneKind, 0, null, OffKey,
                 IsOptional, ElementUiType, Scale, ElementParts, Postfix, ElementSeparator, PairHalves,
                 ElementNotKey, ElementIsRange, TitleApiName, ExtraRegistrations, NonPublic, Min, Radix,
-                Prefix, ElementScale, Relative, RefHandlers) { Condition = Condition, KindIdKey = KindIdKey, ElementStatusParts = ElementStatusParts, Tab = Tab, OptInverted = OptInverted };
+                Prefix, ElementScale, Relative, RefHandlers) { Condition = Condition, KindIdKey = KindIdKey, ElementStatusParts = ElementStatusParts, Tab = Tab, OptInverted = OptInverted, FlagValue = FlagValue, FlagInverted = FlagInverted };
+
+        /// <summary>The same field with one more member in its enum map — a word the API prints for a value no table
+        /// row and no catalog member names (<c>FieldAliasSet.UnsetWords</c>).</summary>
+        internal WinboxJgField WithEnumMember(int value, string word)
+        {
+            var members = new Dictionary<int, string>();
+            if (EnumMap != null) foreach (var kv in EnumMap) members[kv.Key] = kv.Value;
+            members[value] = word;
+            return new WinboxJgField(ApiName, Key, WireType, ReadOnly, members, UiType, MaskKey, RefHandler,
+                OptKey, NotKey, IsRange, Allow, Def, PaneKind, PaneSelectorKey, PaneValues, OffKey,
+                IsOptional, ElementUiType, Scale, ElementParts, Postfix, ElementSeparator, PairHalves,
+                ElementNotKey, ElementIsRange, TitleApiName, ExtraRegistrations, NonPublic, Min, Radix,
+                Prefix, ElementScale, Relative, RefHandlers) { Condition = Condition, KindIdKey = KindIdKey, ElementStatusParts = ElementStatusParts, Tab = Tab, OptInverted = OptInverted, FlagValue = FlagValue, FlagInverted = FlagInverted };
+        }
 
         internal WinboxJgField WithApiName(string apiName)
             => new WinboxJgField(apiName, Key, WireType, ReadOnly, EnumMap, UiType, MaskKey, RefHandler,
                 OptKey, NotKey, IsRange, Allow, Def, PaneKind, PaneSelectorKey, PaneValues, OffKey,
                 IsOptional, ElementUiType, Scale, ElementParts, Postfix, ElementSeparator, PairHalves,
                 ElementNotKey, ElementIsRange, TitleApiName, ExtraRegistrations, NonPublic, Min, Radix,
-                Prefix, ElementScale, Relative, RefHandlers) { Condition = Condition, KindIdKey = KindIdKey, ElementStatusParts = ElementStatusParts, Tab = Tab, OptInverted = OptInverted };
+                Prefix, ElementScale, Relative, RefHandlers) { Condition = Condition, KindIdKey = KindIdKey, ElementStatusParts = ElementStatusParts, Tab = Tab, OptInverted = OptInverted, FlagValue = FlagValue, FlagInverted = FlagInverted };
     }
 }

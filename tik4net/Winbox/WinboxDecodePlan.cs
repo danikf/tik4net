@@ -22,7 +22,11 @@ namespace tik4net.Winbox
             OmittedWhen = resolver.OmittedWhen;
             ShownOnlyWith = resolver.ShownOnlyWith;
             Respellings = resolver.Respellings;
+            SharedListFields = resolver.BuildSharedListFields();
         }
+
+        /// <summary>The further fields of an already named message-list key (<see cref="WinboxFieldResolver.BuildSharedListFields"/>), or <c>null</c>.</summary>
+        internal IReadOnlyList<KeyValuePair<string, WinboxJgField>>? SharedListFields { get; }
 
         /// <summary>The spellings of the fields renamed by letter case alone (<see cref="WinboxFieldResolver.Respellings"/>), or <c>null</c>.</summary>
         internal IReadOnlyList<string>? Respellings { get; }

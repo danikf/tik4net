@@ -147,7 +147,7 @@ namespace tik4net.Objects.Ipv6
         /// <summary>
         /// Gets a value indicating whether this route is currently active.
         /// </summary>
-        [TikProperty("active", IsReadOnly = true, WinboxLabel = "active")]
+        [TikProperty("active", IsReadOnly = true)]
         public TikField<bool?> Active { get; private set; }
 
         /// <summary>

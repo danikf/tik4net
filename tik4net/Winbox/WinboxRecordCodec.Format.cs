@@ -25,6 +25,9 @@ namespace tik4net.Winbox
             {
                 // TryZeroWord only returns true when it found a word (non-null by construction).
                 if (TryZeroWord(jf, value, out string? zeroWord)) return zeroWord!;
+                if (jf.FlagValue != null && WinboxValueFormat.TryToInt64(value, out long flagNumber))
+                    return (flagNumber == jf.FlagValue.Value) != jf.FlagInverted ? "true" : "false";
+                if (jf.FlagInverted && value is bool flagSet) return flagSet ? "false" : "true";
                 if (TrySentinelWord(jf, value, out string? sentinelWord)) return sentinelWord!;
                 string? typed = jf.UiType switch
                 {
@@ -47,7 +50,7 @@ namespace tik4net.Winbox
                     "kbytes" => FormatKbytes(value),
                     "fixedpoint" => FormatFixedPoint(jf, value),
                     "age" => FormatAge(jf, value),
-                    "dateandtime" or "clockdate" or "date" => FormatDateAndTime(jf, value),
+                    "dateandtime" or "clockdate" or "date" or UtcDateAndTimeUiType => FormatDateAndTime(jf, value),
                     "timezone" => FormatTimezone(value),
                     "clocktime" => FormatClockTimeField(value),
                     "interval" => FormatInterval(jf, value),
@@ -413,6 +416,9 @@ namespace tik4net.Winbox
                 TraceNonNumeric("age", value);
                 return null;
             }
+            // A value the window's static map names is that word, not a timestamp: /ipv6/address valid and preferred
+            // map 4294967295 to 'forever', and the API prints forever for a static address (7.25.3).
+            if (jf.EnumMap != null && jf.EnumMap.TryGetValue(unchecked((int)stamp), out var member)) return member;
             if (jf.Scale > 1) stamp /= jf.Scale;
             long? uptime = RouterUptimeSeconds();
             if (uptime == null) return null;   // no uptime, no honest answer — fall through to raw text
@@ -421,6 +427,15 @@ namespace tik4net.Winbox
                 : Math.Abs(stamp - uptime.Value);
             return TikDurationText.Format(distance, 1);
         }
+
+        /// <summary>
+        /// The synthetic UI type of a moment the router sends as true UTC epoch seconds and the API prints in the
+        /// router's local time — unlike a catalogued <c>dateandtime</c>, whose epoch is already in the router's frame
+        /// (a certificate's value is the API's timestamp with no shift). Shipped per key (<c>FieldAliasSet.KeyUiType</c>):
+        /// <c>/routing/bgp/session</c> last-started 1797670050 is 2026-12-19 08:47:30 UTC, printed 09:47:30 on a CET
+        /// router (7.25.3).
+        /// </summary>
+        internal const string UtcDateAndTimeUiType = "utcdateandtime";
 
         private string? FormatDateAndTime(WinboxJgField jf, object value)
         {
@@ -449,6 +464,12 @@ namespace tik4net.Winbox
                 long whenHundredths = bootHundredths.Value + (epoch * 100 / relScale);
                 return Epoch.AddSeconds(whenHundredths / 100)
                     .ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+            }
+            if (string.Equals(jf.UiType, UtcDateAndTimeUiType, StringComparison.Ordinal))
+            {
+                long? offset = RouterUtcOffsetSeconds();
+                if (offset == null) return null;
+                epoch += offset.Value;
             }
             var when = Epoch.AddSeconds(epoch);
             return string.Equals(jf.UiType, "clockdate", StringComparison.OrdinalIgnoreCase)
@@ -522,8 +543,12 @@ namespace tik4net.Winbox
             if (jf.MaskKey == 0 || !WinboxValueFormat.TryToInt64(value, out long low)) return null;
             long high = rec.TryGetValue(jf.MaskKey, out var ht) && ht.Value != null
                         && WinboxValueFormat.TryToInt64(ht.Value, out long h) ? h : low;
-            return high == low ? low.ToString(CultureInfo.InvariantCulture)
-                : low.ToString(CultureInfo.InvariantCulture) + "-" + high.ToString(CultureInfo.InvariantCulture);
+            // A range of DURATIONS when the window paints a time unit beside it, as for a scalar number: /ipv6/nd
+            // ra-interval rides as 200 and 600 where the API prints 3m20s-10m (7.25.3).
+            Func<long, string> one = jf.IsMillisecondsPostfix || (jf.IsSecondsPostfix && !IsPrintedBare(jf))
+                ? n => TikDurationText.Format(n, jf.TicksPerSecond, jf.DurationZeroUnit)
+                : n => n.ToString(CultureInfo.InvariantCulture);
+            return high == low ? one(low) : one(low) + "-" + one(high);
         }
 
         private string FormatNumberRangeListField(WinboxJgField jf, object value, M2Record rec)
@@ -531,7 +556,9 @@ namespace tik4net.Winbox
             // u32[] of flat [lo0,hi0,lo1,hi1,…] (webfig multinumberrange / numberrangelist) → "lo"
             // when lo==hi, else "lo-hi", comma-joined — the RouterOS API form (e.g. "10,20-30").
             // A not-wrapped field renders the RouterOS '!' negation prefix (e.g. firewall "!80").
-            string list = FormatNumberRangeList(value);
+            string list = FormatNumberRangeList(value,
+                string.Equals(jf.ElementUiType, "interval", StringComparison.OrdinalIgnoreCase)
+                    ? n => TikDurationText.Format(n, 1) : (Func<long, string>?)null);
             bool negated = jf.NotKey != 0 && rec.TryGetValue(jf.NotKey, out var nt)
                 && nt.Value is bool nb && nb;
             return negated ? "!" + list : list;
@@ -751,6 +778,9 @@ namespace tik4net.Winbox
             // the second kind — no `opt:1`, but `min:64` — and without it the generic menu would report 0 for
             // a bridge row the API prints `auto` for, while every subtype menu reports `auto`.
             if ((!jf.IsOptional && jf.Min <= 0) || jf.ApiName == null) return false;
+            // A member for zero is the path's own word for it (FieldAliasSet.ValueWords), which the enum member
+            // fallback prints: /ipv6/nd spells an unset MTU `unspecified`, not the RouterOS-wide `auto`.
+            if (jf.EnumMap != null && jf.EnumMap.ContainsKey(0)) return false;
             if (!ZeroSpelledAsWord.TryGetValue(jf.ApiName, out word)) { word = null; return false; }
             if (WinboxValueFormat.TryToInt64(value, out long n) && n == 0) return true;
             word = null;
@@ -967,13 +997,24 @@ namespace tik4net.Winbox
                     jf.ElementParts != null
                         ? FormatCompoundElement(jf, m, collectRefTables)
                         : string.Equals(jf.ElementUiType, "addr", StringComparison.OrdinalIgnoreCase)
-                            ? FormatAddr(m, collectRefTables)
+                            ? FormatAddr(AddrOfElement(m), collectRefTables)
                             : FormatNestedMessage(m)));
 
             // A scalar array, which M2Message renders as the text "[a,b,…]" (and "[]" when empty).
             var elements = SplitListElements(value);
             if (elements.Count == 0) return "";
             return string.Join(",", elements.Select(e => FormatListElement(jf.ElementUiType, e, jf.ElementScale)));
+        }
+
+        // The addr an element of an addr list carries. An element child with no id IS the addr (/ip/dns servers); one
+        // declared with an id ({type:'addr',id:'m86'}, /routing/nexthop's Gw. Address) holds it under that key, in an
+        // element whose other keys are its sibling lists' values. The addr's own sub-keys all sit at 0xFEFF00 and up.
+        private static M2Record AddrOfElement(M2Record element)
+        {
+            if (element.Keys.Any(k => (k & 0xFFFF00) == 0xFEFF00)) return element;
+            foreach (var v in element.OrderBy(k => k.Key).Select(k => k.Value.Value))
+                if (v is M2Record inner && inner.Keys.Any(k => (k & 0xFFFF00) == 0xFEFF00)) return inner;
+            return element;
         }
 
         // webfig list types whose element is an address PAIR: types.multinetwork and the two that inherit it,
@@ -1117,11 +1158,25 @@ namespace tik4net.Winbox
                 && part.EnumMap.TryGetValue(unchecked((int)ev), out var label))
                 return label;
             if (part.RefHandler != null)
-                return ResolveRefName(part.RefHandler.Value, word, collectRefTables) ?? word;
+                return ResolvePartRefName(part, word, collectRefTables) ?? word;
             if (string.Equals(part.UiType, "multiipaddr", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(part.UiType, "ipaddr", StringComparison.OrdinalIgnoreCase))
                 return WinboxValueFormat.IpFromU32(word);
             return word;
+        }
+
+        // A part's reference through each table its dropdown draws from, in order; in the collecting pass every
+        // lookup answers null, so all of them are noted down.
+        private string? ResolvePartRefName(WinboxJgElementPart part, object value,
+            HashSet<(WinboxHandler Table, bool Members)>? collectRefTables)
+        {
+            string? name = null;
+            foreach (WinboxHandler table in part.ReferenceTables)
+            {
+                name = ResolveRefName(table, value, collectRefTables);
+                if (name != null) break;
+            }
+            return name;
         }
 
         private string FormatElementPart(WinboxJgElementPart part, M2Record element,
@@ -1146,7 +1201,7 @@ namespace tik4net.Winbox
             // is a list whose element is one interface id, which the API prints as the interface's name.
             if (part.RefHandler != null)
             {
-                string? refName = ResolveRefName(part.RefHandler.Value, v.Value, collectRefTables);
+                string? refName = ResolvePartRefName(part, v.Value, collectRefTables);
                 if (refName != null) return refName;
             }
             // A hex part renders its digits bare: the 0x in front of an STP identifier belongs to the
@@ -1192,6 +1247,8 @@ namespace tik4net.Winbox
                 case "addr":
                     return v.Value is M2Record a ? FormatAddr(a, collectRefTables) : v.Value.ToString()!; // v.Item2 != null (checked above)
                 default:
+                    // A bool part reads as the API's true/false, not .NET's True/False.
+                    if (v.Value is bool flag) return flag ? "true" : "false";
                     return v.Value.ToString()!; // v.Item2 != null (checked above)
             }
         }
@@ -1412,7 +1469,9 @@ namespace tik4net.Winbox
             else if (Get(WinboxFieldResolver.AddrMacSubKey) is object mac) text = WinboxValueFormat.MacFromBytes(mac);
             if (text == null) return iface ?? FormatNestedMessage(addr);
 
-            if (Get(WinboxFieldResolver.AddrPrefixSubKey) is object plen) text += "/" + plen;
+            // A destination with a prefix leaves the scope out: an IPv6 connected route's dst-address carries ether1 beside
+            // fe80::/64 and the API prints fe80::/64 (7.25.3). A bare address keeps it, as a link-local gateway does.
+            if (Get(WinboxFieldResolver.AddrPrefixSubKey) is object plen) return text + "/" + plen;
             if (iface != null) text += "%" + iface;
             return text;
         }
@@ -1487,7 +1546,8 @@ namespace tik4net.Winbox
 
         // Render a webfig multinumberrange value (a u32[] parsed by M2Message to the text "[lo0,hi0,lo1,hi1,…]")
         // back to the RouterOS API form: each [lo,hi] pair becomes "lo" (when lo==hi) or "lo-hi", comma-joined.
-        private static string FormatNumberRangeList(object value)
+        // An end of a range list of intervals is a duration: /ip/kid-control mon=28800-72000 is the API's 8h-20h (7.25.3).
+        private static string FormatNumberRangeList(object value, Func<long, string>? formatEnd = null)
         {
             var nums = new List<int>();
             foreach (System.Text.RegularExpressions.Match m in
@@ -1498,7 +1558,12 @@ namespace tik4net.Winbox
             var parts = new List<string>();
             int i = 0;
             for (; i + 1 < nums.Count; i += 2)
-                parts.Add(nums[i] == nums[i + 1] ? nums[i].ToString(CultureInfo.InvariantCulture) : nums[i] + "-" + nums[i + 1]);
+            {
+                if (formatEnd != null)
+                    parts.Add(nums[i] == nums[i + 1] ? formatEnd(nums[i]) : formatEnd(nums[i]) + "-" + formatEnd(nums[i + 1]));
+                else
+                    parts.Add(nums[i] == nums[i + 1] ? nums[i].ToString(CultureInfo.InvariantCulture) : nums[i] + "-" + nums[i + 1]);
+            }
             if (i < nums.Count) parts.Add(nums[i].ToString(CultureInfo.InvariantCulture)); // odd trailing value (defensive)
             return string.Join(",", parts);
         }

@@ -92,6 +92,10 @@ namespace tik4net.Winbox
         internal Dictionary<string, string> DecodeRecord(M2Record rec, WinboxDecodePlan plan)
         {
             var fields = DecodeRecord(rec, plan.KeyToName, plan.KeyToField, null, plan.DerivedBools, plan.NumFlags, plan.ExtraSpellings);
+            if (plan.SharedListFields != null)
+                foreach (var shared in plan.SharedListFields)
+                    if (!fields.ContainsKey(shared.Key) && rec.TryGetValue(shared.Value.Key, out var listValue) && listValue.Value != null)
+                        fields[shared.Key] = FormatTyped(shared.Value, listValue.Type, listValue.Value, rec, null);
             // Last, so a field another one is derived from (/system/package's installed → available) has done its part.
             if (plan.NotReported != null)
                 foreach (string name in plan.NotReported) fields.Remove(name);

@@ -277,6 +277,13 @@ only the **stable text** (apiPath↔menu-label aliases, apiName↔label) is ship
   replaces the first (`/routing/ospf/instance` lost `inactive` that way). `WinboxShippedTableDuplicateKeyTests` fails on it
   — extend the existing entry instead.
 
+- **An alias set is inherited by every child path without an entry of its own** — key aliases and, on the same handler,
+  synthetics. `/ip/smb`'s `0x3 → comment` hid every `/ip/smb/users` comment. Give the child an (empty) entry.
+- **A window can declare the wrong key.** EoIPv6's DSCP is `u3eb` in the catalog and `0x7D7` on the router. Prove a pairing by
+  a ROUND TRIP — write natively, read over the API — not by a read alone, which decodes whatever the window claims (§36.3).
+- **A `flag` may carry `val:` or `inv:1`** (§36.1), and several `multi` fields may share one message-list key, each reading
+  its own element sub-key (§36.2).
+
 ## Verify like the rest of the suite
 Run the native tests (`tik4net.integrationtests/`, transport via `winboxnative.runsettings`) and the `mikrotik-tests`
 skill. A full WinboxNative pass is the regression net for any shared encode/decode change (the throw-loud

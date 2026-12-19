@@ -279,8 +279,13 @@ namespace tik4net.Winbox
         {
             field = null;
             var jg = JgFields;
-            return _labelHints != null && jg != null
-                && _labelHints.TryGetValue(apiName, out string? name) && jg.TryGetValue(name, out field);
+            if (!(_labelHints != null && jg != null
+                  && _labelHints.TryGetValue(apiName, out string? name) && jg.TryGetValue(name, out field))) return false;
+            // A nonpublic declaration is a slot WinBox never paints, so no label of WinBox's names it: the route window's
+            // 'active' (u22) and 'type' (u112) are the numflag keys, and a hint onto them read /ipv6/route active=4.
+            if (field.NonPublic && !_catalog.IsDeclaredPublic(_handler, field.Key)) { field = null; return false; }
+            if (field.NonPublic && BuildNumFlags()?.ContainsKey(field.Key) == true) { field = null; return false; }
+            return true;
         }
 
         /// <summary>
@@ -502,7 +507,8 @@ namespace tik4net.Winbox
                     .Union(parent.WrittenDespiteMark ?? Enumerable.Empty<string>()),
                 shownOnlyWith: child.ShownOnlyWith, renames: child.Renames, confirmedBy: child.ConfirmedBy,
                 setByAction: child.SetByAction, omittedThrough: child.OmittedThrough,
-                extraReadFlags: child.ExtraReadFlags | parent.ExtraReadFlags);
+                extraReadFlags: child.ExtraReadFlags | parent.ExtraReadFlags,
+                valueWords: Merge(child.ValueWords, parent.ValueWords, ci));
         }
 
         /// <summary>
@@ -715,6 +721,30 @@ namespace tik4net.Winbox
         /// Builds the <c>key → apiName</c> map for this handler by inverting the seed table, the
         /// <c>.jg</c> catalog fields, and the session overrides (overrides and seeds win over the catalog).
         /// </summary>
+        /// <summary>
+        /// The further fields of a message-list key another field already names, each with its own element part: the
+        /// nexthop window declares Gw. Address, Weight, Flap Count, MPLS Peer ID and MPLS Label all on <c>M93</c>, one
+        /// element sub-key each, and the API prints them as <c>immediate-gw.address</c>, <c>immediate-gw.weight</c>, … from
+        /// the same list (7.25.3). The key map holds one name per key, so the rest are decoded from it here.
+        /// </summary>
+        internal IReadOnlyList<KeyValuePair<string, WinboxJgField>>? BuildSharedListFields()
+        {
+            var names = BuildKeyToApiName();
+            var claimed = new HashSet<string>(names.Values, StringComparer.OrdinalIgnoreCase);
+            List<KeyValuePair<string, WinboxJgField>>? result = null;
+            foreach (var kv in JgFieldsSpecificFirst())
+            {
+                var jf = kv.Value;
+                if (jf.WireType != M2Type.MessageArray || jf.ElementParts == null) continue;
+                if (!names.TryGetValue(jf.Key, out var owner)) continue;
+                string apiName = AliasToApi(kv.Key);
+                if (string.Equals(owner, apiName, StringComparison.OrdinalIgnoreCase) || !claimed.Add(apiName)) continue;
+                if (Aliases?.NotReportedNames?.Contains(apiName) == true) continue;
+                (result ??= new List<KeyValuePair<string, WinboxJgField>>()).Add(new KeyValuePair<string, WinboxJgField>(apiName, jf));
+            }
+            return result;
+        }
+
         internal IReadOnlyDictionary<int, string> BuildKeyToApiName()
         {
             // First-wins in descending priority: session overrides → universal system keys (.id/comment) →
@@ -742,6 +772,7 @@ namespace tik4net.Winbox
             }
 
             var contested = ContestedKeys();
+            var numFlagKeys = BuildNumFlags();
             // Extra registrations of a union/tuple, applied after the loop below — see there.
             var deferred = new List<KeyValuePair<int, string>>();
             foreach (var kv in _overrides) Put(kv.Value, kv.Key);
@@ -784,6 +815,10 @@ namespace tik4net.Winbox
                 // synthetic field over such a key (/system/package's bundle) is declared public and still names it,
                 // and so does a key another window of the handler paints (see WinboxJgCatalog.IsDeclaredPublic).
                 if (kv.Value.NonPublic && !_catalog.IsDeclaredPublic(_handler, kv.Value.Key)) continue;
+                // …and a nonpublic field over a key a numflag of this path decodes is that flag set, which the API
+                // prints as its flags: the route window's 'active' (u22) is painted only as the Filtered/Unreachable/
+                // Active numflag, and /ipv6/route read active=4 beside the flag (7.25.3).
+                if (kv.Value.NonPublic && numFlagKeys != null && numFlagKeys.ContainsKey(kv.Value.Key)) continue;
                 Put(kv.Value.Key, AliasToApi(kv.Key));
                 // One declaration, several keys: a union's other address families and a tuple's other parts
                 // (see WinboxJgField.ExtraRegistrations). They answer to the same name, so the row decodes
@@ -842,7 +877,17 @@ namespace tik4net.Winbox
                     }
             ApplyAddrPortPairs(map, aliasSet);
             ApplyPairedFields(map, aliasSet);
+            ApplyValueWords(map, aliasSet);
             return map;
+        }
+
+        // FieldAliasSet.ValueWords: the field each such name decodes from gains the value's word as an enum member.
+        private void ApplyValueWords(Dictionary<int, WinboxJgField> map, FieldAliasSet? aliasSet)
+        {
+            if (aliasSet?.ValueWords == null || aliasSet.ValueWords.Count == 0) return;
+            foreach (var kv in BuildKeyToApiName())
+                if (aliasSet.ValueWords.TryGetValue(kv.Value, out var words) && map.TryGetValue(kv.Key, out var jf))
+                    foreach (var w in words) map[kv.Key] = jf = jf.WithEnumMember(unchecked((int)w.Key), w.Value);
         }
 
         /// <summary>

@@ -2778,6 +2778,74 @@ leaf or a `name:''` leaf after it is present: `{u1, u5=1, U8=[1]}` is `192.168.4
 absent, so `via ` stands before an empty list), `{u3, u5=1}` is `ether1 reachable`. Kept apart from the element's
 editable parts (`WinboxJgField.ElementStatusParts`), because the write side counts those. 7.x declares no such half.
 
+## 36. Shapes the 5.1 entities brought
+
+All measured on RouterOS 7.25.3 by moving each value over the API and reading the raw native record, unless stated.
+
+### 36.1 A flag can name one value, or the absence of one
+
+`types.flag.get` reads `val == attrs.val ? 1 : 0` when the declaration has a `val`, and inverts when it has `inv:1`. The
+BGP session's Established is `{flag, u2c2108, val:6}` and a live session carries 6; the nexthop's Unresolved is
+`{flag, bc3, inv:1}` and a resolved nexthop carries true. `WinboxJgField.FlagValue` / `FlagInverted` hold the two
+attributes; the decode reads `true` exactly when webfig would paint the flag.
+
+### 36.2 Several fields of one window on one message-list key
+
+The nexthop window declares Gw. Address, Weight, Flap Count, MPLS Peer ID and MPLS Label all on `M93`, each a `multi`
+whose element child reads a different sub-key (`m86`, `u87`, `u88`, `u8a`, `u20a`). The key map holds one name per key,
+so `WinboxFieldResolver.BuildSharedListFields` lists the rest and the decode renders each from the same list. An `addr`
+element declared WITH an id (`m86`) holds the address under that sub-key, beside its siblings' values; one declared
+without an id is the address itself (`/ip/dns` servers).
+
+### 36.3 A window can declare a key the router does not use for it
+
+The EoIPv6 window declares DSCP at `u3eb`. The router keeps `dscp` at `0x7D7` — the key the other tunnels declare it at —
+and `arp-accept` at `0x3EB` as a bool. Synthetic fields replace the window's on that path; a round trip (native write, API
+read) is what shows it, since a read alone decodes whatever the window says.
+
+### 36.4 An `addr` carries an interface and a VRF by id
+
+`types.addr.fromstr` reads `%iface` into `ufeff22` and `@vrf` into `ufeff23`, each an id of the interface ([20,0]) or
+VRF ([20,101]) table, and `&rd` into `sfeff27`. The API also takes a bare interface where the field allows `i`
+(`/ipv6/route gateway=ether1`); a connected route reads back exactly that, `{ufeff1f=9, ufeff22=<id>}`. A destination
+that has a prefix prints without its scope (`fe80::/64`, the record carrying ether1 as well); a bare address keeps it.
+
+### 36.5 A scalar `network6` carries its length at `maskid`
+
+`/ipv6/pool` Prefix is `{network6, a1, maskid u2}`: the address at `a1` and the prefix length itself (not a mask) at
+`u2`. Without the length the router answers "prefix and/or parent pool name must be specified".
+
+### 36.6 A range list of intervals is a list of times
+
+`/ip/kid-control`'s days are `{multinumberrange, c:[{tuple, sep:'-', c:[{interval},{interval}]}]}`: seconds on the wire
+in the flat `[lo,hi,…]` array, `8h-20h` in the API. The element tuple has no ids, so its common part type is the
+element type the decode and encode act on.
+
+### 36.7 Per-path words for a value
+
+Where the catalog names no member for a value the API prints as a word, the path's `FieldAliasSet.ValueWords` adds it to
+the field's enum map: `/tool/sms` port 4294967295 → `none` (a reference whose unset marker other menus print as
+`*FFFFFFFF`), `/ipv6/nd` mtu, reachable-time, retransmit-interval and hop-limit 0 → `unspecified` (where the RouterOS-wide
+zero word for `mtu` is `auto`), BGP session capability bit 5 → `enhe`.
+
+### 36.8 Most timestamps are in the router's frame; one is UTC
+
+A catalogued `dateandtime` is an epoch in the router's own frame (a certificate's value is the API's timestamp with no
+shift). The BGP session's start (`0x2C2130`, no window field) is true UTC — 1797670050 is 08:47:30 UTC, printed 09:47:30
+on a CET router — and is shipped with the synthetic UI type `utcdateandtime`, shifted by the router's offset.
+
+### 36.9 A nonpublic declaration is not a field, and not a label
+
+The route window's `active` (`u22`) and `type` (`u112`) are nonpublic numbers over the keys its numflags decode. The API
+prints the flags (`active=true`), so the decode names neither key, and an entity `WinboxLabel` that matches one of them is
+not taken as a hint: it read `/ipv6/route active=4`.
+
+### 36.10 Alias sets are looked up by the nearest ancestor
+
+A path with no entry of its own uses its nearest ancestor's whole set, key aliases included: `/ip/smb`'s `0x3 → comment`
+took the name from the real comment of every `/ip/smb/users` row until that path got an (empty) entry of its own. A
+child path on the same handler (`/tool/sms/inbox`) inherits the ancestor's synthetic fields too.
+
 ## Settled questions — do not re-investigate
 
 - **Black-box M2 probing without the webfig source is not the way to recover the CRUD command
