@@ -1028,15 +1028,25 @@ namespace tik4net.MacTelnet
                 }
 
                 bool acked = false;
-                while (Udp.Available > 0 && !acked)
+                while (Udp.Available > 0 && !acked && !SessionStartRefused)
                     acked = ReceiveOne((type, payload, counter) =>
                     {
+                        // The router ending the session it was just asked to start refuses it, and says so at once for
+                        // every resend: waiting on would spend the whole budget on an answer already given.
+                        if (type == PktEnd) { SessionStartRefused = true; return false; }
                         if (type != PktAck) return false;
                         NoteAck(counter);
                         return true;
                     });
                 if (acked)
                     return;
+                if (SessionStartRefused)
+                {
+                    if (Diagnostics.TikWireTrace.Enabled)
+                        Diagnostics.TikWireTrace.Emit(WireTraceChannel, Diagnostics.TikWireDir.Note,
+                            "SESSIONSTART REFUSED (the router answered it with END)" + TraceTag);
+                    return;
+                }
 
                 Thread.Sleep(5);
             }
@@ -1052,6 +1062,13 @@ namespace tik4net.MacTelnet
         }
 
         private const int SessionStartRetryMs = 300;
+
+        /// <summary>
+        /// The router answered SESSIONSTART with END: it refused the session. <see cref="StartSession"/> returns at once
+        /// then, and the caller says what the refusal means for its protocol — over MAC-WinBox it is the router's limit
+        /// of WinBox sessions (Docs/findings-mactelnet.md §9.1).
+        /// </summary>
+        protected bool SessionStartRefused { get; private set; }
 
         // ── Send / Receive ───────────────────────────────────────────────────────
 
