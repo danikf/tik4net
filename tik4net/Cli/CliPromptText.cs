@@ -158,6 +158,32 @@ namespace tik4net.Cli
         }
 
         /// <summary>
+        /// The argument the router asks for on the terminal when the command's whole answer, after its echo, is the
+        /// question <c>&lt;name&gt;: </c> waiting at the end of the text; otherwise <c>null</c>.
+        /// </summary>
+        /// <remarks>
+        /// RouterOS asks for a required argument the command line left out instead of refusing it, and waits: RouterOS 6.49
+        /// answers <c>/ipv6 dhcp-server add</c> without <c>address-pool</c> with <c>address-pool: </c> and no prompt
+        /// (6.49.21), where the binary API takes the add. Only the whole answer counts, so a print that stalls after a
+        /// <c>key: </c> line of its own is not taken for one: such a line follows the output before it.
+        /// </remarks>
+        internal static string? AskedArgument(string strippedSoFar, string? sentCommand)
+        {
+            if (sentCommand == null || !strippedSoFar.EndsWith(": ", StringComparison.Ordinal))
+                return null;
+            string answer = CliOutputCleaner.CleanOutput(strippedSoFar, sentCommand).Trim();
+            if (answer.Length < 2 || answer[answer.Length - 1] != ':')
+                return null;
+            string name = answer.Substring(0, answer.Length - 1);
+            if (!(name[0] >= 'a' && name[0] <= 'z'))
+                return null;
+            foreach (char c in name)
+                if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.'))
+                    return null;
+            return name;
+        }
+
+        /// <summary>
         /// True for a line that is nothing but a repainted shell prompt — <c>"[admin@CHR] &gt; "</c>, or the
         /// <c>"[admin@CHR] &lt;SAFE&gt; "</c> form while Safe Mode is active.
         /// </summary>

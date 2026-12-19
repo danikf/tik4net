@@ -136,5 +136,39 @@ namespace tik4net.unittests.Cli
             ended.NoteEnd("TIMEOUT", 30000, 10);
             CollectionAssert.AreEqual(new[] { "prompt seen @0ms (bytes=10)", "TIMEOUT @30000ms (prompted=True, bytes=10)" }, notes);
         }
+
+        // What RouterOS 6.49.21 sends for an add that leaves a required argument out (measured over Telnet): the echo,
+        // then the question, and nothing after it.
+        private const string AddCommand = ":put [/ipv6 dhcp-server add name=t4n-probe interface=ether1]";
+        private const string Asked = Prompt + AddCommand + "\r\n\r\r\r\raddress-pool: ";
+
+        [TestMethod]
+        public void AQuestionForAnArgument_EndsTheReadAsAQuestionAfterTheWindow()
+        {
+            var settle = new CliPromptSettle(AddCommand, SettleMs);
+            Step(settle, Asked, true, 0, CliPromptSettle.Outcome.Reading, true);
+            Step(settle, Asked, false, 119, CliPromptSettle.Outcome.Reading, true);
+            Step(settle, Asked, false, 120, CliPromptSettle.Outcome.ArgumentQuestion, true);
+            Assert.AreEqual("address-pool", settle.AskedArgument);
+        }
+
+        [TestMethod]
+        public void AKeyLineAfterOtherOutput_IsNotAQuestion()
+        {
+            // A print that stalls after a 'key: ' line of its own: only a whole answer of one question counts.
+            string stalled = Prompt + AddCommand + "\r\nname: t4n\r\naddress-pool: ";
+            Assert.IsNull(CliPromptText.AskedArgument(stalled, AddCommand));
+            Assert.IsNull(CliPromptText.AskedArgument(Prompt + AddCommand + "\r\nAddress Pool: ", AddCommand));
+            Assert.AreEqual("address-pool", CliPromptText.AskedArgument(Asked, AddCommand));
+        }
+
+        [TestMethod]
+        public void AConfirmedCommand_KeepsItsOwnQuestion()
+        {
+            var settle = new CliPromptSettle(AddCommand, SettleMs, endsOnQuestion: true);
+            Step(settle, Asked, true, 0, CliPromptSettle.Outcome.Reading, false);
+            Step(settle, Asked, false, 500, CliPromptSettle.Outcome.Reading, false);
+            Assert.IsNull(settle.AskedArgument);
+        }
     }
 }

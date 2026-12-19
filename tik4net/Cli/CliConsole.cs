@@ -64,9 +64,18 @@ namespace tik4net.Cli
         public async Task<string> SendCommandAndReadAsync(string command, Action<string>? onLine, CancellationToken ct)
         {
             string cmd = await SendLineAsync(command, ct).ConfigureAwait(false);
+            _askedArgument = null;
             string stripped = await ReadCommandResponseAsync(cmd, ct, onLine).ConfigureAwait(false);
+            // The router asked for an argument the command left out, and the read interrupted the question: the answer is
+            // its refusal, worded as the router words one, so every caller's error check reports it.
+            if (_askedArgument != null)
+                return "failure: the router asked for a value of '" + _askedArgument + "', which the command does not give;"
+                    + " the question was interrupted (RouterOS asks on the terminal for an argument it requires there)";
             return CliOutputCleaner.CleanOutput(stripped, cmd);
         }
+
+        // Set by ReadCommandResponseAsync when it interrupted a question for an argument (CliPromptSettle.AskedArgument).
+        private string? _askedArgument;
 
         /// <inheritdoc cref="ICliTerminal.SendConfirmedCommandAsync"/>
         /// <remarks>
@@ -312,6 +321,13 @@ namespace tik4net.Cli
                             return stripped;
                         case CliPromptSettle.Outcome.Settled when !poll.EndSeen:
                             return stripped;
+                        case CliPromptSettle.Outcome.ArgumentQuestion:
+                            // Ctrl-C answers it ("action cancelled") and brings the prompt back, which ends the read as
+                            // any interrupted one; SendCommandAndReadAsync then reports the question.
+                            await _carrier.SendAsync(new[] { CliTerminalText.CtrlC }, CancellationToken.None).ConfigureAwait(false);
+                            settle.Interrupted();
+                            _askedArgument = settle.AskedArgument;
+                            break;
                     }
 
                     // Reached WITHOUT a settled prompt: the response is whatever arrived so far and may end mid-record.

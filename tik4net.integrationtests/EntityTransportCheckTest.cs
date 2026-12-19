@@ -23,6 +23,16 @@ namespace tik4net.integrationtests
     [TestCategory(TestCategories.LegIndependent)]
     public class EntityTransportCheckTest : LockedTestBase
     {
+        // Findings the lab cannot settle, accepted rather than fixed (the maintainer's known-accepted-gaps note, "WinBox
+        // native: fields no lab row can show"). Each is a field native has no key for that the lab can pair: no row on
+        // any lab router gives it a value to match. Listed in the report, never failed.
+        private static readonly HashSet<(TikConnectionType Transport, string Entity, string Field)> AcceptedGaps = new()
+        {
+            (TikConnectionType.WinboxNative, "RoutingNexthop", "bgp-vpn"),   // needs a VPN nexthop
+            (TikConnectionType.WinboxNative, "ToolSms", "status"),           // needs a modem
+            (TikConnectionType.WinboxNative, "ToolSms", "last-ussd"),        // needs a modem
+        };
+
         private static readonly MethodInfo CompareMethod = typeof(TikEntityTransportCheck).GetMethod(nameof(TikEntityTransportCheck.Compare));
 
         [DataTestMethod]
@@ -39,6 +49,7 @@ namespace tik4net.integrationtests
             int withFindings = 0;
 
             var noWay = new List<string>();
+            var accepted = new List<string>();
             using (var api = TestBase.LabSetup(TikConnectionType.Api).Create(TikConnectionType.Api))
             {
                 var other = TestBase.LabSetup(transport).Create(transport);
@@ -72,7 +83,11 @@ namespace tik4net.integrationtests
                             noWay.Add(entity.Name + " (" + notMapped.Message.Split('.')[0] + ")");
                             continue;
                         }
-                        if (report.HasFindings)
+                        var acceptedHere = report.Findings
+                            .Where(f => f.FieldName != null && AcceptedGaps.Contains((transport, entity.Name, f.FieldName)))
+                            .ToList();
+                        accepted.AddRange(acceptedHere.Select(f => entity.Name + " " + f.FieldName));
+                        if (report.Findings.Count > acceptedHere.Count)
                         {
                             withFindings++;
                             findings.AppendLine(report.ToString());
@@ -95,6 +110,7 @@ namespace tik4net.integrationtests
                 + Environment.NewLine + "Clean: " + string.Join(", ", clean)
                 + Environment.NewLine + Environment.NewLine + "Not readable over the API here: " + string.Join("; ", notHere)
                 + Environment.NewLine + Environment.NewLine + "No way to reach over " + transport + ": " + string.Join("; ", noWay)
+                + Environment.NewLine + Environment.NewLine + "Accepted gaps: " + string.Join("; ", accepted)
                 + Environment.NewLine;
             string path = Path.Combine(TestContext.TestRunResultsDirectory ?? Path.GetTempPath(),
                 "entity-transport-check-" + transport.ToString().ToLowerInvariant() + ".txt");

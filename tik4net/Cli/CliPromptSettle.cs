@@ -29,6 +29,12 @@ namespace tik4net.Cli
 
             /// <summary>The prompt has stayed last for the settle window: the answer is complete.</summary>
             Settled,
+
+            /// <summary>
+            /// The router asks for an argument the command left out (<see cref="AskedArgument"/>), and the question has
+            /// stayed last for the settle window: it waits for a value no caller will type. The read interrupts it.
+            /// </summary>
+            ArgumentQuestion,
         }
 
         private readonly string? _sentCommand;
@@ -66,6 +72,9 @@ namespace tik4net.Cli
         /// <summary>The text ends at a completion prompt and the settle window is running. WinBox CLI does not pull then.</summary>
         internal bool AtPrompt => _settleUntilMs != null;
 
+        /// <summary>The argument the router asked for (<see cref="Outcome.ArgumentQuestion"/>); <c>null</c> when it asked none.</summary>
+        internal string? AskedArgument { get; private set; }
+
         /// <summary>A completion prompt was seen at least once during this read (for the end-of-read note).</summary>
         internal bool Prompted { get; private set; }
 
@@ -81,6 +90,9 @@ namespace tik4net.Cli
             // A question the command is known to ask ends the read once this command's echo is on screen: no prompt
             // follows it until it is answered. It settles like a prompt, so a repaint that is still coming is waited for.
             bool atQuestion = _endsOnQuestion && _echoSeen && !_interrupted && CliPromptText.EndsWithQuestion(stripped);
+            // A question for an argument the command left out: no prompt follows it either, and no answer will.
+            string? asked = !_endsOnQuestion && _echoSeen && !_interrupted ? CliPromptText.AskedArgument(stripped, _sentCommand) : null;
+            atQuestion |= asked != null;
             // After the key the line break no longer matters: RouterOS 6 repaints its prompt on the same line.
             if (!_echoSeen || (!atQuestion && !CliPromptText.EndsWithCompletionPrompt(stripped, _interrupted ? null : _sentCommand)))
             {
@@ -107,6 +119,12 @@ namespace tik4net.Cli
             }
             if (elapsedMs < _settleUntilMs.Value)
                 return Outcome.Reading;
+            if (asked != null)
+            {
+                AskedArgument = asked;
+                _note?.Invoke("asked for '" + asked + "' -> interrupt @" + elapsedMs + "ms");
+                return Outcome.ArgumentQuestion;
+            }
             _note?.Invoke("settled -> return @" + elapsedMs + "ms");
             return Outcome.Settled;
         }
