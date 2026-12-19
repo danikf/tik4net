@@ -38,11 +38,11 @@ namespace tik4net.Objects.UserManager
         public TikField<string?> Group { get; set; }
 
         /// <summary>otp-secret — the TOTP secret, for a one-time password appended to the password (RouterOS 7).</summary>
-        [TikProperty("otp-secret", WinboxLabel = "OTP Secret")]
+        [TikProperty("otp-secret", IsSensitive = true, WinboxLabel = "OTP Secret")]
         public TikField<string?> OtpSecret { get; set; }
 
         /// <summary>password — the user's password.</summary>
-        [TikProperty("password", WinboxLabel = "Password")]
+        [TikProperty("password", IsSensitive = true, WinboxLabel = "Password")]
         public TikField<string?> Password { get; set; }
 
         /// <summary>shared-users — how many sessions of the user may be active at once, or <c>unlimited</c>.</summary>

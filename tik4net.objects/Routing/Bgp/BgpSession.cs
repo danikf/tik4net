@@ -21,8 +21,8 @@ namespace tik4net.Objects.Routing.Bgp
         [TikProperty("cisco-vpls-nlri-len-fmt", IsReadOnly = true)]
         public TikField<string?> CiscoVplsNlriLenFmt { get; private set; }
 
-        /// <summary>ebgp — <c>true</c> for an external (eBGP) session.</summary>
-        [TikProperty("ebgp", IsReadOnly = true, WinboxLabel = "EBGP")]
+        /// <summary>ebgp — <c>true</c> for an external (eBGP) session; the router prints the flag only when it is set.</summary>
+        [TikProperty("ebgp", IsReadOnly = true, IsPresenceFlag = true, WinboxLabel = "EBGP")]
         public TikField<bool?> Ebgp { get; private set; }
 
         /// <summary>established — <c>true</c> while the session is established.</summary>

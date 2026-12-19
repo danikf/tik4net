@@ -7,6 +7,8 @@ using tik4net.Objects.Iot;
 
 namespace tik4net.integrationtests
 {
+    // No Add test: removing a broker added since the last boot wedges the router's mqtt process until a reboot
+    // (see the remarks on MqttBroker), so an add/delete round trip would take /iot/mqtt down for every later test.
     [TestClass]
     [TestCategory(TestCategories.AnyRouter)]
     public class MqttBrokerTest : TestBase

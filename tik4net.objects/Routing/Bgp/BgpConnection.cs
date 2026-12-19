@@ -340,7 +340,7 @@ namespace tik4net.Objects.Routing.Bgp
         public TikField<string?> SaveTo { get; set; }
 
         /// <summary>tcp-md5-key — the TCP MD5 signature key (RFC 2385).</summary>
-        [TikProperty("tcp-md5-key", WinboxLabel = "TCP MD5 Key")]
+        [TikProperty("tcp-md5-key", IsSensitive = true, WinboxLabel = "TCP MD5 Key")]
         public TikField<string?> TcpMd5Key { get; set; }
 
         /// <summary>templates — the templates (<see cref="BgpTemplate"/>) whose settings the row inherits.</summary>

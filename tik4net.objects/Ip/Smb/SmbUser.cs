@@ -24,7 +24,7 @@ namespace tik4net.Objects.Ip.Smb
         public TikField<bool?> Disabled { get; set; }
 
         /// <summary>password — the user's password.</summary>
-        [TikProperty("password", WinboxLabel = "Password")]
+        [TikProperty("password", IsSensitive = true, WinboxLabel = "Password")]
         public TikField<string?> Password { get; set; }
 
         /// <summary>read-only — whether the user may only read.</summary>

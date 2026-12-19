@@ -55,7 +55,7 @@ namespace tik4net.Objects.Interface.Dot1x
         public TikField<string?> Interface { get; set; }
 
         /// <summary>password — the password for EAP-MSCHAPv2, EAP-TTLS and EAP-PEAP.</summary>
-        [TikProperty("password", WinboxLabel = "Password")]
+        [TikProperty("password", IsSensitive = true, WinboxLabel = "Password")]
         public TikField<string?> Password { get; set; }
 
         /// <summary>inactive — &lt;c&gt;true&lt;/c&gt; when the row is not in effect.</summary>

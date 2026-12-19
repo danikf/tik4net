@@ -5,6 +5,12 @@ namespace tik4net.Objects.Iot
     /// the client id. Needs the <c>iot</c> package.
     /// https://help.mikrotik.com/docs/display/ROS/MQTT
     /// </summary>
+    /// <remarks>
+    /// Removing a broker that was added since the router last booted never completes: the router logs
+    /// <c>removing broker</c>, its <c>mqtt</c> process pins one CPU core, and <c>/iot/mqtt</c> answers nothing on any
+    /// transport until the router reboots. A broker that existed before the boot is removed normally. Measured on
+    /// RouterOS 7.21.5 and 7.25.3, over the API and the CLI alike.
+    /// </remarks>
     [TikEntity("/iot/mqtt/brokers", MinRouterOs = "7")]
     public class MqttBroker
     {

@@ -37,11 +37,11 @@ namespace tik4net.Objects.Tool
         public TikField<bool?> RemoveSentSmsAfterSend { get; set; }
 
         /// <summary>secret — the secret an SMS command must start with.</summary>
-        [TikProperty("secret", WinboxLabel = "Secret")]
+        [TikProperty("secret", IsSensitive = true, WinboxLabel = "Secret")]
         public TikField<string?> Secret { get; set; }
 
         /// <summary>sim-pin — the SIM PIN.</summary>
-        [TikProperty("sim-pin", WinboxLabel = "SIM PIN")]
+        [TikProperty("sim-pin", IsSensitive = true, WinboxLabel = "SIM PIN")]
         public TikField<string?> SimPin { get; set; }
 
         /// <summary>The values of <see cref="SmsStorage"/>.</summary>

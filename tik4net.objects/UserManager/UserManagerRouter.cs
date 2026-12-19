@@ -46,7 +46,7 @@ namespace tik4net.Objects.UserManager
         public TikField<ProtocolType?> Protocol { get; set; }
 
         /// <summary>shared-secret — the RADIUS shared secret of the NAS.</summary>
-        [TikProperty("shared-secret", WinboxLabel = "Shared Secret")]
+        [TikProperty("shared-secret", IsSensitive = true, WinboxLabel = "Shared Secret")]
         public TikField<string?> SharedSecret { get; set; }
 
         /// <inheritdoc/>

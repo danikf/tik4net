@@ -17,7 +17,7 @@ namespace tik4net.Objects.Interface
         public TikField<string?> Name { get; set; }
 
         /// <summary>cak — the pre-shared Connectivity Association Key (hex, 32 or 64 digits); with <c>ckn</c>, keys the link without 802.1X.</summary>
-        [TikProperty("cak", WinboxLabel = "CAK")]
+        [TikProperty("cak", IsSensitive = true, WinboxLabel = "CAK")]
         public TikField<string?> Cak { get; set; }
 
         /// <summary>ckn — the Connectivity Association Key Name (hex) that goes with <c>cak</c>.</summary>
