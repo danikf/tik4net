@@ -323,14 +323,13 @@ namespace tik4net
         /// <list type="bullet">
         /// <item><c>Api</c>/<c>ApiSsl</c> and <c>Rest</c>/<c>RestSsl</c> honour it throughout — the TCP/TLS
         /// connect and the login/probe exchange are all awaited, so cancelling aborts the attempt.</item>
-        /// <item>The CLI family (<c>Telnet</c>, <c>Ssh</c>, <c>MacTelnet</c>, <c>WinboxCli</c>,
-        /// <c>WinboxCliMac</c>) honours it during the <i>login exchange</i>, which is the part that waits on
-        /// the router. The socket connect ahead of it is synchronous and stays bounded by
+        /// <item><c>Telnet</c>, <c>Ssh</c> and <c>MacTelnet</c> honour it during the <i>login exchange</i>, which
+        /// is the part that waits on the router. The socket connect ahead of it is synchronous and stays bounded by
         /// <see cref="ConnectTimeout"/> alone.</item>
-        /// <item><c>WinboxNative</c>/<c>WinboxNativeMac</c> check it before starting and cannot honour it
-        /// after: the EC-SRP5 handshake and catalog fetch have no awaitable form (see the remarks on that
-        /// transport). <see cref="ConnectTimeout"/> bounds the connect and the handshake there, but
-        /// <b>not</b> the <c>.jg</c> catalog load that follows them.</item>
+        /// <item>The WinBox transports (<c>WinboxCli</c>, <c>WinboxCliMac</c>, <c>WinboxNative</c>,
+        /// <c>WinboxNativeMac</c>) honour it throughout: their open is synchronous (the EC-SRP5 handshake and, on
+        /// native, the <c>.jg</c> catalog fetch have no awaitable form), so a cancel closes the connection under it,
+        /// and the pause before retrying a refused open ends on it too.</item>
         /// </list>
         /// Cancellation surfaces as <see cref="System.OperationCanceledException"/>, never wrapped.
         /// </param>

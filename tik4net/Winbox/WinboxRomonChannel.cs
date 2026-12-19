@@ -45,6 +45,7 @@ namespace tik4net.Winbox
         private readonly IWinboxM2Channel _agent;
         private readonly RomonRelayTarget _target;
         private readonly string? _agentMac;
+        private readonly string _linkUser;
         private int _link;
 
         /// <param name="agent">The carrier to the agent.</param>
@@ -53,11 +54,17 @@ namespace tik4net.Winbox
         /// The agent's MAC on a MAC-layer carrier, which names an agent opened by MAC alone in the relay's messages
         /// (<see cref="CliConnectionBase.AgentName"/>); <c>null</c> on TCP.
         /// </param>
-        internal WinboxRomonChannel(IWinboxM2Channel agent, RomonRelayTarget target, string? agentMac = null)
+        /// <param name="linkUser">
+        /// The user name the link request carries, when it differs from the target's user: the WinBox CLI asks for its
+        /// terminal options there (<c>admin+c</c>), because the target logs the link in and opens the terminal under that
+        /// login. <c>null</c> sends <see cref="RomonRelayTarget.User"/>. The messages name the target's user either way.
+        /// </param>
+        internal WinboxRomonChannel(IWinboxM2Channel agent, RomonRelayTarget target, string? agentMac = null, string? linkUser = null)
         {
             _agent = agent ?? throw new ArgumentNullException(nameof(agent));
             _target = target ?? throw new ArgumentNullException(nameof(target));
             _agentMac = agentMac;
+            _linkUser = linkUser ?? target.User;
         }
 
         /// <summary>The agent's own RoMON id, read when the channel opened; <c>null</c> before.</summary>
@@ -133,7 +140,7 @@ namespace tik4net.Winbox
                 new WinboxHandler(ProxyHandler), ConnectCommand, _agent.NextReqIdField(),
                 M2Message.BoolSys(KeyConnectFlag, true),
                 M2Message.StringUser(KeyTargetPassword, _target.Password),
-                M2Message.StringUser(KeyTargetUser, _target.User),
+                M2Message.StringUser(KeyTargetUser, _linkUser),
                 M2Message.RawUser(KeyTargetId, ParseRomonId(_target.RomonId))), timeoutMs, host, "request to open a link to " + _target.RomonId);
 
             int status = M2Message.ParseSysStatus(reply);

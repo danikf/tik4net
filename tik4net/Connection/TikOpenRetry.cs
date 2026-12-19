@@ -74,8 +74,11 @@ namespace tik4net.Connection
         private static bool MayRetry(Exception ex, int attempt, Func<Exception, bool> isTransient)
             => isTransient(ex) && attempt < (IsAgentBusy(ex) ? SessionLimitAttempts : MaxAttempts);
 
-        /// <summary>Runs <paramref name="openOnce"/>, retrying a failure <paramref name="isTransient"/> calls transient.</summary>
-        internal static void Run(Action openOnce, Func<Exception, bool> isTransient)
+        /// <summary>
+        /// Runs <paramref name="openOnce"/>, retrying a failure <paramref name="isTransient"/> calls transient;
+        /// <paramref name="ct"/> cancels the pause between attempts.
+        /// </summary>
+        internal static void Run(Action openOnce, Func<Exception, bool> isTransient, CancellationToken ct = default)
         {
             for (int attempt = 1; ; attempt++)
             {
@@ -87,7 +90,10 @@ namespace tik4net.Connection
                 catch (Exception ex) when (MayRetry(ex, attempt, isTransient))
                 {
                     NoteRetry(attempt, ex);
-                    Thread.Sleep(DelayFor(ex, attempt));
+                    if (!ct.CanBeCanceled)
+                        Thread.Sleep(DelayFor(ex, attempt));
+                    else if (ct.WaitHandle.WaitOne(DelayFor(ex, attempt)))
+                        throw new OperationCanceledException("The open was cancelled.", ex, ct);
                 }
             }
         }

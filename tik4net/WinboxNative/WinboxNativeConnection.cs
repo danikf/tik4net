@@ -317,17 +317,25 @@ namespace tik4net.WinboxNative
 
         /// <inheritdoc/>
         protected override void OpenInternal(string host, int port, string user, string password)
+            => OpenWith(host, port, user, password, CancellationToken.None);
+
+        private void OpenWith(string host, int port, string user, string password, CancellationToken ct)
         {
             _host = host;
             _port = port;
             _user = user;
             _password = password;
-            OpenChannel();
+            OpenChannel(ct);
         }
 
         // The open proper, split out so the reopen path (see ReopenAsync) can repeat it verbatim rather
         // than keeping a second, drifting copy of the login sequence.
-        private void OpenChannel()
+        //
+        // Everything in an attempt is synchronous down to the socket, and a step of it can wait seconds: a RoMON agent
+        // holding its WinBox sessions refuses until it reaps them. A cancel disposes the attempt's channel under it,
+        // which ends whichever wait it is in, and the failure that follows is reported as the cancel; the pause between
+        // attempts watches the token too. The WinBox CLI open does the same (WinboxCliClient.LoginAsync).
+        private void OpenChannel(CancellationToken ct = default)
         {
             string host = _host ?? throw NotOpen(), user = _user ?? throw NotOpen(), password = _password ?? throw NotOpen();
             int port = _port;
@@ -338,13 +346,23 @@ namespace tik4net.WinboxNative
             TikOpenRetry.Run(() =>
             {
                 RomonConnectionInfo = null;
+                ct.ThrowIfCancellationRequested();
                 IWinboxM2Channel session = CreateChannel();
                 bool loggedIn = false;
                 try
                 {
-                    session.Open(host, port, user, password, ConnectTimeoutMs, ReceiveTimeoutMs, SendTimeoutMs);
-                    loggedIn = true;
-                    InitAfterAuth(session, RouterKeyAfterAuth(session, host, user));
+                    using (ct.CanBeCanceled ? ct.Register(session.Dispose) : default(CancellationTokenRegistration))
+                    {
+                        session.Open(host, port, user, password, ConnectTimeoutMs, ReceiveTimeoutMs, SendTimeoutMs);
+                        loggedIn = true;
+                        InitAfterAuth(session, RouterKeyAfterAuth(session, host, user));
+                    }
+                    ct.ThrowIfCancellationRequested();   // a cancel that landed as the open finished: its channel is gone
+                }
+                catch (Exception ex) when (ct.IsCancellationRequested && !(ex is OperationCanceledException))
+                {
+                    session.Dispose();
+                    throw new OperationCanceledException("The open was cancelled.", ex, ct);
                 }
                 catch (Exception ex) when (TikOpenGuard.PassesThrough(ex))
                 {
@@ -357,7 +375,7 @@ namespace tik4net.WinboxNative
                     // The type is the open's contract either way; the message says whether the login was the part that failed.
                     throw loggedIn ? TikConnectionLoginException.AfterLogin(ex) : new TikConnectionLoginException(ex);
                 }
-            }, TikOpenRetry.IsTransientNativeOpenFailure);
+            }, TikOpenRetry.IsTransientNativeOpenFailure, ct);
         }
 
         // Who the authenticated session reached, as the key its remembered plugin list is kept under. Through a RoMON
@@ -375,10 +393,6 @@ namespace tik4net.WinboxNative
         protected override Task OpenInternalAsync(string host, int port, string user, string password,
             CancellationToken cancellationToken)
         {
-            // Checked here and nowhere after, and that is the whole truth of it: everything below is
-            // synchronous (see the note under this line), so there is no await for a token to interrupt.
-            // Claiming otherwise by sprinkling checks between blocking calls would be theatre — the
-            // handshake would still have to finish first. ConnectTimeout is the real bound.
             cancellationToken.ThrowIfCancellationRequested();
             // A Task.Run façade, and knowingly so — the one place on this transport that still is, now that
             // the command surface awaits for real. Opening means a blocking connect followed by the
@@ -387,14 +401,15 @@ namespace tik4net.WinboxNative
             // is reverse-engineered code with no deterministic coverage. So this holds a thread-pool thread
             // for the duration of the open, which the async design says not to do; it is called out here rather
             // than left to be discovered. It does at least keep its promise to the CALLER — control returns
-            // immediately — unlike a hook that would claim async and then block the caller.
+            // immediately — unlike a hook that would claim async and then block the caller. The token is honoured
+            // all the same: a cancel closes the channel under the blocking open (OpenChannel).
             //
             // It stays. AsyncCommands is a claim about COMMANDS, and an open is once per
             // connection; buying it back means an awaitable form of the EC-SRP5 handshake, i.e. rewriting
             // the one part of this transport that has no deterministic coverage, for a thread held once.
             // MAC-Telnet and WinBox CLI open the same way and for the same reason; the capability's own
             // documentation says opening is excluded rather than leaving each site to explain itself.
-            return Task.Run(() => OpenInternal(host, port, user, password), cancellationToken);
+            return Task.Run(() => OpenWith(host, port, user, password, cancellationToken), cancellationToken);
         }
 
         private void InitAfterAuth(IWinboxM2Channel session, string routerKey)
@@ -614,7 +629,7 @@ namespace tik4net.WinboxNative
                 // open would be a second way of establishing a session, with its own bugs. It blocks this
                 // thread for the handshake, for the reason OpenAsync states: the EC-SRP5 exchange has no
                 // awaitable form, and wrapping it in a Task.Run here would only move the block elsewhere.
-                OpenChannel();
+                OpenChannel(cancellationToken);
                 _sessionGeneration = observedGeneration + 1;
             }
             finally

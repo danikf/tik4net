@@ -22,12 +22,14 @@ namespace tik4net.WinboxCli
             string password, Action<string> romonEntered, string? agentMac = null)
         {
             var carrier = newCarrier();
-            var relay = target == null ? null : new WinboxRomonChannel(carrier, target, agentMac);
-            var client = new WinboxCliClient(relay ?? carrier, encoding, timeouts, transportName, TraceChannel, target?.RomonId);
-            // A direct login asks for a console without colours (+c), as every terminal login does: RouterOS strips the
+            // Every login asks for a console without colours (+c), as every terminal login does: RouterOS strips the
             // options before checking the password, and without them it repaints every prompt and echoed keystroke in
-            // colour (5.7x the bytes on 6.49.13, Docs/findings-winbox-terminal.md). Through a RoMON agent the login is
-            // the agent's, and is left as it is.
+            // colour (5.7x the bytes on 6.49.13, Docs/findings-winbox-terminal.md). Through a RoMON agent the terminal is
+            // the target's, opened under the login the link request carries, so the flags go there; the agent's own
+            // login opens no terminal and is left as it is.
+            var relay = target == null ? null
+                : new WinboxRomonChannel(carrier, target, agentMac, RouterOsCliLogin.WithTerminalLoginFlags(target.User));
+            var client = new WinboxCliClient(relay ?? carrier, encoding, timeouts, transportName, TraceChannel, target?.RomonId);
             string loginName = target == null ? RouterOsCliLogin.WithTerminalLoginFlags(user) : user;
             return new CliConnectionBase.CliTerminalOpen(client.Terminal, async ct =>
             {

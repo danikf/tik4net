@@ -283,9 +283,10 @@ stops at the first END (`SessionStartRefused`), and `WinboxMacM2Session` reports
 refusal is not followed by the reap on full slots that a TCP refusal triggers: the agent's dead relay links stood,
 and every MAC-WinBox open was refused for at least 90 s (three opens of 30 s each).
 
-The handshake that follows SESSIONSTART is synchronous. A cancelled WinBox CLI open closes the carrier under it
-(`WinboxCliClient.LoginAsync`), which ends whichever wait it is in; WinBox native's open does not, and its
-`ConnectTimeout` is the bound.
+The handshake that follows SESSIONSTART is synchronous. A cancelled WinBox open closes the carrier under it
+(`WinboxCliClient.LoginAsync`, `WinboxNativeConnection.OpenChannel`), which ends whichever wait it is in, and the pause
+between retries watches the token too: a cancel comes back within ~1 s wherever it lands, on all four WinBox
+transports (`WinboxSessionLimitTest`, 7.25.3).
 
 It needs its own retry because it falls outside every other mechanism:
 

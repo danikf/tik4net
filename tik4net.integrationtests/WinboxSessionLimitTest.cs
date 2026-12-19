@@ -88,14 +88,75 @@ namespace tik4net.integrationtests
         }
 
         // Over the MAC layer the router refuses by ending the session it is asked to start, at once and for every resend.
-        // The open names the limit and retries it as over TCP, and a cancel ends the wait (measured on 7.25.3: the wait
-        // used to run out the connect budget, and a cancelled open through a RoMON agent came back 6-30 s late).
+        // The open names the limit and retries it as over TCP (measured on 7.25.3: the wait used to run out the connect
+        // budget, and named no limit).
         [TestMethod]
         [TestLock(TestLockAttribute.MacLayer)]
-        public async Task OpenOverMacLayer_AtTheSessionLimit_NamesIt_AndACancelEndsTheWait()
+        [DataRow(TikConnectionType.WinboxCliMac)]
+        [DataRow(TikConnectionType.WinboxNativeMac)]
+        public void OpenOverMacLayer_AtTheSessionLimit_NamesIt(TikConnectionType type)
         {
-            var mac = new TikConnectionSetup(TikRouterAddress.FromHostAndMac(LabConfig.Get("host"), LabConfig.Get("routerMac")),
+            var mac = MacSetup();
+            WithEverySlotHeld(held =>
+            {
+                var watch = Stopwatch.StartNew();
+                var refusal = Assert.ThrowsException<TikConnectionLoginException>(() => mac.Create(type));
+                StringAssert.Contains(refusal.Message, "MAC-WinBox session");
+                StringAssert.Contains(refusal.Message, "WinBox/Dude sessions");
+                Assert.IsTrue(watch.ElapsedMilliseconds < 12000,
+                    $"the refusal is answered at once and retried after 1, 2 and 4 s; the open took {watch.ElapsedMilliseconds} ms");
+
+                FreeOne(held);
+                using (var opened = mac.Create(type))
+                    Assert.IsNotNull(opened.CreateCommand("/system/identity/print").ExecuteScalar());
+            });
+        }
+
+        // A cancel ends an open the router keeps refusing, on every WinBox transport: whether it lands in an attempt or
+        // in the pause before the next one (measured on 7.25.3: a cancelled open went on to the end of its retries, and
+        // a WinBox CLI open through a RoMON agent came back 6-30 s late).
+        [TestMethod]
+        [TestLock(TestLockAttribute.MacLayer)]
+        [DataRow(TikConnectionType.WinboxCli)]
+        [DataRow(TikConnectionType.WinboxNative)]
+        [DataRow(TikConnectionType.WinboxCliMac)]
+        [DataRow(TikConnectionType.WinboxNativeMac)]
+        public void OpenAsync_AtTheSessionLimit_ACancelEndsTheWait(TikConnectionType type)
+        {
+            var setup = type == TikConnectionType.WinboxCliMac || type == TikConnectionType.WinboxNativeMac
+                ? MacSetup()
+                : new TikConnectionSetup(LabConfig.Get("host"), LabConfig.Get("user"), LabConfig.Get("pass") ?? "");
+            WithEverySlotHeld(held =>
+            {
+                foreach (int delay in new[] { 300, 1000, 2500 })
+                {
+                    using (var cts = new CancellationTokenSource(delay))
+                    {
+                        var watch = Stopwatch.StartNew();
+                        try
+                        {
+                            using (setup.CreateAsync(type, cts.Token).GetAwaiter().GetResult()) { }
+                            Assert.Fail("the open was accepted with every WinBox slot held");
+                        }
+                        catch (OperationCanceledException) { }
+                        Assert.IsTrue(watch.ElapsedMilliseconds < delay + 1500,
+                            $"a cancel at {delay} ms came back after {watch.ElapsedMilliseconds} ms");
+                    }
+                }
+
+                FreeOne(held);
+                using (var opened = setup.Create(type))
+                    Assert.IsNotNull(opened.CreateCommand("/system/identity/print").ExecuteScalar());
+            });
+        }
+
+        private static TikConnectionSetup MacSetup()
+            => new TikConnectionSetup(TikRouterAddress.FromHostAndMac(LabConfig.Get("host"), LabConfig.Get("routerMac")),
                 LabConfig.Get("user"), LabConfig.Get("pass") ?? "");
+
+        // Fills the router's WinBox slots over TCP and runs the body with them held; every one is closed afterwards.
+        private static void WithEverySlotHeld(Action<List<ITikConnection>> body)
+        {
             var held = new List<ITikConnection>();
             try
             {
@@ -106,37 +167,20 @@ namespace tik4net.integrationtests
                 }
                 if (held.Count >= MostSlotsTried)
                     Assert.Inconclusive($"{MostSlotsTried} WinBox sessions were accepted without a refusal.");
-
-                var watch = Stopwatch.StartNew();
-                var refusal = Assert.ThrowsException<TikConnectionLoginException>(() => mac.Create(TikConnectionType.WinboxCliMac));
-                StringAssert.Contains(refusal.Message, "MAC-WinBox session");
-                StringAssert.Contains(refusal.Message, "WinBox/Dude sessions");
-                Assert.IsTrue(watch.ElapsedMilliseconds < 12000,
-                    $"the refusal is answered at once and retried after 1, 2 and 4 s; the open took {watch.ElapsedMilliseconds} ms");
-
-                using (var cts = new CancellationTokenSource(1000))
-                {
-                    watch.Restart();
-                    try
-                    {
-                        using (await mac.CreateAsync(TikConnectionType.WinboxCliMac, cts.Token)) { }
-                        Assert.Fail("the open was accepted with every WinBox slot held");
-                    }
-                    catch (OperationCanceledException) { }
-                    Assert.IsTrue(watch.ElapsedMilliseconds < 2500, $"a cancel at 1 s came back after {watch.ElapsedMilliseconds} ms");
-                }
-
-                held[0].Dispose();
-                held.RemoveAt(0);
-                Thread.Sleep(500);
-                using (var opened = mac.Create(TikConnectionType.WinboxCliMac))
-                    Assert.IsNotNull(opened.CreateCommand("/system/identity/print").ExecuteScalar());
+                body(held);
             }
             finally
             {
                 foreach (var c in held)
                     try { c.Dispose(); } catch { /* closing: nothing left to do */ }
             }
+        }
+
+        private static void FreeOne(List<ITikConnection> held)
+        {
+            held[0].Dispose();
+            held.RemoveAt(0);
+            Thread.Sleep(500);
         }
     }
 }

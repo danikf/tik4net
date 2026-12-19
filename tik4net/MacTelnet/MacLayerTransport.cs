@@ -1113,8 +1113,22 @@ namespace tik4net.MacTelnet
         protected void Send(byte type, byte[]? payload)
         {
             lock (SendGate)
+            {
+                // Once the session's END is out, nothing else is. A cancelled open ends the session from the
+                // cancelling thread (Dispose) while the open's own thread may still be resending SESSIONSTART or
+                // sending the handshake: a START that left after the END would start a new session on the router,
+                // under the same key, that nothing ends — the router holds it until its own timeout.
+                if (_ended)
+                {
+                    if (type == PktEnd) return;
+                    throw new ObjectDisposedException(GetType().Name, "The MAC-layer session has ended.");
+                }
+                if (type == PktEnd) _ended = true;
                 SendCore(type, payload);
+            }
         }
+
+        private bool _ended;   // guarded by SendGate
 
         private void SendCore(byte type, byte[]? payload)
         {

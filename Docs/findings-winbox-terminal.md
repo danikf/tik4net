@@ -176,7 +176,11 @@ repaint and every echoed keystroke is coloured (`[<ESC>[m<ESC>[36madmin<ESC>[m@<
 measured over the same three commands on a fresh session, 42 523 SGR sequences and 406 k of mepty text on 6.49.13
 against none and 71 k with `+c` (7.24.5: 789 and 10.4 k against none and 3.1 k). A direct WinBox CLI login therefore
 sends `user+c` (`WinboxCliSession`), as Telnet, SSH and MAC-Telnet do. The legacy MD5 login (before 6.43) is sent the
-bare account name, since nothing older than 6.49 was measured; through a RoMON agent the agent's login is left as it is.
+bare account name, since nothing older than 6.49 was measured. Through a RoMON agent the terminal is the target's, opened
+under the user the relay's link request (command 2001) names, so the flags go there (`admin+c`): the target accepts it
+and lists the session as `admin` (6.49.21 and 7.21.5 targets), and the agent's own login, which opens no terminal, is
+left as it is. Without them the first read through a 7.25.3 agent to a 6.49.21 target took 2.7–4.7 s over the MAC layer
+and every later one ~1.7 s; with them 0.8–2.0 s and 60–160 ms.
 
 ---
 
