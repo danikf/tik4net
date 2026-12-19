@@ -418,6 +418,7 @@ namespace tik4net.unittests.Objects
             ("UserManagerSettings", "", "yyn"),
             ("UserManagerUser", "", "yyn"),
             ("UserManagerUserGroup", "", "yyn"),
+            ("UserManagerUserMonitor", "", "yyn"),
             ("UserManagerProfile", "", "yyn"),
             ("UserManagerUserProfile", "", "yyn"),
             ("UserManagerLimitation", "", "yyn"),

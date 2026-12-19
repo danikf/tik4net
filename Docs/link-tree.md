@@ -368,3 +368,4 @@ A changed node type is a changed return type: regenerate this file with `TIK4NET
 | `/user-manager/user` | `Link.UserManager.User` | `TikLinkList<UserManagerUser>` |
 | `/user-manager/user-profile` | `Link.UserManager.UserProfile` | `TikLinkList<UserManagerUserProfile>` |
 | `/user-manager/user/group` | `Link.UserManager.User.Group` | `TikLinkList<UserManagerUserGroup>` |
+| `/user-manager/user/monitor` | `Link.UserManager.User.Monitor` | `TikLinkCommand<UserManagerUserMonitor>` |

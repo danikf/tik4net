@@ -1,3 +1,8 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using tik4net.Objects;
 using tik4net.Objects.UserManager;
 
 // The /user-manager branch of the TikLink tree (ARCHITECTURE rule 13). Hand-maintained; LinkTreeTests holds it to the entities'
@@ -55,6 +60,31 @@ namespace tik4net.Link
             /// <summary>The <c>/user-manager/user/group</c> menu, rows of <see cref="UserManagerUserGroup"/>.</summary>
             public TikLinkList<UserManagerUserGroup> Group => new(user.InnerConnection);
 
+            /// <summary>The <c>/user-manager/user/monitor</c> command; a result row is <see cref="UserManagerUserMonitor"/>.</summary>
+            public TikLinkCommand<UserManagerUserMonitor> Monitor => new(user.InnerConnection);
+
+        }
+
+        /// <summary>The verbs of the <c>/user-manager/user/monitor</c> command.</summary>
+        /// <param name="monitor">The command node.</param>
+        extension(TikLinkCommand<UserManagerUserMonitor> monitor)
+        {
+            /// <summary>What <paramref name="user"/> has used so far; <see cref="UserManagerUserMonitorConnectionExtensions.GetUserManagerUserMonitorSnapshot"/>.</summary>
+            /// <param name="user">The user, as loaded from the router.</param>
+            /// <exception cref="ArgumentException"><paramref name="user"/> has no <c>.id</c>: it was not loaded from the router.</exception>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public UserManagerUserMonitor Execute(UserManagerUser user)
+                => monitor.InnerConnection.GetUserManagerUserMonitorSnapshot(user);
+
+            /// <summary>What <paramref name="user"/> has used so far; <see cref="UserManagerUserMonitorConnectionExtensions.GetUserManagerUserMonitorSnapshotAsync"/>.</summary>
+            /// <param name="user">The user, as loaded from the router.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            /// <exception cref="ArgumentException"><paramref name="user"/> has no <c>.id</c>: it was not loaded from the router.</exception>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<UserManagerUserMonitor> ExecuteAsync(UserManagerUser user, CancellationToken cancellationToken = default(CancellationToken))
+                => monitor.InnerConnection.GetUserManagerUserMonitorSnapshotAsync(user, cancellationToken);
         }
     }
 }

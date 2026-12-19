@@ -2199,7 +2199,10 @@ the API), `/interface` `l2mtu`, `/interface/wireguard` `vrf`, `/ip/ipsec/policy`
 `/ip/route` `vrf-interface` (the grammar only). `WinboxReadOnlyWriteProbe` repeats the comparison on a new version.
 Every other marked name is refused before sending, as `unknown parameter`, except on an action's or monitor window's
 inputs, which are display widgets in the GUI and are sent. A snapshot monitor (`/interface/monitor-traffic`,
-`/interface/*/monitor`) reads its parent's row, so its arguments are checked against the list the router's grammar gives.
+`/interface/*/monitor`, `/user-manager/user/monitor`) reads its parent's row, so its arguments are checked against the
+list the router's grammar gives. The row is the one whose `.id` (a target starting with `*`) or `name` the target names;
+`/user-manager/user/monitor` takes only the `.id`, and the API answers `no such item` to a user name. A target that
+names no row traps `no such item`, as the API does, rather than reading as a monitor with nothing to report.
 
 **A window cannot say which version spells a field how.** `/ip/service` is `address` to 7.21.5 and `available-from` on
 7.25; `/tool/e-mail` is `address` on 6.49.21 and `server` from 7.21.5; one key and one label throughout. The connection

@@ -360,16 +360,18 @@ namespace tik4net.WinboxNative
             try { records = await _host.Ops.GetAllAsync(handler, cancellationToken, flags).ConfigureAwait(false); }
             catch (WinboxM2OperationException ex) { throw _host.TranslateM2Error(ex, descriptor.CommandText); }
 
-            var result = new List<TikRecordSentence>();
+            // The target is a row's name or its .id: /user-manager/user/monitor takes only the id (the router
+            // answers "no such item" to a user name there), the interface monitors either.
+            string targetKey = target!.StartsWith("*", StringComparison.Ordinal) ? TikSpecialProperties.Id : "name";
             foreach (var decoded in await _host.Codec.DecodeRowsAsync(records, plan, cancellationToken).ConfigureAwait(false))
             {
-                if (decoded.TryGetValue("name", out var nm) && string.Equals(nm, target, StringComparison.Ordinal))
-                {
-                    result.Add(new TikRecordSentence(decoded));
-                    break;
-                }
+                if (decoded.TryGetValue(targetKey, out var key) && string.Equals(key, target, StringComparison.Ordinal))
+                    return new List<TikRecordSentence> { new TikRecordSentence(decoded) };
             }
-            return result;
+
+            // The API traps a monitor of a row that does not exist; an empty answer would read as a monitor with
+            // nothing to report.
+            throw _host.TrapFor(descriptor, "no such item");
         }
 
         // The caller's 'duration=' on a monitor, or null. A value the router would refuse is refused here too,
