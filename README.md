@@ -64,6 +64,7 @@ Step by step: [Getting started](https://github.com/danikf/tik4net/wiki/Getting-s
 * [TikLink](https://github.com/danikf/tik4net/wiki/TikLink) — `connection.Link.Ip.Firewall.Filter.LoadAll()`, `connection.Link.Tool.Ping.Execute(…)`: the router's menus and commands as typed properties
 * [New entities](https://github.com/danikf/tik4net/wiki/Entity-reference) — IPv6 (addresses, routes, firewall, DHCPv6, ND), [User Manager](https://github.com/danikf/tik4net/wiki/User-Manager-with-TikLink), BGP templates, sessions and VPN, 802.1X, MACsec, VRF, SMB, TFTP, Kid Control, the IPv6 tunnels, disks, SMS and MQTT brokers — about 70 menus more
 * [Commands with no entity](https://github.com/danikf/tik4net/wiki/Entity-helpers#running-script-text-and-reading-its-output) — `connection.ExecuteScript(":put …")` returns a script's output; `RunScript(name)`, `SaveBackup(name)`, `Reboot()`, `Shutdown()`
+* [Connection string builder](https://github.com/danikf/tik4net/wiki/Connection-string-builder) — a desktop app (Windows, Linux, macOS) that composes a connection string by clicking, finds the router by MNDP and tests the connection; a binary in each release, and `TikConnectionStringBuilder` in the library
 
 **5.0** — the current release ([Upgrading from 4.x](https://github.com/danikf/tik4net/wiki/Upgrading-from-4.x-to-5.0)):
 * [RoMON](https://github.com/danikf/tik4net/wiki/RoMON-connection) — reach a router through a neighbouring one, over any CLI or WinBox transport

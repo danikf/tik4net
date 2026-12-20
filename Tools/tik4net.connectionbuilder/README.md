@@ -19,3 +19,7 @@ none of its own. The view models are tested without a window in `tik4net.unittes
 ```bash
 dotnet run --project Tools/tik4net.connectionbuilder
 ```
+
+Each release attaches it as a self-contained single-file binary for win-x64, linux-x64, osx-arm64 and osx-x64. Using
+it, and running the unsigned binaries, is on the wiki:
+[Connection string builder](https://github.com/danikf/tik4net/wiki/Connection-string-builder).
