@@ -24,7 +24,9 @@ namespace tik4net.integrationtests
             using (var api = TikConnectionRegistry.Create(TikConnectionType.Api))
             {
                 api.Open(LabConfig.Get("host"), LabConfig.Get("user"), LabConfig.Get("pass") ?? "");
-                string Cached() => api.ExecuteScript(":put [:len [/ip dns cache find]]");
+                // Only the name the test resolves: the router resolves names of its own (apps.mikrotik.com, for the package
+                // and cloud checks) at any moment, so a count of the whole cache can be 1 right after a flush.
+                string Cached() => api.ExecuteScript(":put [:len [/ip dns cache find where name=\"mikrotik.com\"]]");
                 void Resolve()
                 {
                     if (api.ExecuteScript(":do { :resolve mikrotik.com; :put ok } on-error={ :put failed }") != "ok" || Cached() == "0")
