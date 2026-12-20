@@ -370,11 +370,71 @@ namespace tik4net.unittests.Cli
                         return Task.FromResult(EnabledAnswer("true"));
                     },
                     (line, ct) => { last = line; return Task.FromResult(0); },
-                    (bytes, ct) => Task.FromResult(0),
+                    (bytes, ct) => { last = "^C"; return Task.FromResult(0); },
                     CancellationToken.None));
 
             Assert.AreEqual(2, readsAfterPassword, "the cancel must read on to the target's answer");
             Assert.IsTrue(lastReadUncancelled);
+        }
+
+        // A RouterOS 6.49 console whose connection closes inside a question stops serving new sessions until a reboot
+        // (findings-routeros-6.md, problem 10): a 6.49.21 agent wedged within seven runs of RomonRelayTest's cancelled
+        // opens, closed on the ssh client's password prompt. The cancel leaves the prompt with Ctrl-C first, and types
+        // nothing into it.
+        [TestMethod]
+        public async Task Relay_ACancelOnThePasswordPrompt_LeavesItWithCtrlC_BeforeTheConnectionCloses()
+        {
+            var sent = new System.Collections.Generic.List<string>();
+            string last = "";
+            await Assert.ThrowsExceptionAsync<OperationCanceledException>(() =>
+                RouterOsCliLogin.RomonSshLoginAsync(Target, "test", Password, true,
+                    (answered, ct) =>
+                    {
+                        if (last == "^C") return Task.FromResult("\r\nWelcome back!\r\ninterrupted\r\n");
+                        if (last == IdQuery) return Task.FromResult(IdAnswer(AgentId, "[admin@Agent] > "));
+                        if (last == SshCommand) return Task.FromResult(PasswordPrompt);
+                        return Task.FromResult(EnabledAnswer("true"));
+                    },
+                    (line, ct) =>
+                    {
+                        if (line == Password) throw new OperationCanceledException();   // the cancel lands here
+                        sent.Add(line); last = line; return Task.FromResult(0);
+                    },
+                    (bytes, ct) => { sent.Add("^C"); last = "^C"; return Task.FromResult(0); },
+                    CancellationToken.None));
+
+            CollectionAssert.AreEqual(new[] { IdQuery, ":put [/tool romon get enabled]", SshCommand, "^C" }, sent,
+                "Ctrl-C ends the relay (the agent's '; /quit' then ends its session); nothing is typed into the prompt");
+        }
+
+        // Cancelled once the target's shell is up: Ctrl-C leaves whatever is half-typed, /quit ends the target's
+        // session, and the relay's '; /quit' the agent's.
+        [TestMethod]
+        public async Task Relay_ACancelAtTheTargetsShell_QuitsTheTargetBeforeTheConnectionCloses()
+        {
+            var sent = new System.Collections.Generic.List<string>();
+            string last = "";
+            await Assert.ThrowsExceptionAsync<OperationCanceledException>(() =>
+                RouterOsCliLogin.RomonSshLoginAsync(Target, "test", Password, true,
+                    (answered, ct) =>
+                    {
+                        if (last == "^C") return Task.FromResult("\r\n[test@Target] > ");
+                        if (last == "/quit") return Task.FromResult("\r\ninterrupted\r\nWelcome back!\r\n");
+                        if (last == Password) return Task.FromResult(TargetBannerAndPrompt);
+                        if (last == IdQuery) return Task.FromResult(IdAnswer(AgentId, "[admin@Agent] > "));
+                        if (last == SshCommand) return Task.FromResult(PasswordPrompt);
+                        return Task.FromResult(EnabledAnswer("true"));
+                    },
+                    (line, ct) =>
+                    {
+                        if (line == IdQuery && last == Password) throw new OperationCanceledException();   // step 4
+                        sent.Add(line); last = line; return Task.FromResult(0);
+                    },
+                    (bytes, ct) => { sent.Add("^C"); last = "^C"; return Task.FromResult(0); },
+                    CancellationToken.None));
+
+            CollectionAssert.AreEqual(
+                new[] { IdQuery, ":put [/tool romon get enabled]", SshCommand, Password, "^C", "/quit" }, sent);
         }
 
         // ── the id is spliced into a command line ─────────────────────────────

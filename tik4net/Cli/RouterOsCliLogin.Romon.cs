@@ -77,6 +77,9 @@ namespace tik4net.Cli
         // the relay, and the cancel does not wait for that.
         private const int RelayCancelGraceMs = 3000;
 
+        // Asked of the agent before the relay and of the target after it (RomonSshLoginCoreAsync, steps 0 and 4).
+        private const string RomonIdQuery = ":put [/tool romon get current-id]";
+
         // Each step of the relay login is one read, and the connection's ReceiveTimeout is its deadline.
         private const string WithinReceiveTimeout =
             "before the read gave up (each step of the relay login waits up to the connection's ReceiveTimeout; "
@@ -107,10 +110,9 @@ namespace tik4net.Cli
 
             // 0. The agent's own id, while its shell is still the one answering. It is what the target records
             //    as 'by-romon' for this session, and it tells a fallen-back relay apart in step 4's message.
-            const string idQuery = ":put [/tool romon get current-id]";
-            await sendLine(idQuery, ct).ConfigureAwait(false);
-            string agentAnswer = await readUntil(s => AnswerAfterEcho(s, idQuery) != null, ct).ConfigureAwait(false);
-            string agentId = AnswerAfterEcho(agentAnswer, idQuery) ?? string.Empty;
+            await sendLine(RomonIdQuery, ct).ConfigureAwait(false);
+            string agentAnswer = await readUntil(s => AnswerAfterEcho(s, RomonIdQuery) != null, ct).ConfigureAwait(false);
+            string agentId = AnswerAfterEcho(agentAnswer, RomonIdQuery) ?? string.Empty;
 
             // Asked before the relay, because afterwards there is no agent shell left to ask (see the remarks).
             const string enabledQuery = ":put [/tool romon get enabled]";
@@ -123,7 +125,73 @@ namespace tik4net.Cli
             string relayCommand = "/tool romon ssh address=" + id + " user=" + CliCommandBuilder.QuoteIfNeeded(loginName)
                                   + "; /quit";
             await sendLine(relayCommand, ct).ConfigureAwait(false);
+            try
+            {
+                return await RomonSshRelayAsync(id, user, password, relayCommand, agentId, readUntil, sendLine, sendBytes, ct)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                await LeaveRelayAfterCancelAsync(readUntil, sendLine, sendBytes).ConfigureAwait(false);
+                throw;
+            }
+        }
 
+        // How long a cancel that lands once /tool romon ssh is typed spends ending the relay before the connection closes
+        // (LeaveRelayAfterCancelAsync): a Ctrl-C answer and a /quit, each about a round trip through the relay.
+        private const int RelayLeaveMs = 2000;
+
+        // A cancel after /tool romon ssh was typed: the agent's console may be inside a question — the ssh client's
+        // password prompt, the target's change-password nag. A RouterOS 6.49 console whose connection closes there stops
+        // serving new sessions until a reboot (findings-routeros-6.md, problem 10; a 6.49.21 agent wedged within seven
+        // runs of RomonRelayTest's cancelled opens), so the relay is ended first: Ctrl-C leaves a question, /quit leaves a
+        // shell, and the agent's own '; /quit' then ends its session. Within RelayLeaveMs; the caller's cancel is
+        // reported either way.
+        private static async Task LeaveRelayAfterCancelAsync(
+            Func<Func<string, bool>, CancellationToken, Task<string>> readUntil,
+            Func<string, CancellationToken, Task> sendLine,
+            Func<byte[], CancellationToken, Task> sendBytes)
+        {
+            Func<string, bool> settled = s =>
+                IsShellPrompt(s) || IsPasswordPrompt(s) || IsChangePasswordNag(s) || IsRomonRelayEnd(s);
+            using (var leave = new CancellationTokenSource(RelayLeaveMs))
+            {
+                try
+                {
+                    for (int attempt = 0; attempt < 3; attempt++)
+                    {
+                        await sendBytes(new[] { CtrlC }, leave.Token).ConfigureAwait(false);
+                        string screen = await readUntil(settled, leave.Token).ConfigureAwait(false);
+                        if (IsRomonRelayEnd(screen))
+                            break;                                    // the agent's '; /quit' ends its session
+                        if (IsPasswordPrompt(screen) || IsChangePasswordNag(screen))
+                            continue;                                 // still a question: Ctrl-C again, type nothing
+                        if (IsShellPrompt(screen))
+                        {
+                            await sendLine("/quit", leave.Token).ConfigureAwait(false);
+                            break;
+                        }
+                        return;                                       // closed, or nothing within the bound
+                    }
+                    // Until the router closes the connection (readUntil returns on a close).
+                    await readUntil(_ => false, leave.Token).ConfigureAwait(false);
+                }
+                catch { }
+            }
+        }
+
+        // RomonSshLoginCoreAsync once /tool romon ssh is typed: steps 1-4.
+        private static async Task<string> RomonSshRelayAsync(
+            string id,
+            string user,
+            string password,
+            string relayCommand,
+            string agentId,
+            Func<Func<string, bool>, CancellationToken, Task<string>> readUntil,
+            Func<string, CancellationToken, Task> sendLine,
+            Func<byte[], CancellationToken, Task> sendBytes,
+            CancellationToken ct)
+        {
             // 1. The relay starts with the target's password prompt — or, for a target user with an empty password,
             //    with no prompt at all: the ssh client is logged straight in and the target's change-password nag
             //    is the first thing on screen (7.24.4). Anything else first = it never started. An id the agent
@@ -219,9 +287,9 @@ namespace tik4net.Cli
             }
 
             // 4. Confirm it is the target: a relay that fell back to the agent shows the agent's own id.
-            await sendLine(idQuery, ct).ConfigureAwait(false);
-            string confirmed = await readUntil(s => AnswerAfterEcho(s, idQuery) != null, ct).ConfigureAwait(false);
-            string? answeredId = AnswerAfterEcho(confirmed, idQuery);
+            await sendLine(RomonIdQuery, ct).ConfigureAwait(false);
+            string confirmed = await readUntil(s => AnswerAfterEcho(s, RomonIdQuery) != null, ct).ConfigureAwait(false);
+            string? answeredId = AnswerAfterEcho(confirmed, RomonIdQuery);
             if (!string.Equals(answeredId, id, StringComparison.OrdinalIgnoreCase))
             {
                 bool fellBack = !string.IsNullOrEmpty(agentId)

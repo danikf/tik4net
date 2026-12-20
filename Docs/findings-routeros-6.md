@@ -467,6 +467,20 @@ Each is a statement of what is measured and what is not, to be settled one at a 
       (73) did not wedge without it. Four connections side by side — rejected logins, `/quit` as
       a user name, safe-mode take and close, a cold Tab-completion describe, an idle session — wedged it within
       seconds without the wait and ran 1125 steps clean for 8 min with it.
+    - **A cancelled RoMON relay open is the same trigger.** With a 6.49.21 router as the RoMON agent, a relay open
+      over `/tool romon ssh` that is cancelled after the target answered leaves the agent's console inside the ssh
+      client's password prompt or the target's change-password nag. With the connection closed there, the whole
+      `RomonRelayTest.Relay_OpenAsync_CancelledPartWay_LeavesNothingBehind` (five rows, seven cancel points each)
+      wedged the agent within seven runs, with nothing else running. A cancel after `/tool romon ssh` is typed
+      therefore ends the relay before the connection closes (`RouterOsCliLogin.LeaveRelayAfterCancelAsync`): Ctrl-C
+      leaves a question and types nothing into it (the agent answers `Welcome back!` / `interrupted`), `/quit` leaves
+      a shell, and the agent's own `; /quit` ends its session, within 2 s. Its three `/tool romon ssh` rows (Telnet,
+      SSH, MAC-Telnet) then ran 25 times in a row clean.
+    - **A cancelled WinBox relay open leaves the 6.49 agent a session it never ends.** The test's two WinBox CLI rows,
+      run alone, leave `winbox` rows from the client's address in the agent's `/user/active` that were still there
+      15 minutes after the client process had ended (5 rows after 25 runs), and now and then a WinBox CLI relay that
+      gets `Login:` and never a shell. With them beside the `/tool romon ssh` rows, the agent still wedged on the
+      18th run.
     - **A second session's `Ctrl+X` while another holds Safe Mode** is asked
       *"Hijacking Safe Mode from someone - unroll/release/don't take it [u/r/d]:"* (7.24.4 asks *"… Unroll, release
       or abort [u/r]?"*). Enter declines on both (6.49.13 *Safe mode not taken*, 7.24.4 *Action aborted.*), and so do
