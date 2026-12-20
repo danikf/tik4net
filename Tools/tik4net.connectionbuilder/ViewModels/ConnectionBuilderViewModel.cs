@@ -4,6 +4,7 @@ using System.Security;
 using System.Text;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
+using tik4net.connectionbuilder.Services;
 
 namespace tik4net.connectionbuilder.ViewModels;
 
@@ -29,9 +30,16 @@ public sealed partial class ConnectionBuilderViewModel : ObservableObject
     // Set while fields are written from a string, or the string from the fields, so that neither echoes the other.
     private bool _syncing;
 
-    /// <summary>A form with the API transport chosen and nothing else.</summary>
+    /// <summary>A form with the API transport chosen and nothing else, testing over the real network.</summary>
     public ConnectionBuilderViewModel()
+        : this(new RouterProbe())
     {
+    }
+
+    /// <summary>A form with the API transport chosen and nothing else, testing through <paramref name="probe"/>.</summary>
+    public ConnectionBuilderViewModel(IRouterProbe probe)
+    {
+        _probe = probe;
         Password.PropertyChanged += OnPasswordChanged;
         RomonPassword.PropertyChanged += OnPasswordChanged;
         _selectedTransport = Transports.First(t => t.Value == TikConnectionType.Api);
@@ -211,7 +219,12 @@ public sealed partial class ConnectionBuilderViewModel : ObservableObject
         if (!_syncing && e.PropertyName != null && FormFields.Contains(e.PropertyName))
             Rebuild();
         if (e.PropertyName == nameof(ConnectionString))
+        {
             OnPropertyChanged(nameof(Output));
+            TestResult = null;      // it was about another string
+        }
+        if (e.PropertyName is nameof(Problem) or nameof(FieldErrors) or nameof(IsBusy))
+            TestConnectionCommand.NotifyCanExecuteChanged();
     }
 
     private void OnPasswordChanged(object? sender, PropertyChangedEventArgs e)
