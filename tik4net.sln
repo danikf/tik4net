@@ -65,6 +65,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "tik4net.samples", "samples\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "tik4net.analyzers", "tik4net.analyzers\tik4net.analyzers.csproj", "{D85150F7-388F-4616-8D76-7FCF94F60BB1}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "tik4net.connectionbuilder", "Tools\tik4net.connectionbuilder\tik4net.connectionbuilder.csproj", "{6EC59CAB-FBAC-49CE-8235-823B6522F572}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -219,6 +221,18 @@ Global
 		{D85150F7-388F-4616-8D76-7FCF94F60BB1}.Release|x86.Build.0 = Release|Any CPU
 		{D85150F7-388F-4616-8D76-7FCF94F60BB1}.Release|x64.ActiveCfg = Release|Any CPU
 		{D85150F7-388F-4616-8D76-7FCF94F60BB1}.Release|x64.Build.0 = Release|Any CPU
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572}.Debug|x86.Build.0 = Debug|Any CPU
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572}.Debug|x64.Build.0 = Debug|Any CPU
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572}.Release|x86.ActiveCfg = Release|Any CPU
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572}.Release|x86.Build.0 = Release|Any CPU
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572}.Release|x64.ActiveCfg = Release|Any CPU
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572}.Release|x64.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -229,6 +243,7 @@ Global
 		{0965A086-09CF-8D0E-BFEB-F965EAC7DAE5} = {59AD46AB-0B64-4C18-A048-F7180CA5A573}
 		{5D0F56B3-F60B-4124-B310-86F94249D8E0} = {0436FBF0-DA39-41EC-B052-255BCA0DC913}
 		{49A571E9-3B2A-4A86-8A0B-4C757285DA20} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
+		{6EC59CAB-FBAC-49CE-8235-823B6522F572} = {59AD46AB-0B64-4C18-A048-F7180CA5A573}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {FCA54826-7E08-45E5-A21A-430B08E23655}

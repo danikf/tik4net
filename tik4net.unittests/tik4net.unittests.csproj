@@ -28,13 +28,16 @@
   <ItemGroup Condition=" '$(TargetFramework)' == 'net48' ">
     <!-- ExecuteListWithDurationAsync / ExecuteListUntilDoneAsync are #if NET8_0_OR_GREATER in ApiCommand. -->
     <Compile Remove="Api\ApiAsyncStreamingTests.cs" />
-    <!-- tik4net.mcp is a net10.0 program. -->
+    <!-- tik4net.mcp and tik4net.connectionbuilder are net10.0 programs. -->
     <Compile Remove="Mcp\**" />
+    <Compile Remove="ConnectionBuilder\**" />
   </ItemGroup>
 
-  <!-- The MCP server's tools, run over FakeRouterServer (Mcp\MikroTikToolsTests). -->
+  <!-- The MCP server's tools, run over FakeRouterServer (Mcp\MikroTikToolsTests), and the connection-string builder
+       app's view models (ConnectionBuilder\), which need no window. -->
   <ItemGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
     <ProjectReference Include="..\Tools\tik4net.mcp\tik4net.mcp.csproj" />
+    <ProjectReference Include="..\Tools\tik4net.connectionbuilder\tik4net.connectionbuilder.csproj" />
   </ItemGroup>
 
   <!--

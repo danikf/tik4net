@@ -1,0 +1,180 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:tik4net.connectionbuilder.ViewModels"
+        x:Class="tik4net.connectionbuilder.MainWindow"
+        x:DataType="vm:ConnectionBuilderViewModel"
+        Title="tik4net connection string builder"
+        Icon="/Assets/tik4net-icon.png"
+        Width="760" Height="900" MinWidth="560" MinHeight="600">
+
+  <Window.Styles>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,14,0,4" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,12,0" />
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="Opacity" Value="0.7" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.error">
+      <Setter Property="Foreground" Value="#C42B1C" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Grid.form > :is(Control)">
+      <Setter Property="Margin" Value="0,3" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+    <!-- The output, always in view. -->
+    <Border DockPanel.Dock="Bottom" Padding="16,8,16,16" BorderThickness="0,1,0,0" BorderBrush="#40808080">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="section" Text="Connection string" Margin="0,4,0,0" />
+        <TextBox Text="{Binding ConnectionString}" TextWrapping="Wrap" AcceptsReturn="False" FontFamily="Consolas,Menlo,monospace"
+                 ToolTip.Tip="Edit or paste a connection string: the form follows it." />
+        <TextBlock Classes="error" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" />
+        <TextBlock Classes="error" Text="{Binding FieldErrors}" IsVisible="{Binding HasFieldErrors}" />
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0">
+          <TextBlock Classes="label" Text="Show as" />
+          <ComboBox Grid.Column="1" ItemsSource="{Binding OutputFormats}" SelectedItem="{Binding SelectedOutputFormat}" MinWidth="200" />
+          <Button Grid.Column="2" Content="Copy" Click="OnCopyClick" Margin="12,0,0,0" />
+        </Grid>
+        <TextBox Text="{Binding Output}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas,Menlo,monospace" MaxHeight="140" />
+      </StackPanel>
+    </Border>
+
+    <ScrollViewer>
+      <StackPanel Margin="16,4,16,8">
+
+        <!-- Transport -->
+        <TextBlock Classes="section" Text="Transport" />
+        <ComboBox ItemsSource="{Binding Transports}" SelectedItem="{Binding SelectedTransport}" MinWidth="260" />
+        <TextBlock Classes="hint" Text="{Binding TransportDescription}" Margin="0,4,0,0" />
+
+        <!-- Router -->
+        <TextBlock Classes="section" Text="Router" />
+        <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto">
+          <TextBlock Classes="label" Text="{Binding HostLabel}" />
+          <TextBox Grid.Column="1" Text="{Binding Host}" PlaceholderText="192.168.88.1" />
+          <TextBlock Grid.Row="1" Classes="label" Text="MAC address" IsVisible="{Binding ShowRouterMac}" />
+          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RouterMac}" PlaceholderText="AA:BB:CC:DD:EE:FF" IsVisible="{Binding ShowRouterMac}" />
+          <TextBlock Grid.Row="2" Classes="label" Text="Port" IsVisible="{Binding ShowPort}" />
+          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding PortText}" PlaceholderText="{Binding PortPlaceholder}" IsVisible="{Binding ShowPort}" />
+        </Grid>
+
+        <!-- Credentials -->
+        <TextBlock Classes="section" Text="Login" />
+        <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto">
+          <TextBlock Classes="label" Text="User" />
+          <TextBox Grid.Column="1" Text="{Binding User}" PlaceholderText="admin" />
+        </Grid>
+        <ContentControl Content="{Binding Password}" />
+
+        <!-- RoMON -->
+        <CheckBox Content="Through a RoMON agent" IsChecked="{Binding RomonEnabled}" IsVisible="{Binding CanRomon}" Margin="0,12,0,0" />
+        <StackPanel IsVisible="{Binding UseRomon}">
+          <TextBlock Classes="hint" Text="The connection logs in to the agent, which relays to the target named by its RoMON id above." />
+          <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto">
+            <TextBlock Classes="label" Text="Agent" />
+            <TextBox Grid.Column="1" Text="{Binding RomonHost}" PlaceholderText="host, IP, or MAC on a MAC-layer transport" />
+            <TextBlock Grid.Row="1" Classes="label" Text="Agent user" />
+            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RomonUser}" />
+            <TextBlock Grid.Row="2" Classes="label" Text="Agent port" />
+            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding RomonPortText}" PlaceholderText="{Binding PortPlaceholder}" />
+          </Grid>
+          <ContentControl Content="{Binding RomonPassword}" />
+        </StackPanel>
+
+        <!-- Security -->
+        <StackPanel IsVisible="{Binding ShowTls}">
+          <TextBlock Classes="section" Text="Certificate" />
+          <CheckBox Content="Accept a certificate that does not validate (self-signed)" IsChecked="{Binding AllowInvalidCertificate}" />
+          <Grid Classes="form" ColumnDefinitions="160,*">
+            <TextBlock Classes="label" Text="SHA-256 pin" />
+            <TextBox Grid.Column="1" Text="{Binding CertificateFingerprint}" PlaceholderText="64 hex digits" />
+          </Grid>
+        </StackPanel>
+        <StackPanel IsVisible="{Binding ShowSshHostKey}">
+          <TextBlock Classes="section" Text="SSH host key" />
+          <Grid Classes="form" ColumnDefinitions="160,*">
+            <TextBlock Classes="label" Text="Pin" />
+            <TextBox Grid.Column="1" Text="{Binding SshHostKeyFingerprint}" PlaceholderText="SHA256:…" />
+          </Grid>
+        </StackPanel>
+        <CheckBox Content="Allow the pre-6.43 WinBox login (unencrypted)" IsChecked="{Binding AllowLegacyWinboxLogin}"
+                  IsVisible="{Binding ShowLegacyWinboxLogin}" Margin="0,12,0,0" />
+
+        <!-- Advanced -->
+        <Expander Header="Advanced" Margin="0,16,0,0" HorizontalAlignment="Stretch">
+          <StackPanel>
+            <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+              <TextBlock Classes="label" Text="Connect timeout" />
+              <TextBox Grid.Column="1" Text="{Binding ConnectTimeoutText}" PlaceholderText="15 (seconds, 00:00:15 or infinite)" />
+              <TextBlock Grid.Row="1" Classes="label" Text="Receive timeout" />
+              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ReceiveTimeoutText}" PlaceholderText="30" />
+              <TextBlock Grid.Row="2" Classes="label" Text="Send timeout" />
+              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding SendTimeoutText}" PlaceholderText="as the transport sets it" />
+              <TextBlock Grid.Row="3" Classes="label" Text="Encoding" />
+              <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding Encodings}" SelectedItem="{Binding SelectedEncoding}" MinWidth="220" />
+              <TextBlock Grid.Row="4" Classes="label" Text="Debug trace" />
+              <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding DebugChoices}" SelectedItem="{Binding SelectedDebug}" MinWidth="220" />
+            </Grid>
+            <CheckBox Content="Check writes against the router's menu schema" IsChecked="{Binding ValidateWrites}" />
+            <CheckBox Content="Send no .tag with synchronous API commands" IsChecked="{Binding DontSendTag}" IsVisible="{Binding ShowSendTag}" />
+
+            <StackPanel IsVisible="{Binding ShowCliOptions}">
+              <TextBlock Classes="section" Text="Command line" />
+              <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto">
+                <TextBlock Classes="label" Text="Cancellation" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding CancellationModes}" SelectedItem="{Binding SelectedCancellationMode}" MinWidth="220" />
+                <TextBlock Grid.Row="1" Classes="label" Text="Rows per read" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding CliReadPageSizeText}" PlaceholderText="the transport's default; 0 for one command" />
+                <TextBlock Grid.Row="2" Classes="label" Text="Field separator" />
+                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                  <TextBox Text="{Binding CliFieldSeparator}" PlaceholderText="~^~ (default)" MinWidth="160" IsEnabled="{Binding !NoCliFieldSeparator}" />
+                  <CheckBox Content="None (as-value only)" IsChecked="{Binding NoCliFieldSeparator}" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding ShowCatalogCache}">
+              <TextBlock Classes="section" Text="Menu catalog cache" />
+              <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto">
+                <TextBlock Classes="label" Text="Directory" />
+                <TextBox Grid.Column="1" Text="{Binding CatalogCachePath}" PlaceholderText="tik4net under local application data (default)"
+                         IsEnabled="{Binding !NoCatalogCache}" />
+                <CheckBox Grid.Row="1" Grid.Column="1" Content="Keep nothing on disk" IsChecked="{Binding NoCatalogCache}" />
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </Expander>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+
+  <Window.DataTemplates>
+    <DataTemplate DataType="vm:PasswordViewModel">
+      <StackPanel>
+        <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto">
+          <TextBlock Classes="label" Text="Password from" />
+          <ComboBox Grid.Column="1" ItemsSource="{Binding $parent[Window].((vm:ConnectionBuilderViewModel)DataContext).PasswordSources}"
+                    SelectedItem="{Binding Source}" MinWidth="160" />
+          <TextBlock Grid.Row="1" Classes="label" Text="{Binding ValueLabel}" />
+          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Value}" PasswordChar="●" RevealPassword="{Binding !IsSecret}" />
+        </Grid>
+        <StackPanel IsVisible="{Binding IsDpapi}" Margin="160,0,0,0" Spacing="4">
+          <CheckBox Content="Any account on this machine can decrypt it" IsChecked="{Binding MachineScope}" />
+          <TextBlock Classes="hint" IsVisible="{Binding HasKeptDpapiBlob}"
+                     Text="The string's encrypted password is kept; type a password to replace it." />
+          <TextBlock Classes="hint"
+                     Text="Only this Windows account on this machine (or, with the box ticked, this machine) can decrypt it. For a service running as another account, run this tool as that account, or use env: or file:." />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+  </Window.DataTemplates>
+</Window>
