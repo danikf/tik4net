@@ -162,6 +162,73 @@ jobs:
             | `tik4net.testing` | `dotnet add package tik4net.testing --version ${{ steps.ver.outputs.VERSION }}` |
             | `tik4net.mcp` *(dev/debug helper tool)* | `dotnet tool install -g tik4net.mcp --version ${{ steps.ver.outputs.VERSION }}` |
 
+            ### Connection string builder
+            A desktop app that composes a connection string by clicking, finds routers by MNDP and tests the connection
+            ([wiki](https://github.com/danikf/tik4net/wiki/Connection-string-builder)). One self-contained file per platform,
+            no .NET needed — the `tik4net-connectionbuilder-*` assets below (they are added a few minutes after the release).
+
             ---
           files: |
             Build/*.nupkg
+
+  # The connection-string builder app, one self-contained file per platform, added to the release the job above made.
+  # A job of its own, after the packages are out: a failure here must not hold back a NuGet release.
+  app:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # Add the assets to the GitHub Release
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.x'
+
+      - name: Resolve version
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then v="${{ inputs.version }}"; else v="${GITHUB_REF_NAME#v}"; fi
+          echo "VERSION=$v" >> "$GITHUB_OUTPUT"
+          echo "ASM_VERSION=${v%%-*}" >> "$GITHUB_OUTPUT"
+
+      # Self-contained single files (no .NET on the user's machine), native libraries inside. Not trimmed and not
+      # Native AOT: the mapper and Avalonia's XAML loader use reflection. Cross-publishing the four RIDs from Linux is
+      # fine for a non-AOT app. Only the executable ships: the rest of the output is debug symbols and XML docs.
+      - name: Publish for Windows, Linux and macOS
+        run: |
+          set -e
+          mkdir -p dist
+          for rid in win-x64 linux-x64 osx-arm64 osx-x64; do
+            out="publish/$rid"
+            dotnet publish Tools/tik4net.connectionbuilder/tik4net.connectionbuilder.csproj \
+              -c Release -r "$rid" --self-contained -o "$out" -warnaserror \
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true \
+              -p:Version=${{ steps.ver.outputs.VERSION }} \
+              -p:AssemblyVersion=${{ steps.ver.outputs.ASM_VERSION }}.0 -p:FileVersion=${{ steps.ver.outputs.ASM_VERSION }}.0
+            name="tik4net-connectionbuilder-${{ steps.ver.outputs.VERSION }}-$rid"
+            if [ "$rid" = "win-x64" ]; then
+              (cd "$out" && zip -9 "../../dist/$name.zip" tik4net.connectionbuilder.exe)
+            else
+              chmod +x "$out/tik4net.connectionbuilder"
+              tar -czf "dist/$name.tar.gz" -C "$out" tik4net.connectionbuilder
+            fi
+          done
+          ls -l dist
+
+      - name: Upload as a workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: connectionbuilder-${{ steps.ver.outputs.VERSION }}
+          path: dist/*
+
+      # The release exists: the publish job made it. Only files are given, so its name and notes stay as they are.
+      - name: Add to the GitHub Release
+        if: ${{ github.event_name == 'push' }}
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: dist/*
