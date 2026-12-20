@@ -5,7 +5,7 @@
         x:DataType="vm:ConnectionBuilderViewModel"
         Title="tik4net connection string builder"
         Icon="/Assets/tik4net-icon.png"
-        Width="760" Height="900" MinWidth="560" MinHeight="600">
+        Width="820" Height="940" MinWidth="600" MinHeight="600">
 
   <Window.Styles>
     <Style Selector="TextBlock.section">
@@ -16,10 +16,17 @@
     <Style Selector="TextBlock.label">
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,0,12,0" />
+      <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="TextBlock.hint">
       <Setter Property="Opacity" Value="0.7" />
       <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.warning">
+      <Setter Property="Foreground" Value="#9D5D00" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="TextBlock.error">
       <Setter Property="Foreground" Value="#C42B1C" />
@@ -31,20 +38,25 @@
     <Style Selector="Grid.form > :is(Control)">
       <Setter Property="Margin" Value="0,3" />
     </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+    </Style>
   </Window.Styles>
 
   <DockPanel>
-    <!-- The output, always in view. -->
-    <Border DockPanel.Dock="Bottom" Padding="16,8,16,16" BorderThickness="0,1,0,0" BorderBrush="#40808080">
+    <!-- The result, always in view, set apart from the form by a tint. -->
+    <Border DockPanel.Dock="Bottom" Padding="16,8,16,16" BorderThickness="0,1,0,0" BorderBrush="#400078D4" Background="#140078D4">
       <StackPanel Spacing="6">
         <TextBlock Classes="section" Text="Connection string" Margin="0,4,0,0" />
         <TextBox Text="{Binding ConnectionString}" TextWrapping="Wrap" AcceptsReturn="False" FontFamily="Consolas,Menlo,monospace"
-                 ToolTip.Tip="Edit or paste a connection string: the form follows it." />
+                 ToolTip.Tip="The result. You can also edit or paste a connection string here: the form follows it." />
         <TextBlock Classes="error" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" />
         <TextBlock Classes="error" Text="{Binding FieldErrors}" IsVisible="{Binding HasFieldErrors}" />
         <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0">
           <TextBlock Classes="label" Text="Show as" />
-          <ComboBox Grid.Column="1" ItemsSource="{Binding OutputFormats}" SelectedItem="{Binding SelectedOutputFormat}" MinWidth="200" />
+          <ComboBox Grid.Column="1" ItemsSource="{Binding OutputFormats}" SelectedItem="{Binding SelectedOutputFormat}" MinWidth="200"
+                    ToolTip.Tip="The string as it is, or ready to paste into appsettings.json, App.config or C#." />
           <Button Grid.Column="2" Content="Copy" Click="OnCopyClick" Margin="12,0,0,0" />
         </Grid>
         <TextBox Text="{Binding Output}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas,Menlo,monospace" MaxHeight="140" />
@@ -62,47 +74,60 @@
       <StackPanel Margin="16,4,16,8">
 
         <!-- Transport -->
-        <TextBlock Classes="section" Text="Transport" />
-        <ComboBox ItemsSource="{Binding Transports}" SelectedItem="{Binding SelectedTransport}" MinWidth="260" />
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="section" Text="Transport" />
+          <Button Grid.Column="1" Content="Clear" Command="{Binding ClearCommand}" VerticalAlignment="Bottom"
+                  ToolTip.Tip="Empties the form: the API transport and nothing else." />
+        </Grid>
+        <ComboBox ItemsSource="{Binding Transports}" SelectedItem="{Binding SelectedTransport}" MinWidth="260"
+                  ToolTip.Tip="How tik4net talks to the router. The form shows only the options this transport uses." />
         <TextBlock Classes="hint" Text="{Binding TransportDescription}" Margin="0,4,0,0" />
 
         <!-- Router -->
         <TextBlock Classes="section" Text="Router" />
-        <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto">
+        <Grid Classes="form" ColumnDefinitions="210,*" RowDefinitions="Auto,Auto,Auto">
           <TextBlock Classes="label" Text="{Binding HostLabel}" />
-          <TextBox Grid.Column="1" Text="{Binding Host}" PlaceholderText="192.168.88.1" />
+          <TextBox Grid.Column="1" Text="{Binding Host}" PlaceholderText="192.168.88.1"
+                   ToolTip.Tip="The router's host name or IP address. Through a RoMON agent: the target's RoMON id (/tool romon print on the target)." />
           <TextBlock Grid.Row="1" Classes="label" Text="MAC address" IsVisible="{Binding ShowRouterMac}" />
-          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RouterMac}" PlaceholderText="AA:BB:CC:DD:EE:FF" IsVisible="{Binding ShowRouterMac}" />
+          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RouterMac}" PlaceholderText="AA:BB:CC:DD:EE:FF" IsVisible="{Binding ShowRouterMac}"
+                   ToolTip.Tip="The router's MAC address on this network segment. A MAC-layer transport needs it when the router has no IP address; with a host it is found by MNDP." />
           <TextBlock Grid.Row="2" Classes="label" Text="Port" IsVisible="{Binding ShowPort}" />
-          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding PortText}" PlaceholderText="{Binding PortPlaceholder}" IsVisible="{Binding ShowPort}" />
+          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding PortText}" PlaceholderText="{Binding PortPlaceholder}" IsVisible="{Binding ShowPort}"
+                   ToolTip.Tip="Only when the router's service listens on another port than the transport's default (/ip service)." />
         </Grid>
-        <StackPanel Orientation="Horizontal" Spacing="12" Margin="160,4,0,0">
-          <Button Content="Find routers on this network (MNDP)" Command="{Binding DiscoverCommand}" />
+        <StackPanel Orientation="Horizontal" Spacing="12" Margin="210,4,0,0">
+          <Button Content="Find routers on this network (MNDP)" Command="{Binding DiscoverCommand}"
+                  ToolTip.Tip="Listens 6 s for the MikroTik neighbour-discovery broadcast. It reaches only this network segment, and the router's discovery must be on for that interface." />
           <TextBlock Classes="hint" Text="{Binding DiscoveryStatus}" VerticalAlignment="Center" MaxWidth="380" />
         </StackPanel>
         <ListBox ItemsSource="{Binding Routers}" SelectedItem="{Binding SelectedRouter}" IsVisible="{Binding HasRouters}"
-                 Margin="160,6,0,0" MaxHeight="180" FontFamily="Consolas,Menlo,monospace"
+                 Margin="210,6,0,0" MaxHeight="180" FontFamily="Consolas,Menlo,monospace"
                  ToolTip.Tip="Pick a router: its address and MAC fill the form." />
 
         <!-- Credentials -->
         <TextBlock Classes="section" Text="Login" />
-        <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto">
+        <Grid Classes="form" ColumnDefinitions="210,*">
           <TextBlock Classes="label" Text="User" />
-          <TextBox Grid.Column="1" Text="{Binding User}" PlaceholderText="admin" />
+          <TextBox Grid.Column="1" Text="{Binding User}" PlaceholderText="admin" ToolTip.Tip="The RouterOS user (/user)." />
         </Grid>
         <ContentControl Content="{Binding Password}" />
 
         <!-- RoMON -->
-        <CheckBox Content="Through a RoMON agent" IsChecked="{Binding RomonEnabled}" IsVisible="{Binding CanRomon}" Margin="0,12,0,0" />
+        <CheckBox Content="Through a RoMON agent" IsChecked="{Binding RomonEnabled}" IsEnabled="{Binding CanRomon}" Margin="0,12,0,0"
+                  ToolTip.Tip="RoMON reaches a router you have no IP route to, through a neighbouring MikroTik (the agent) that relays the session." />
+        <TextBlock Classes="hint" Text="{Binding RomonUnavailableHint}" IsVisible="{Binding !CanRomon}" Margin="28,0,0,0" />
         <StackPanel IsVisible="{Binding UseRomon}">
           <TextBlock Classes="hint" Text="The connection logs in to the agent, which relays to the target named by its RoMON id above." />
-          <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto">
+          <Grid Classes="form" ColumnDefinitions="210,*" RowDefinitions="Auto,Auto,Auto">
             <TextBlock Classes="label" Text="Agent" />
-            <TextBox Grid.Column="1" Text="{Binding RomonHost}" PlaceholderText="host, IP, or MAC on a MAC-layer transport" />
+            <TextBox Grid.Column="1" Text="{Binding RomonHost}" PlaceholderText="host, IP, or MAC on a MAC-layer transport"
+                     ToolTip.Tip="The router you connect to directly, which relays to the target." />
             <TextBlock Grid.Row="1" Classes="label" Text="Agent user" />
-            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RomonUser}" />
+            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RomonUser}" ToolTip.Tip="The user on the agent; the target's user is the one above." />
             <TextBlock Grid.Row="2" Classes="label" Text="Agent port" />
-            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding RomonPortText}" PlaceholderText="{Binding PortPlaceholder}" />
+            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding RomonPortText}" PlaceholderText="{Binding PortPlaceholder}"
+                     ToolTip.Tip="The agent's port, when not the transport's default." />
           </Grid>
           <ContentControl Content="{Binding RomonPassword}" />
         </StackPanel>
@@ -110,62 +135,89 @@
         <!-- Security -->
         <StackPanel IsVisible="{Binding ShowTls}">
           <TextBlock Classes="section" Text="Certificate" />
-          <CheckBox Content="Accept a certificate that does not validate (self-signed)" IsChecked="{Binding AllowInvalidCertificate}" />
-          <Grid Classes="form" ColumnDefinitions="160,*">
+          <CheckBox Content="Accept a certificate that does not validate (self-signed)" IsChecked="{Binding AllowInvalidCertificate}"
+                    ToolTip.Tip="The connection is still encrypted, but anyone in the path could pose as the router. Pin the fingerprint instead where you can." />
+          <Grid Classes="form" ColumnDefinitions="210,*">
             <TextBlock Classes="label" Text="SHA-256 pin" />
-            <TextBox Grid.Column="1" Text="{Binding CertificateFingerprint}" PlaceholderText="64 hex digits" />
+            <TextBox Grid.Column="1" Text="{Binding CertificateFingerprint}" PlaceholderText="64 hex digits, as /certificate print shows 'fingerprint'"
+                     ToolTip.Tip="The connection opens only to the certificate with this SHA-256 fingerprint, a self-signed one included." />
           </Grid>
         </StackPanel>
         <StackPanel IsVisible="{Binding ShowSshHostKey}">
           <TextBlock Classes="section" Text="SSH host key" />
-          <Grid Classes="form" ColumnDefinitions="160,*">
+          <Grid Classes="form" ColumnDefinitions="210,*">
             <TextBlock Classes="label" Text="Pin" />
-            <TextBox Grid.Column="1" Text="{Binding SshHostKeyFingerprint}" PlaceholderText="SHA256:…" />
+            <TextBox Grid.Column="1" Text="{Binding SshHostKeyFingerprint}" PlaceholderText="SHA256:… as /ip ssh print shows 'host-key-fingerprint'"
+                     ToolTip.Tip="The connection opens only to the router with this host key. Without a pin, any host key is accepted." />
           </Grid>
         </StackPanel>
         <CheckBox Content="Allow the pre-6.43 WinBox login (unencrypted)" IsChecked="{Binding AllowLegacyWinboxLogin}"
-                  IsVisible="{Binding ShowLegacyWinboxLogin}" Margin="0,12,0,0" />
+                  IsVisible="{Binding ShowLegacyWinboxLogin}" Margin="0,12,0,0"
+                  ToolTip.Tip="RouterOS before 6.43 logs in to WinBox with MD5 over an unencrypted session. Only for such routers." />
 
         <!-- Advanced -->
         <Expander Header="Advanced" Margin="0,16,0,0" HorizontalAlignment="Stretch">
           <StackPanel>
-            <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+            <Grid Classes="form" ColumnDefinitions="210,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
               <TextBlock Classes="label" Text="Connect timeout" />
-              <TextBox Grid.Column="1" Text="{Binding ConnectTimeoutText}" PlaceholderText="15 (seconds, 00:00:15 or infinite)" />
-              <TextBlock Grid.Row="1" Classes="label" Text="Receive timeout" />
-              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ReceiveTimeoutText}" PlaceholderText="30" />
-              <TextBlock Grid.Row="2" Classes="label" Text="Send timeout" />
-              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding SendTimeoutText}" PlaceholderText="as the transport sets it" />
-              <TextBlock Grid.Row="3" Classes="label" Text="Encoding" />
-              <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding Encodings}" SelectedItem="{Binding SelectedEncoding}" MinWidth="220" />
-              <TextBlock Grid.Row="4" Classes="label" Text="Debug trace" />
-              <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding DebugChoices}" SelectedItem="{Binding SelectedDebug}" MinWidth="220" />
+              <TextBox Grid.Column="1" Text="{Binding ConnectTimeoutText}" PlaceholderText="15 s (default)" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Classes="hint"
+                         Text="How long the connection and the login may take. Seconds (15, 2.5), a TimeSpan (00:00:15) or infinite." />
+              <TextBlock Grid.Row="2" Classes="label" Text="Receive timeout" />
+              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ReceiveTimeoutText}" PlaceholderText="30 s (default)" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Classes="hint"
+                         Text="How long one reply may take before the read fails. Raise it for slow commands over a slow link." />
+              <TextBlock Grid.Row="4" Classes="label" Text="Send timeout" />
+              <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding SendTimeoutText}" PlaceholderText="the transport's default" />
+              <TextBlock Grid.Row="5" Grid.Column="1" Classes="hint" Text="How long one write to the network may take." />
+              <TextBlock Grid.Row="6" Classes="label" Text="Encoding" />
+              <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding Encodings}" SelectedItem="{Binding SelectedEncoding}" MinWidth="220" />
+              <TextBlock Grid.Row="7" Grid.Column="1" Classes="hint"
+                         Text="How text in commands and replies is encoded. RouterOS keeps bytes: choose what your names and comments were written in." />
+              <TextBlock Grid.Row="8" Classes="label" Text="Debug trace" />
+              <ComboBox Grid.Row="8" Grid.Column="1" ItemsSource="{Binding DebugChoices}" SelectedItem="{Binding SelectedDebug}" MinWidth="220" />
+              <TextBlock Grid.Row="9" Grid.Column="1" Classes="hint"
+                         Text="Writes every word sent and received to the debug output (System.Diagnostics.Debug)." />
             </Grid>
-            <CheckBox Content="Check writes against the router's menu schema" IsChecked="{Binding ValidateWrites}" />
-            <CheckBox Content="Send no .tag with synchronous API commands" IsChecked="{Binding DontSendTag}" IsVisible="{Binding ShowSendTag}" />
+            <CheckBox Content="Check writes against the router's menu schema" IsChecked="{Binding ValidateWrites}" Margin="0,8,0,0" />
+            <TextBlock Classes="hint" Margin="28,0,0,0"
+                       Text="Before a write, asks the router (once per menu) which fields it takes, and refuses an unknown or read-only field with a clear message instead of the router's own error." />
+            <StackPanel IsVisible="{Binding ShowSendTag}">
+              <CheckBox Content="Send no .tag with synchronous API commands" IsChecked="{Binding DontSendTag}" Margin="0,8,0,0" />
+              <TextBlock Classes="hint" Margin="28,0,0,0"
+                         Text="The API tags each command so that its replies can be matched. Turn it off only for a router or proxy that mishandles tags." />
+            </StackPanel>
 
             <StackPanel IsVisible="{Binding ShowCliOptions}">
               <TextBlock Classes="section" Text="Command line" />
-              <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto">
+              <Grid Classes="form" ColumnDefinitions="210,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
                 <TextBlock Classes="label" Text="Cancellation" />
                 <ComboBox Grid.Column="1" ItemsSource="{Binding CancellationModes}" SelectedItem="{Binding SelectedCancellationMode}" MinWidth="220" />
-                <TextBlock Grid.Row="1" Classes="label" Text="Rows per read" />
-                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding CliReadPageSizeText}" PlaceholderText="the transport's default; 0 for one command" />
-                <TextBlock Grid.Row="2" Classes="label" Text="Field separator" />
-                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="hint"
+                           Text="What cancelling a running command does. Cooperative interrupts a read with Ctrl-C and keeps the connection usable; AbandonAndClose returns at once and closes the connection." />
+                <TextBlock Grid.Row="2" Classes="label" Text="Rows per read" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding CliReadPageSizeText}" PlaceholderText="the transport's default" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Classes="hint"
+                           Text="Reads are fetched in slices of this many rows; 0 reads with one command. The MAC-layer terminals default to 100, because a large single read loses rows there; the others to 0." />
+                <TextBlock Grid.Row="4" Classes="label" Text="Field separator" />
+                <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Spacing="12">
                   <TextBox Text="{Binding CliFieldSeparator}" PlaceholderText="~^~ (default)" MinWidth="160" IsEnabled="{Binding !NoCliFieldSeparator}" />
                   <CheckBox Content="None (as-value only)" IsChecked="{Binding NoCliFieldSeparator}" />
                 </StackPanel>
+                <TextBlock Grid.Row="5" Grid.Column="1" Classes="hint"
+                           Text="Separates the fields of a read on RouterOS 7. Pick characters no value of yours contains; as-value only cannot carry ';' inside a value." />
               </Grid>
             </StackPanel>
 
             <StackPanel IsVisible="{Binding ShowCatalogCache}">
               <TextBlock Classes="section" Text="Menu catalog cache" />
-              <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto">
+              <Grid Classes="form" ColumnDefinitions="210,*" RowDefinitions="Auto,Auto,Auto">
                 <TextBlock Classes="label" Text="Directory" />
                 <TextBox Grid.Column="1" Text="{Binding CatalogCachePath}" PlaceholderText="tik4net under local application data (default)"
                          IsEnabled="{Binding !NoCatalogCache}" />
                 <CheckBox Grid.Row="1" Grid.Column="1" Content="Keep nothing on disk" IsChecked="{Binding NoCatalogCache}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Classes="hint"
+                           Text="Where the transport keeps what it learns about the router's menus (the WinBox catalog, the command-line grammar), so that the next connection need not ask again. Nothing secret is stored." />
               </Grid>
             </StackPanel>
           </StackPanel>
@@ -176,22 +228,41 @@
 
   <Window.DataTemplates>
     <DataTemplate DataType="vm:PasswordViewModel">
-      <StackPanel>
-        <Grid Classes="form" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto">
-          <TextBlock Classes="label" Text="Password from" />
-          <ComboBox Grid.Column="1" ItemsSource="{Binding $parent[Window].((vm:ConnectionBuilderViewModel)DataContext).PasswordSources}"
-                    SelectedItem="{Binding Source}" MinWidth="160" />
-          <TextBlock Grid.Row="1" Classes="label" Text="{Binding ValueLabel}" />
-          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Value}" PasswordChar="●" RevealPassword="{Binding !IsSecret}" />
+      <Grid Classes="form" ColumnDefinitions="210,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+        <TextBlock Classes="label" Text="Password from" />
+        <ComboBox Grid.Column="1" ItemsSource="{Binding $parent[Window].((vm:ConnectionBuilderViewModel)DataContext).PasswordSources}"
+                  SelectedItem="{Binding Source}" MinWidth="160" ToolTip.Tip="{Binding SourceHint}" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Classes="hint" Text="{Binding SourceHint}" />
+
+        <TextBlock Grid.Row="2" Classes="label" Text="{Binding ValueLabel}" />
+        <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,Auto,Auto">
+          <TextBox Text="{Binding Value}" PasswordChar="●" RevealPassword="{Binding ShowValue}" PlaceholderText="{Binding ValuePlaceholder}" />
+          <Button Grid.Column="1" Classes="icon" Margin="6,0,0,0" Command="{Binding ToggleRevealCommand}" IsVisible="{Binding IsSecret}"
+                  ToolTip.Tip="Show or hide the password. A dpapi: password read from a string is decrypted for it, on this machine and as this account.">
+            <PathIcon Width="18" Height="18"
+                      Data="M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5M12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9Z" />
+          </Button>
+          <Button Grid.Column="2" Classes="icon" Margin="6,0,0,0" Content="…" IsVisible="{Binding IsEnvironment}"
+                  ToolTip.Tip="Pick one of the environment variables set here.">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <ListBox ItemsSource="{Binding EnvironmentVariables}" SelectedItem="{Binding PickedVariable}" MaxHeight="320" MinWidth="260" />
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <Button Grid.Column="2" Classes="icon" Margin="6,0,0,0" Content="…" IsVisible="{Binding IsFile}" Click="OnPickFileClick"
+                  ToolTip.Tip="Pick the file." />
         </Grid>
-        <StackPanel IsVisible="{Binding IsDpapi}" Margin="160,0,0,0" Spacing="4">
-          <CheckBox Content="Any account on this machine can decrypt it" IsChecked="{Binding MachineScope}" />
+
+        <CheckBox Grid.Row="3" Grid.Column="1" Content="Any account on this machine can decrypt it" IsChecked="{Binding MachineScope}"
+                  IsVisible="{Binding IsDpapi}"
+                  ToolTip.Tip="Off: only this Windows account on this machine. On: any account on this machine — it then protects only against the configuration leaving the machine." />
+        <StackPanel Grid.Row="4" Grid.Column="1" Spacing="2">
           <TextBlock Classes="hint" IsVisible="{Binding HasKeptDpapiBlob}"
-                     Text="The string's encrypted password is kept; type a password to replace it." />
-          <TextBlock Classes="hint"
-                     Text="Only this Windows account on this machine (or, with the box ticked, this machine) can decrypt it. For a service running as another account, run this tool as that account, or use env: or file:." />
+                     Text="The string's encrypted password is kept; type a password to replace it, or use the eye to decrypt it." />
+          <TextBlock Classes="warning" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" />
         </StackPanel>
-      </StackPanel>
+      </Grid>
     </DataTemplate>
   </Window.DataTemplates>
 </Window>

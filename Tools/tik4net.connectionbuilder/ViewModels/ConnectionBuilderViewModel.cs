@@ -207,6 +207,28 @@ public sealed partial class ConnectionBuilderViewModel : ObservableObject
     public bool UseRomon => RomonEnabled && CanRomon;
     /// <summary>What the host field asks for.</summary>
     public string HostLabel => UseRomon ? "Target's RoMON id" : "Host";
+    /// <summary>Why the RoMON choice is greyed out, or <c>null</c> when the transport can relay.</summary>
+    public string? RomonUnavailableHint => CanRomon ? null
+        : "Only the command-line and WinBox transports (Telnet, SSH, MAC-Telnet, WinBox CLI, WinBox native and their MAC "
+          + "forms) can reach a router through a RoMON agent; the API and REST cannot.";
+
+    /// <summary>Empties the form: the API transport and nothing else, as it opened.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void Clear()
+    {
+        Load(string.Empty);
+        Password.Clear();
+        RomonPassword.Clear();
+        _syncing = true;
+        try { SelectedTransport = Transports.First(t => t.Value == TikConnectionType.Api); }
+        finally { _syncing = false; }
+        Routers.Clear();
+        SelectedRouter = null;
+        DiscoveryStatus = null;
+        OnPropertyChanged(nameof(HasRouters));
+        Rebuild();
+        TestResult = null;
+    }
 
     // ── Keeping the two sides in step ────────────────────────────────────
 
