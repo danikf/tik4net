@@ -50,7 +50,7 @@ namespace tik4net.integrationtests
                 Assert.Inconclusive("the router's answer does not depend on the transport: the API leg asks it");
 
             string tag = "t4n" + Guid.NewGuid().ToString("N").Substring(0, 8);
-            string vlan = Connection.CreateCommandAndParameters("/interface/vlan/add", "name", tag + "v", "interface", "ether2",
+            string vlan = Connection.CreateCommandAndParameters("/interface/vlan/add", "name", tag + "v", "interface", TestConstants.Interface,
                 "vlan-id", "3977", "disabled", "yes").ExecuteScalar();
             string bridge = Connection.CreateCommandAndParameters("/interface/bridge/add", "name", tag + "b").ExecuteScalar();
             string port = Connection.CreateCommandAndParameters("/interface/bridge/port/add", "bridge", tag + "b", "interface", tag + "v",
