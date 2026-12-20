@@ -201,6 +201,51 @@ namespace tik4net.unittests.ConnectionBuilder
         }
 
         [TestMethod]
+        public void EditingTheFormThrowsNothing_NotEvenACaughtException()
+        {
+            // The form validates after every change; an exception thrown and caught there stops a debugger that breaks on
+            // thrown exceptions at every keystroke. Counted on this thread only: other tests run alongside.
+            int thread = Environment.CurrentManagedThreadId;
+            var thrown = new System.Collections.Generic.List<string>();
+            void OnThrown(object sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e)
+            {
+                if (Environment.CurrentManagedThreadId == thread)
+                    lock (thrown) thrown.Add(e.Exception.GetType().Name + ": " + e.Exception.Message);
+            }
+
+            AppDomain.CurrentDomain.FirstChanceException += OnThrown;
+            try
+            {
+                var vm = Form();                                  // empty: no user, no host
+                vm.Host = "r";
+                vm.User = "u";
+                vm.PortText = "eighty";                           // not a number
+                vm.PortText = "";
+                vm.ConnectTimeoutText = "0";
+                vm.SelectedTransport = vm.Transports.First(t => t.Value == TikConnectionType.ApiSsl);
+                vm.CertificateFingerprint = "abc";                // not a pin
+                vm.SelectedTransport = vm.Transports.First(t => t.Value == TikConnectionType.Ssh);
+                vm.SshHostKeyFingerprint = "SHA256:abc";          // not a pin
+                vm.RomonEnabled = true;                           // host "r" is no RoMON id, no agent user yet
+                vm.RomonHost = "192.0.2.9";
+                vm.Host = "AA:BB:CC:DD:EE:01";
+                vm.RomonUser = "a";
+                vm.SelectedTransport = vm.Transports.First(t => t.Value == TikConnectionType.MacTelnet);
+                vm.RomonEnabled = false;
+                vm.RouterMac = "not-a-mac";
+                vm.Host = "";
+                vm.User = "";
+                Assert.IsNotNull(vm.Problem, "the last state is still a problem, reported without an exception");
+            }
+            finally
+            {
+                AppDomain.CurrentDomain.FirstChanceException -= OnThrown;
+            }
+
+            CollectionAssert.AreEqual(Array.Empty<string>(), thrown, string.Join(Environment.NewLine, thrown));
+        }
+
+        [TestMethod]
         public void TheOutputFollowsTheString()
         {
             var vm = Form();

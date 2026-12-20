@@ -23,13 +23,22 @@ namespace tik4net.Connection
         internal static string NormalizeCertificate(string text, string optionName)
         {
             Guard.ArgumentNotNull(text, nameof(text));
-            string hex = text.Trim().Replace(":", string.Empty);
-            if (hex.Length != 64 || !IsHex(hex))
-                throw new ArgumentException(string.Format(CultureInfo.InvariantCulture,
-                    "{0} must be the SHA-256 of the router's certificate: 64 hex digits, colons optional, as "
-                    + "/certificate print shows 'fingerprint'. '{1}' is not.", optionName, text), optionName);
-            return hex.ToLowerInvariant();
+            return TryNormalizeCertificate(text)
+                ?? throw new ArgumentException(CertificateProblem(text, optionName), optionName);
         }
+
+        /// <summary><see cref="NormalizeCertificate"/>, or <c>null</c> when <paramref name="text"/> is not a pin.</summary>
+        internal static string? TryNormalizeCertificate(string text)
+        {
+            string hex = text.Trim().Replace(":", string.Empty);
+            return hex.Length == 64 && IsHex(hex) ? hex.ToLowerInvariant() : null;
+        }
+
+        /// <summary>Why <paramref name="text"/> is not a certificate pin.</summary>
+        internal static string CertificateProblem(string text, string optionName)
+            => string.Format(CultureInfo.InvariantCulture,
+                "{0} must be the SHA-256 of the router's certificate: 64 hex digits, colons optional, as "
+                + "/certificate print shows 'fingerprint'. '{1}' is not.", optionName, text);
 
         /// <summary>
         /// An SSH host-key pin as <c>SHA256:</c> plus unpadded base64 of the 32-byte digest, the form <c>ssh-keygen -lf</c>
@@ -40,18 +49,36 @@ namespace tik4net.Connection
         internal static string NormalizeSshHostKey(string text, string optionName)
         {
             Guard.ArgumentNotNull(text, nameof(text));
+            return TryNormalizeSshHostKey(text)
+                ?? throw new ArgumentException(SshHostKeyProblem(text, optionName), optionName);
+        }
+
+        /// <summary><see cref="NormalizeSshHostKey"/>, or <c>null</c> when <paramref name="text"/> is not a pin. Throws
+        /// nothing, not even internally: 32 bytes are exactly 43 unpadded base64 characters, checked before decoding.</summary>
+        internal static string? TryNormalizeSshHostKey(string text)
+        {
             string b64 = text.Trim();
             if (b64.StartsWith(SshPrefix, StringComparison.OrdinalIgnoreCase))
                 b64 = b64.Substring(SshPrefix.Length);
             b64 = b64.TrimEnd('=');
-            byte[]? digest = null;
-            try { digest = Convert.FromBase64String(b64 + new string('=', (4 - b64.Length % 4) % 4)); }
-            catch (FormatException) { /* reported below */ }
-            if (digest == null || digest.Length != 32)
-                throw new ArgumentException(string.Format(CultureInfo.InvariantCulture,
-                    "{0} must be the SHA-256 of the router's SSH host key, as 'SHA256:' and base64, the form ssh-keygen -lf "
-                    + "and /ip ssh print ('host-key-fingerprint') show. '{1}' is not.", optionName, text), optionName);
+            if (b64.Length != 43 || !IsBase64(b64))
+                return null;
+            byte[] digest = Convert.FromBase64String(b64 + "=");
             return SshPrefix + Convert.ToBase64String(digest).TrimEnd('=');
+        }
+
+        /// <summary>Why <paramref name="text"/> is not an SSH host-key pin.</summary>
+        internal static string SshHostKeyProblem(string text, string optionName)
+            => string.Format(CultureInfo.InvariantCulture,
+                "{0} must be the SHA-256 of the router's SSH host key, as 'SHA256:' and base64, the form ssh-keygen -lf "
+                + "and /ip ssh print ('host-key-fingerprint') show. '{1}' is not.", optionName, text);
+
+        private static bool IsBase64(string s)
+        {
+            foreach (char c in s)
+                if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/'))
+                    return false;
+            return true;
         }
 
         /// <summary>The SHA-256 of the certificate's DER encoding, lowercase hex: what <see cref="NormalizeCertificate"/> compares against.</summary>

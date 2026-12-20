@@ -342,18 +342,10 @@ public sealed partial class ConnectionBuilderViewModel : ObservableObject
         Problem = ValidationProblem(builder);
     }
 
+    // TryValidate, not Validate: this runs after every change, and a thrown-and-caught exception per keystroke stops a
+    // debugger set to break on thrown exceptions.
     private static string? ValidationProblem(TikConnectionStringBuilder builder)
-    {
-        try
-        {
-            builder.Validate();
-            return null;
-        }
-        catch (ArgumentException ex)
-        {
-            return MessageOf(ex);
-        }
-    }
+        => builder.TryValidate(out string? problem) ? null : problem;
 
     // The message without .NET's " (Parameter 'connectionString')": the reader knows which string is meant.
     private static string MessageOf(ArgumentException ex)

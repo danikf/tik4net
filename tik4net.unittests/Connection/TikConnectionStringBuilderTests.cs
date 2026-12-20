@@ -147,11 +147,28 @@ namespace tik4net.unittests.Connection
         [DataRow("host=r;routerMac=AA:BB:CC:DD:EE:FF;user=u;romon.host=a;romon.user=a", "routerMac")]
         [DataRow("host=r;user=u;certificateFingerprint=abc", "certificateFingerprint")]
         [DataRow("host=r;user=u;sshHostKeyFingerprint=SHA256:abc", "sshHostKeyFingerprint")]
-        public void ValidateRefusesWhatTheSetupRefuses(string connectionString, string named)
+        [DataRow("host=;user=u", "host")]
+        [DataRow("host=r;routerMac=not-a-mac;user=u", "routerMac")]
+        [DataRow("host=r;user=u;romon.host=a;romon.user=a", "RoMON id")]
+        public void ValidateRefusesWhatTheSetupRefuses_AndTryValidateSaysTheSame(string connectionString, string named)
         {
             var builder = new TikConnectionStringBuilder(connectionString);   // each key is readable on its own
             var ex = Assert.ThrowsException<ArgumentException>(() => builder.Validate());
             StringAssert.Contains(ex.Message, named);
+
+            Assert.IsFalse(builder.TryValidate(out string problem));
+            StringAssert.StartsWith(ex.Message, problem!);
+            var fromString = Assert.ThrowsException<ArgumentException>(() => TikConnectionSetup.FromConnectionString(connectionString));
+            Assert.AreEqual(ex.Message, fromString.Message, "the setup refuses it in the same words");
+        }
+
+        [TestMethod]
+        public void TryValidateAcceptsWhatValidateAccepts()
+        {
+            var builder = EveryKey();
+            builder.Validate();
+            Assert.IsTrue(builder.TryValidate(out string problem));
+            Assert.IsNull(problem);
         }
 
         [DataTestMethod]

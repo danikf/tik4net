@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using tik4net.Connection;
+using tik4net.WireTextFormats;
 
 namespace tik4net
 {
@@ -183,7 +185,24 @@ namespace tik4net
         /// <remarks>Whether the keys fit the transport (a MAC for an IP transport, a RoMON agent for one that cannot
         /// relay) is checked when the connection is created, as for any setup.</remarks>
         /// <exception cref="ArgumentException">The first thing that would make the string refused.</exception>
-        public void Validate() => ToSetupInternal(_values, TikPasswordSources.All, readPasswords: false);
+        public void Validate()
+        {
+            if (ProblemOf(_values) is string problem)
+                throw new ArgumentException(problem, "connectionString");
+        }
+
+        /// <summary>
+        /// <see cref="Validate"/> without the exception — for a form that checks after every change. Nothing is thrown,
+        /// not even internally, so a debugger that breaks on thrown exceptions stays quiet.
+        /// </summary>
+        /// <param name="problem">The first thing that would make the string refused, as <see cref="Validate"/> words it;
+        /// <c>null</c> when there is none.</param>
+        /// <returns><c>true</c> when the keys make a connection.</returns>
+        public bool TryValidate([MaybeNullWhen(true)] out string problem)
+        {
+            problem = ProblemOf(_values);
+            return problem == null;
+        }
 
         /// <summary>The keys as a connection string, a password written as itself shown as <c>***</c> — safe to log. A
         /// reference (<c>env:</c>, <c>file:</c>, <c>dpapi:</c>) is shown, being no secret of its own.</summary>
@@ -316,19 +335,61 @@ namespace tik4net
         // ── The keys as a setup ───────────────────────────────────────────────
 
         /// <summary>
+        /// The first thing that makes <paramref name="values"/> no connection, or <c>null</c>: every check the setup's
+        /// constructors and setters would make, in the order they would make it, so that what passes here constructs
+        /// without an exception. Throws nothing.
+        /// </summary>
+        internal static string? ProblemOf(Dictionary<string, object> values)
+        {
+            string? Take(string key) => values.TryGetValue(key, out object? v) ? (string)v : null;
+            string? host = Take("host");
+            string? mac = Take("routerMac");
+            string? romonHost = Take("romon.host");
+
+            if (Take("user") == null)
+                return "The connection string has no 'user'.";
+            if (host?.Length == 0 || mac?.Length == 0 || romonHost?.Length == 0)
+                return $"'{(host?.Length == 0 ? "host" : mac?.Length == 0 ? "routerMac" : "romon.host")}' is empty: leave the key out instead.";
+            if (romonHost != null && mac != null)
+                return "'routerMac' is not used through a RoMON agent: the MAC-layer session goes to the agent, so give the "
+                    + "agent's MAC as 'romon.host'.";
+            if (romonHost != null && host == null)
+                return "A RoMON connection string names the target's RoMON id as 'host'.";
+            if (romonHost != null && !TikMacText.TryParse(host!, out _))
+                return $"'host' is the target's RoMON id through an agent: '{host}' is not a MAC address. The expected form is \"AA:BB:CC:DD:EE:FF\".";
+            if (host == null && mac == null)
+                return "The connection string names neither 'host' nor 'routerMac'.";
+            if (mac != null && !TikMacText.TryParse(mac, out _))
+                return $"'routerMac': '{mac}' is not a MAC address. The expected form is \"AA:BB:CC:DD:EE:FF\".";
+            if (Take("certificateFingerprint") is string pin && pin.Length > 0 && TikFingerprint.TryNormalizeCertificate(pin) == null)
+                return "'certificateFingerprint': " + TikFingerprint.CertificateProblem(pin, nameof(TikConnectionSetup.CertificateFingerprint));
+            if (Take("sshHostKeyFingerprint") is string sshPin && sshPin.Length > 0 && TikFingerprint.TryNormalizeSshHostKey(sshPin) == null)
+                return "'sshHostKeyFingerprint': " + TikFingerprint.SshHostKeyProblem(sshPin, nameof(TikConnectionSetup.SshHostKeyFingerprint));
+            if (romonHost != null && Take("romon.user") == null)
+                return "A RoMON connection string needs 'romon.user'.";
+            if (romonHost == null && (values.ContainsKey("romon.user") || values.ContainsKey("romon.password") || values.ContainsKey("romon.port")))
+                return "The RoMON keys need 'romon.host', the agent.";
+            return null;
+        }
+
+        /// <summary>
         /// The setup <paramref name="values"/> describe — <see cref="TikConnectionSetup.FromConnectionString(string)"/>'s
-        /// second half, and <see cref="Validate"/> with <paramref name="readPasswords"/> off (the passwords then empty).
+        /// second half. <see cref="ProblemOf"/> first, so that a string that is no connection says why in one message and
+        /// nothing below throws for a reason it already knows.
         /// </summary>
         internal static TikConnectionSetup ToSetupInternal(Dictionary<string, object> values, TikPasswordSources sources,
             bool readPasswords)
         {
+            if (ProblemOf(values) is string problem)
+                throw new ArgumentException(problem, "connectionString");
+
             T? Take<T>(string key) where T : class => values.TryGetValue(key, out object? v) ? (T)v : null;
             T? TakeValue<T>(string key) where T : struct => values.TryGetValue(key, out object? v) ? (T)v : (T?)null;
             string ReadPassword(string key) => Take<string>(key) is string text && readPasswords
                 ? TikPassword.ResolveInternal(text, sources, key, "connectionString", credentialEntry: false)
                 : string.Empty;
 
-            string user = Take<string>("user") ?? throw new ArgumentException("The connection string has no 'user'.", "connectionString");
+            string user = Take<string>("user")!;
             var setup = new TikConnectionSetup(ReadAddress(Take<string>("host"), Take<string>("routerMac"), Take<string>("romon.host")),
                 user, ReadPassword("password"), passwordRead: true);
 
@@ -339,8 +400,8 @@ namespace tik4net
             if (TakeValue<TimeSpan>("sendTimeout") is TimeSpan send) setup.SendTimeout = send;
             if (Take<Encoding>("encoding") is Encoding encoding) setup.Encoding = encoding;
             if (TakeValue<bool>("allowInvalidCertificate") is bool allowInvalid) setup.AllowInvalidCertificate = allowInvalid;
-            WithKeyNamed("certificateFingerprint", () => setup.CertificateFingerprint = EmptyIsNull(Take<string>("certificateFingerprint")));
-            WithKeyNamed("sshHostKeyFingerprint", () => setup.SshHostKeyFingerprint = EmptyIsNull(Take<string>("sshHostKeyFingerprint")));
+            setup.CertificateFingerprint = EmptyIsNull(Take<string>("certificateFingerprint"));
+            setup.SshHostKeyFingerprint = EmptyIsNull(Take<string>("sshHostKeyFingerprint"));
             if (TakeValue<bool>("allowLegacyWinboxLogin") is bool legacy) setup.AllowLegacyWinboxLogin = legacy;
             if (TakeValue<TikCancellationMode>("cancellationMode") is TikCancellationMode mode) setup.CancellationMode = mode;
             setup.CliReadPageSize = TakeValue<int>("cliReadPageSize");
@@ -352,43 +413,23 @@ namespace tik4net
 
             if (Take<string>("romon.host") is string romonHost)
             {
-                setup.RomonAgentSetup = new TikRomonAgentSetup(romonHost,
-                    Take<string>("romon.user") ?? throw new ArgumentException("A RoMON connection string needs 'romon.user'.", "connectionString"),
-                    ReadPassword("romon.password"), passwordRead: true);
+                setup.RomonAgentSetup = new TikRomonAgentSetup(romonHost, Take<string>("romon.user")!, ReadPassword("romon.password"),
+                    passwordRead: true);
                 setup.RomonAgentSetup.Port = TakeValue<int>("romon.port");
             }
-            else if (values.ContainsKey("romon.user") || values.ContainsKey("romon.password") || values.ContainsKey("romon.port"))
-                throw new ArgumentException("The RoMON keys need 'romon.host', the agent.", "connectionString");
             return setup;
         }
 
+        // ProblemOf has checked every combination and form, so nothing here throws.
         private static TikRouterAddress ReadAddress(string? host, string? mac, string? romonHost)
         {
-            if (romonHost != null && mac != null)
-                throw new ArgumentException("'routerMac' is not used through a RoMON agent: the MAC-layer session goes to "
-                    + "the agent, so give the agent's MAC as 'romon.host'.", "connectionString");
             if (romonHost != null)
-                return TikRouterAddress.FromRomonId(host ?? throw new ArgumentException(
-                    "A RoMON connection string names the target's RoMON id as 'host'.", "connectionString"));
+                return TikRouterAddress.FromRomonId(host!);
             if (host != null && mac != null)
                 return TikRouterAddress.FromHostAndMac(host, mac);
-            if (host != null)
-                return TikRouterAddress.FromHost(host);
-            if (mac != null)
-                return TikRouterAddress.FromMac(mac);
-            throw new ArgumentException("The connection string names neither 'host' nor 'routerMac'.", "connectionString");
+            return host != null ? TikRouterAddress.FromHost(host) : TikRouterAddress.FromMac(mac!);
         }
 
         private static string? EmptyIsNull(string? v) => string.IsNullOrEmpty(v) ? null : v;
-
-        // The setter checks the value's form and names the option; the string's reader names the key as written.
-        private static void WithKeyNamed(string key, Action apply)
-        {
-            try { apply(); }
-            catch (ArgumentException ex)
-            {
-                throw new ArgumentException($"'{key}': {ex.Message}", "connectionString", ex);
-            }
-        }
     }
 }
