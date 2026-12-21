@@ -66,6 +66,14 @@ namespace tik4net.MacTelnet
         private readonly AsyncSignal           _rxSignal = new AsyncSignal();
         private readonly TikBackgroundLoop _pump = new TikBackgroundLoop();
         private volatile Exception? _pumpFault;
+        // Whether the console stands at a shell prompt: set once the login reached it, cleared while a RoMON relay is
+        // being entered. TryCloseSession types /quit only then.
+        private volatile bool _atShell;
+
+        /// <summary>Whether the console stands at a shell prompt (see <see cref="TryCloseSession"/>); settable for a test
+        /// that starts from a logged-in terminal.</summary>
+        internal bool AtShell { get => _atShell; set => _atShell = value; }
+
         // The router sent PktEnd: it has ended the session (see TryCloseSession).
         private volatile bool     _routerEnded;
         // _routerEnded as the console's last write found it: an end after that write is the answer's (PumpRead).
@@ -136,6 +144,7 @@ namespace tik4net.MacTelnet
                 BaseConnect(host, ClientType);
                 Authenticate(user, pass);       // EC-SRP5 auth (sync, in base class)
                 WaitForPromptSync();
+                _atShell = true;
                 DrainSync(RouterOsCliLogin.PostLoginDrainMs);
                 StartPump();                    // from here on nothing else may receive on this socket
             }, ct);
@@ -152,6 +161,8 @@ namespace tik4net.MacTelnet
         /// <returns>The agent's own RoMON id.</returns>
         internal async Task<string> EnterRomonAsync(RomonRelayTarget target, CancellationToken ct)
         {
+            // A relay that fails part-way is left by RomonSshLoginAsync itself, and the agent's '; /quit' ends the session.
+            _atShell = false;
             string agentRomonId = await RouterOsCliLogin.RomonSshLoginAsync(
                 target.RomonId, target.User, target.Password,
                 useTerminalFlags: true,
@@ -159,6 +170,7 @@ namespace tik4net.MacTelnet
                 sendLine: (line, c) => RelaySendAsync(_encoding.GetBytes(line + CliTerminalText.Enter), c),
                 sendBytes: RelaySendAsync,
                 ct: ct).ConfigureAwait(false);
+            _atShell = true;   // the target's
 
             // The target repaints its prompt after the login just as a direct login does; let it land before
             // the first command resets the buffer.
@@ -269,6 +281,14 @@ namespace tik4net.MacTelnet
         /// <c>PktEnd</c> — at most <see cref="RouterOsCliLogin.SafeModeQuitWaitMs"/> — before ending the session itself.</remarks>
         internal void TryCloseSession(bool answerSafeModeQuestion = false)
         {
+            if (!_atShell)
+            {
+                // Nothing typed into a login screen or the console's start-up: a RouterOS 6.49 console closed there stops
+                // serving new sessions (findings-routeros-6.md, problem 10).
+                StopPump();
+                try { Send(PktEnd, null); } catch { /* ignore */ }
+                return;
+            }
             if (answerSafeModeQuestion && _pump.IsRunning)
             {
                 try { SendTerminalBytes(_encoding.GetBytes(RouterOsCliLogin.QuitKeys(true, CliTerminalText.Enter))); } catch { /* ignore */ }

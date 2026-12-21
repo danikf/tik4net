@@ -83,6 +83,14 @@ namespace tik4net.Cli
         /// <summary>The target's RoMON id once <see cref="EnterRomonAsync"/> has relayed this terminal; null for a direct session.</summary>
         internal string? RomonTarget { get; set; }
 
+        /// <summary>
+        /// Whether the console stands at a shell prompt: set once the login reached it, cleared while a RoMON relay is
+        /// being entered. <see cref="EndSession"/> types <c>/quit</c> only then — before it, the keys would land in a
+        /// <c>Login:</c> or password prompt or the console's start-up, and a RouterOS 6.49 console closed there stops
+        /// serving new sessions (findings-routeros-6.md, problem 10).
+        /// </summary>
+        internal bool AtShell { get; set; }
+
         // ── Login helpers ─────────────────────────────────────────────────────
 
         /// <summary>
@@ -92,6 +100,8 @@ namespace tik4net.Cli
         /// <returns>The agent's own RoMON id.</returns>
         internal async Task<string> EnterRomonAsync(RomonRelayTarget target, CancellationToken ct)
         {
+            // A relay that fails part-way is left by RomonSshLoginAsync itself, and the agent's '; /quit' ends the session.
+            AtShell = false;
             string agentRomonId = await RouterOsCliLogin.RomonSshLoginAsync(
                 target.RomonId, target.User, target.Password,
                 useTerminalFlags: true,
@@ -99,6 +109,7 @@ namespace tik4net.Cli
                 sendLine: SendLineAsync,
                 sendBytes: SendBytesAsync,
                 ct: ct).ConfigureAwait(false);
+            AtShell = true;   // the target's
 
             // The target repaints its prompt after the login just as a direct login does (CliConsole.DrainAsync).
             await Terminal.DrainAsync(RouterOsCliLogin.PostLoginDrainMs, ct).ConfigureAwait(false);
@@ -291,6 +302,7 @@ namespace tik4net.Cli
         /// </remarks>
         internal void EndSession(bool answerSafeModeQuestion)
         {
+            if (!AtShell) return;   // nothing typed into a login prompt or the console's start-up (AtShell)
             try
             {
                 byte[] keys = _encoding.GetBytes(RouterOsCliLogin.QuitKeys(answerSafeModeQuestion, _enter));

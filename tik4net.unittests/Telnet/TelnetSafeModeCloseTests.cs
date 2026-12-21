@@ -27,6 +27,7 @@ namespace tik4net.unittests.Telnet
         {
             var client = new TelnetClient(Encoding.ASCII, CliClientTimeouts.Fixed(5000, connectMs: 2000, sendMs: 5000));
             client.Connect(IPAddress.Loopback.ToString(), ((IPEndPoint)listener.LocalEndpoint).Port);
+            client.AtShell = true;   // a session the login has taken to its prompt
             return client;
         }
 

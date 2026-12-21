@@ -69,8 +69,10 @@ namespace tik4net.unittests.Cli
             public void Write(byte[] bytes) => WriteAsync(bytes, CancellationToken.None).GetAwaiter().GetResult();
         }
 
+        // A session the login has taken to its prompt.
         private static CliPtySession Session(ICliByteStream stream, string enter = "\r", CliInboundFilter filter = null)
-            => new CliPtySession(stream, Encoding.ASCII, () => ReceiveTimeoutMs, "SSH", "ssh.pty", enter, _ => { }, filter);
+            => new CliPtySession(stream, Encoding.ASCII, () => ReceiveTimeoutMs, "SSH", "ssh.pty", enter, _ => { }, filter)
+               { AtShell = true };
 
         [TestMethod]
         public void AClosedAndDrainedCarrier_EndsTheRead()
@@ -269,6 +271,20 @@ namespace tik4net.unittests.Cli
             Assert.AreEqual("/quit\r", Encoding.ASCII.GetString(stream.Writes.SelectMany(w => w).ToArray()));
             Assert.IsTrue(stream.HasData, "a plain close read what the router sent");
             Assert.IsTrue(sw.ElapsedMilliseconds < 1000, sw.ElapsedMilliseconds + " ms");
+        }
+
+        // A login that never reached the prompt — cancelled, refused, timed out — leaves the console at Login:, a password
+        // prompt or its start-up. /quit typed there is read as a login name, and a RouterOS 6.49 console closed in that
+        // state stops serving new sessions (findings-routeros-6.md, problem 10).
+        [TestMethod]
+        public void ACloseBeforeTheLoginReachedThePrompt_TypesNothing()
+        {
+            var stream = new ScriptedByteStream(new[] { "Login: " });
+            var session = new CliPtySession(stream, Encoding.ASCII, () => ReceiveTimeoutMs, "Telnet", "telnet.sock", "\r\n", _ => { });
+
+            session.EndSession(answerSafeModeQuestion: false);
+
+            Assert.AreEqual(0, stream.Writes.Count, "nothing may be typed into a console the login has not taken to its prompt");
         }
     }
 }

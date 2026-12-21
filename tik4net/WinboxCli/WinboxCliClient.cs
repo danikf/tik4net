@@ -73,6 +73,15 @@ namespace tik4net.WinboxCli
 
         private int _sessionId = -1;
 
+        // Whether the terminal reached its shell prompt (WaitForPromptSync). TryCloseSession types /quit only then: before
+        // it the keys land in the console's start-up or login screen, read as a login name - and a RouterOS 6.49 console
+        // closed there stops serving new sessions (findings-routeros-6.md, problem 10).
+        private volatile bool _atShell;
+
+        /// <summary>Whether the terminal reached its shell prompt (see <see cref="TryCloseSession"/>); settable for a test
+        /// that starts from a logged-in terminal.</summary>
+        internal bool AtShell { get => _atShell; set => _atShell = value; }
+
         /// <summary>
         /// Running total of terminal-output bytes received on this session — the value RouterOS expects in the
         /// mepty <see cref="WinboxM2Protocol.Mepty.Key.Counter"/> field, which is a cumulative
@@ -177,7 +186,7 @@ namespace tik4net.WinboxCli
         /// end.</remarks>
         internal void TryCloseSession(bool answerSafeModeQuestion = false)
         {
-            if (_sessionId < 0) return;
+            if (_sessionId < 0 || !_atShell) return;
             try { SendInput(_encoding.GetBytes(RouterOsCliLogin.QuitKeys(answerSafeModeQuestion, Cli.CliTerminalText.Enter))); } catch { return; }
             if (!answerSafeModeQuestion) return;
             try { WaitForRouterToEndSession(); }
@@ -428,7 +437,7 @@ namespace tik4net.WinboxCli
                         continue;
                     case CliLoginScreen.Step.Refused:     throw screen.Refusal(_transportName);
                     case CliLoginScreen.Step.NagPersists: throw CliLoginScreen.NagPersisted(_transportName);
-                    case CliLoginScreen.Step.Prompt:      return;
+                    case CliLoginScreen.Step.Prompt:      _atShell = true; return;
                 }
             }
 
