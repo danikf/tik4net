@@ -118,6 +118,20 @@ namespace tik4net.integrationtests
                 var stopwatch = Stopwatch.StartNew();
                 int compared = 0, roundTrip = 0, repeat = 0, cross = 0, tracker = 0, errors = 0, unpaired = 0, withRows = 0;
                 var crossFields = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                // Rows left out of a comparison, by path and by what they were paired against: a row compared with
+                // nothing hides whatever disagreement it carries, so the count alone is not enough.
+                var unpairedPaths = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                IEnumerable<(object, object)> PairCounted(TikEntityMetadata m, List<object> left, List<object> right, string against)
+                {
+                    int before = unpaired;
+                    var pairs = Pair(m, left, right, ref unpaired).ToList();
+                    if (unpaired > before)
+                    {
+                        string key = m.EntityPath + " (against " + against + ")";
+                        unpairedPaths[key] = (unpairedPaths.TryGetValue(key, out int n) ? n : 0) + unpaired - before;
+                    }
+                    return pairs;
+                }
                 report.AppendLine();
                 report.AppendLine($"## {transport}");
                 Progress("== " + transport);
@@ -199,7 +213,7 @@ namespace tik4net.integrationtests
                             connection = null;
                         }
                         else
-                            foreach (var (a, b) in Pair(metadata, first.Rows, second.Rows, ref unpaired))
+                            foreach (var (a, b) in PairCounted(metadata, first.Rows, second.Rows, "its second load"))
                                 foreach (var p in writable)
                                 {
                                     string va = p.GetEntityValue(a), vb = p.GetEntityValue(b);
@@ -212,7 +226,7 @@ namespace tik4net.integrationtests
 
                         // (c) cross — against the API
                         if (transport != TikConnectionType.Api && apiRows[type].Error == null)
-                            foreach (var (a, r) in Pair(metadata, first.Rows, apiRows[type].Rows, ref unpaired))
+                            foreach (var (a, r) in PairCounted(metadata, first.Rows, apiRows[type].Rows, "the API"))
                                 foreach (var p in writable)
                                 {
                                     string vt = p.GetEntityValue(a), va = p.GetEntityValue(r);
@@ -238,6 +252,8 @@ namespace tik4net.integrationtests
                 report.AppendLine("# " + line);
                 foreach (var kv in crossFields)
                     report.AppendLine($"#   cross field {kv.Key} x{kv.Value}");
+                foreach (var kv in unpairedPaths)
+                    report.AppendLine($"#   unpaired {kv.Key} x{kv.Value}");
                 Console.WriteLine(line);
             }
 
