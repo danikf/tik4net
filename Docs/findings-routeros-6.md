@@ -476,11 +476,21 @@ Each is a statement of what is measured and what is not, to be settled one at a 
       leaves a question and types nothing into it (the agent answers `Welcome back!` / `interrupted`), `/quit` leaves
       a shell, and the agent's own `; /quit` ends its session, within 2 s. Its three `/tool romon ssh` rows (Telnet,
       SSH, MAC-Telnet) then ran 25 times in a row clean.
-    - **A cancelled WinBox relay open leaves the 6.49 agent a session it never ends.** The test's two WinBox CLI rows,
-      run alone, leave `winbox` rows from the client's address in the agent's `/user/active` that were still there
-      15 minutes after the client process had ended (5 rows after 25 runs), and now and then a WinBox CLI relay that
-      gets `Login:` and never a shell. With them beside the `/tool romon ssh` rows, the agent still wedged on the
-      18th run.
+    - **`/quit` goes only into a console at its prompt.** A login that never reached the prompt — cancelled, refused,
+      timed out — leaves the console at `Login:`, a password prompt or its start-up, where `/quit` is read as a login
+      name. Every terminal close therefore types `/quit` only once the login has reached the shell
+      (`CliPtySession.AtShell`, `MacTelnetUdpClient.AtShell`, `WinboxCliClient.AtShell`); before it the carrier is
+      released with nothing typed.
+    - **A WinBox CLI terminal is not left between its open and its prompt.** A cancel that lands once the terminal is
+      asked for lets it reach its prompt, within 3 s, and the close then ends it with `/quit`
+      (`WinboxCliClient.LoginAsync`). A terminal abandoned in between is ended by nothing: through a 6.49.21 agent, the
+      next terminal the 7.21.5 target opened answered `Login:` instead of its shell, and so did every one after it for
+      minutes, and the agent kept `winbox` rows in `/user/active` 15 minutes after the client process had ended (5
+      after 25 runs of the test's two WinBox CLI rows). With the wait, 25 runs gave no `Login:` and no such row, and
+      the whole test ran 25 times against the 6.49.21 agent without wedging it.
+    - **Back-to-back cancelled WinBox relays fill the 6.49 agent's slots.** Run back to back, every sixth run of the
+      test's WinBox CLI rows has the agent refuse the final WinBox-over-MAC login: the dead links of the cancelled
+      relays hold its 100 WinBox slots until it reaps them ([findings-romon.md](findings-romon.md) §5).
     - **A second session's `Ctrl+X` while another holds Safe Mode** is asked
       *"Hijacking Safe Mode from someone - unroll/release/don't take it [u/r/d]:"* (7.24.4 asks *"… Unroll, release
       or abort [u/r]?"*). Enter declines on both (6.49.13 *Safe mode not taken*, 7.24.4 *Action aborted.*), and so do

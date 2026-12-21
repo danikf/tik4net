@@ -88,6 +88,7 @@ namespace tik4net.Telnet
                 sendLine: _pty.SendLineAsync,
                 sendBytes: _pty.SendBytesAsync,
                 ct: ct).ConfigureAwait(false);
+            _pty.AtShell = true;
 
             // RouterOS performs a VT100 cursor-probe / redraw right after login and emits the shell
             // prompt a *second* time. LoginAsync returns on the first prompt; if we don't consume the
@@ -103,6 +104,10 @@ namespace tik4net.Telnet
         /// <returns>The agent's own RoMON id.</returns>
         internal Task<string> EnterRomonAsync(RomonRelayTarget target, CancellationToken ct)
             => _pty.EnterRomonAsync(target, ct);
+
+        /// <summary>Whether the console stands at a shell prompt (<see cref="CliPtySession.AtShell"/>); settable for a test
+        /// that starts from a logged-in terminal.</summary>
+        internal bool AtShell { get => _pty.AtShell; set => _pty.AtShell = value; }
 
         // ── Close / Dispose ───────────────────────────────────────────────────
 

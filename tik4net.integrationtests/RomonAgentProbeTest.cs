@@ -236,6 +236,113 @@ namespace tik4net.integrationtests
         }
 
         /// <summary>
+        /// A WinBox relay open whose connection to the agent closes part-way: which step, closed under it, leaves the
+        /// AGENT a <c>winbox</c> session that outlives the connection? Closes after the agent login, right after the
+        /// link request is sent, once the link is answered, and once the link answered a first request (the whole
+        /// channel open), three times each, and counts the agent's <c>winbox</c> rows 5 s after each close. Run with
+        /// <c>-Router chr2</c> for a RouterOS 6 agent. Writes nothing; the sessions it leaves are the finding.
+        /// </summary>
+        [TestMethod]
+        public void Probe_Romon_WinboxRelay_ClosedPartWay_AgentSessions()
+        {
+            if (Environment.GetEnvironmentVariable("TIK4NET_ROMON_PROBE") != "1")
+                Assert.Inconclusive("Set TIK4NET_ROMON_PROBE=1.");
+            string host = LabConfig.Get("host"), user = LabConfig.Get("user"), pass = LabConfig.Get("pass") ?? "";
+            var relayTarget = new tik4net.Cli.RomonRelayTarget(LabConfig.Get("romonTargetId"),
+                LabConfig.Get("romonTargetUser"), LabConfig.Get("romonTargetPass") ?? "");
+            byte[] ConnectRequest(WinboxM2Session a) => M2.Request(new WinboxHandler(2), 2001, a.NextReqIdField(),
+                M2.BoolSys(6, true), M2.StringUser(8, relayTarget.Password), M2.StringUser(7, relayTarget.User),
+                M2.RawUser(4, ParseMac(relayTarget.RomonId)));
+            using (var agentApi = new TikConnectionSetup(host, user, pass).Create(TikConnectionType.Api))
+            {
+                int AgentWinbox() => agentApi.CreateCommand("/user/active/print").ExecuteList()
+                    .Count(r => r.GetResponseFieldOrDefault("via", "") == "winbox");
+                var phases = new (string Label, Action<WinboxM2Session> Run)[]
+                {
+                    ("after the agent login", a => a.Open(host, 8291, user, pass, 5000, 5000)),
+                    ("link request sent, no answer read", a =>
+                    {
+                        a.Open(host, 8291, user, pass, 5000, 5000);
+                        a.Send(ConnectRequest(a));
+                    }),
+                    ("link request answered", a =>
+                    {
+                        a.Open(host, 8291, user, pass, 5000, 5000);
+                        byte[] r = a.SendReceive(ConnectRequest(a), 10000);
+                        Log("    link answer: status=0x" + M2.ParseSysStatus(r).ToString("X"));
+                    }),
+                    ("whole channel open", a =>
+                        new WinboxRomonChannel(a, relayTarget).Open(host, 8291, user, pass, 5000, 5000)),
+                };
+                foreach (var (label, run) in phases)
+                    for (int i = 0; i < 3; i++)
+                    {
+                        int before = AgentWinbox();
+                        var agent = new WinboxM2Session();
+                        try { run(agent); }
+                        catch (Exception ex) { Log($"{label}: threw {ex.GetType().Name}: {ex.Message}"); }
+                        int open = AgentWinbox();
+                        agent.Dispose();
+                        System.Threading.Thread.Sleep(5000);
+                        Log($"{label} #{i + 1}: agent winbox sessions before {before}, open {open}, 5 s after close {AgentWinbox()}");
+                    }
+            }
+        }
+
+        /// <summary>
+        /// A WinBox CLI relay open cancelled at points 50 ms apart across a whole open: after which cancel point does the
+        /// AGENT keep a <c>winbox</c> session the closed connection no longer has? Two cancels per point, the agent's
+        /// <c>winbox</c> rows counted 5 s after each. Run with <c>-Router chr2</c> for a RouterOS 6 agent.
+        /// </summary>
+        [TestMethod]
+        public async System.Threading.Tasks.Task Probe_Romon_WinboxCliRelay_CancelSweep_AgentSessions()
+        {
+            if (Environment.GetEnvironmentVariable("TIK4NET_ROMON_PROBE") != "1")
+                Assert.Inconclusive("Set TIK4NET_ROMON_PROBE=1.");
+            string host = LabConfig.Get("host"), user = LabConfig.Get("user"), pass = LabConfig.Get("pass") ?? "";
+            var setup = new TikConnectionSetup(TikRouterAddress.FromRomonId(LabConfig.Get("romonTargetId")),
+                LabConfig.Get("romonTargetUser"), LabConfig.Get("romonTargetPass") ?? "")
+            {
+                RomonAgentSetup = new TikRomonAgentSetup(TikRouterAddress.FromHost(host), user, pass),
+            };
+            using (var agentApi = new TikConnectionSetup(host, user, pass).Create(TikConnectionType.Api))
+            {
+                int AgentWinbox() => agentApi.CreateCommand("/user/active/print").ExecuteList()
+                    .Count(r => r.GetResponseFieldOrDefault("via", "") == "winbox");
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                using (await setup.CreateAsync(TikConnectionType.WinboxCli)) { }
+                Log($"full open {watch.ElapsedMilliseconds} ms");
+                System.Threading.Thread.Sleep(5000);
+                // TIK4NET_SWEEP_GAP_MS: the wait after each cancel before the count (default 5000; 0 = back to back, as
+                // RomonRelayTest cancels).
+                int gapMs = int.TryParse(Environment.GetEnvironmentVariable("TIK4NET_SWEEP_GAP_MS"), out int g) ? g : 5000;
+                for (int delay = 50; delay <= 1300; delay += 50)
+                    for (int i = 0; i < 2; i++)
+                    {
+                        int before = AgentWinbox();
+                        string outcome;
+                        using (var cts = new System.Threading.CancellationTokenSource(delay))
+                        {
+                            watch.Restart();
+                            try
+                            {
+                                using (await setup.CreateAsync(TikConnectionType.WinboxCli, cts.Token)) { }
+                                outcome = "opened in " + watch.ElapsedMilliseconds + " ms";
+                            }
+                            catch (OperationCanceledException) { outcome = "cancelled after " + watch.ElapsedMilliseconds + " ms"; }
+                            catch (Exception ex) { outcome = ex.GetType().Name + ": " + ex.Message; }
+                        }
+                        System.Threading.Thread.Sleep(gapMs);
+                        int after = AgentWinbox();
+                        Log($"cancel at {delay} ms #{i + 1}: {outcome}; agent winbox sessions {before} -> {after}"
+                            + (after > before ? "  <-- LEFT" : ""));
+                    }
+                System.Threading.Thread.Sleep(10000);
+                Log($"10 s after the last cancel: agent winbox sessions {AgentWinbox()}");
+            }
+        }
+
+        /// <summary>
         /// The generic M2 commands that end an object — remove (<c>0xFE0006</c>) and unsubscribe (<c>0xFE0013</c>) —
         /// sent for the link to the msg-proxy and to the link's own addresses, each on a fresh link: does any of them end
         /// the agent's session on the target at once? Counts the target's relayed WinBox sessions 5 s after the close.

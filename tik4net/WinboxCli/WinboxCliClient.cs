@@ -73,6 +73,19 @@ namespace tik4net.WinboxCli
 
         private int _sessionId = -1;
 
+        // Whether the terminal reached its shell prompt (WaitForPromptSync). TryCloseSession types /quit only then: before
+        // it the keys land in the console's start-up or login screen, read as a login name - and a RouterOS 6.49 console
+        // closed there stops serving new sessions (findings-routeros-6.md, problem 10).
+        private volatile bool _atShell;
+
+        // How long a cancel that lands once the terminal is asked for waits for its prompt before the carrier is closed
+        // under it (LoginAsync). The prompt follows the open within ~0.1-0.3 s on the lab routers, through a RoMON agent too.
+        private const int TerminalCancelGraceMs = 3000;
+
+        /// <summary>Whether the terminal reached its shell prompt (see <see cref="TryCloseSession"/>); settable for a test
+        /// that starts from a logged-in terminal.</summary>
+        internal bool AtShell { get => _atShell; set => _atShell = value; }
+
         /// <summary>
         /// Running total of terminal-output bytes received on this session — the value RouterOS expects in the
         /// mepty <see cref="WinboxM2Protocol.Mepty.Key.Counter"/> field, which is a cumulative
@@ -136,30 +149,55 @@ namespace tik4net.WinboxCli
             return Task.Run(async () =>
             {
                 // Everything up to the prompt is synchronous down to the socket, and a step of it can wait seconds: a
-                // RoMON agent holding its WinBox sessions refuses until it reaps them. A cancel closes the carrier under
-                // it, which ends whichever wait it is in, and the failure that follows is reported as the cancel.
+                // RoMON agent holding its WinBox sessions refuses until it reaps them. Until the terminal is asked for, a
+                // cancel closes the carrier under it, which ends whichever wait it is in, and the failure that follows is
+                // reported as the cancel.
                 using (ct.CanBeCanceled ? ct.Register(_session.Dispose) : default(CancellationTokenRegistration))
                 {
                     try
                     {
                         _session.Open(host, port, user, pass, _loginTimeoutMs, ReceiveTimeoutMs, _sendTimeoutMs);
-
-                        // Open one mepty terminal and keep it for the whole connection. The password is supplied
-                        // here (not via a Login:/Password: prompt) — auth already happened at the M2 layer, so the
-                        // session starts directly at the RouterOS shell (or the change-password nag). The login
-                        // size hint stays at 80x25, the size measured to work (RouterOS rejects oversized values with
-                        // an error response carrying no SESSION_ID); the real width comes from the VT100 cursor-probe
-                        // answered by the wide _vt100 below.
-                        _sessionId = OpenTerminalSession(terminalPassword ?? pass, "vt102", 80, 25);
-                        SendTerminalReady(_sessionId);
-
-                        WaitForPromptSync();
                     }
                     catch (Exception ex) when (ct.IsCancellationRequested && !(ex is OperationCanceledException))
                     {
                         throw new OperationCanceledException("The open was cancelled.", ex, ct);
                     }
                 }
+                ct.ThrowIfCancellationRequested();
+
+                // From the terminal's open on, a cancel lets the console reach its prompt — within TerminalCancelGraceMs,
+                // after which the carrier is closed under it as before — and is reported after it, so the close can end
+                // the console with /quit. A terminal left between its open and its prompt is not ended by anything: the
+                // next terminal the same target opened answered 'Login:' instead of its shell (RoMON relay, 7.21.5
+                // target, RomonRelayTest's cancelled WinBox CLI opens).
+                Timer? grace = null;
+                try
+                {
+                    using (ct.CanBeCanceled
+                               ? ct.Register(() => grace = new Timer(_ => _session.Dispose(), null, TerminalCancelGraceMs, Timeout.Infinite))
+                               : default(CancellationTokenRegistration))
+                    {
+                        try
+                        {
+                            // Open one mepty terminal and keep it for the whole connection. The password is supplied
+                            // here (not via a Login:/Password: prompt) — auth already happened at the M2 layer, so the
+                            // session starts directly at the RouterOS shell (or the change-password nag). The login
+                            // size hint stays at 80x25, the size measured to work (RouterOS rejects oversized values with
+                            // an error response carrying no SESSION_ID); the real width comes from the VT100 cursor-probe
+                            // answered by the wide _vt100 below.
+                            _sessionId = OpenTerminalSession(terminalPassword ?? pass, "vt102", 80, 25);
+                            SendTerminalReady(_sessionId);
+
+                            WaitForPromptSync();
+                        }
+                        catch (Exception ex) when (ct.IsCancellationRequested && !(ex is OperationCanceledException))
+                        {
+                            throw new OperationCanceledException("The open was cancelled.", ex, ct);
+                        }
+                    }
+                }
+                finally { grace?.Dispose(); }
+                ct.ThrowIfCancellationRequested();   // at the prompt now: the open's close ends the console with /quit
                 await Terminal.DrainAsync(RouterOsCliLogin.PostLoginDrainMs, ct).ConfigureAwait(false);
 
                 // From here the terminal is idle between commands, and a RouterOS terminal is written to
@@ -190,7 +228,7 @@ namespace tik4net.WinboxCli
         /// end.</remarks>
         internal void TryCloseSession(bool answerSafeModeQuestion = false)
         {
-            if (_sessionId < 0) return;
+            if (_sessionId < 0 || !_atShell) return;
             try { SendInput(_encoding.GetBytes(RouterOsCliLogin.QuitKeys(answerSafeModeQuestion, Cli.CliTerminalText.Enter))); } catch { return; }
             if (!answerSafeModeQuestion) return;
             try { WaitForRouterToEndSession(); }
@@ -441,7 +479,7 @@ namespace tik4net.WinboxCli
                         continue;
                     case CliLoginScreen.Step.Refused:     throw screen.Refusal(_transportName);
                     case CliLoginScreen.Step.NagPersists: throw CliLoginScreen.NagPersisted(_transportName);
-                    case CliLoginScreen.Step.Prompt:      return;
+                    case CliLoginScreen.Step.Prompt:      _atShell = true; return;
                 }
             }
 

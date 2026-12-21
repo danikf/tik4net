@@ -31,6 +31,7 @@ namespace tik4net.unittests.WinboxCli
             private readonly Queue<byte[]> _toDeliver = new Queue<byte[]>();
             private readonly Queue<string> _afterCtrlC;
             internal int CtrlCs;
+            internal readonly List<string> Typed = new List<string>();
 
             internal ScreenChannel(string first, params string[] afterEachCtrlC)
             {
@@ -56,6 +57,7 @@ namespace tik4net.unittests.WinboxCli
             public void Send(byte[] m2)
             {
                 byte[] keys = M2Message.ParseUserBytes(m2, WinboxM2Protocol.Mepty.Key.Input);
+                if (keys != null) Typed.Add(Encoding.UTF8.GetString(keys));
                 if (keys != null && keys.Length == 1 && keys[0] == 0x03)
                 {
                     CtrlCs++;
@@ -76,6 +78,37 @@ namespace tik4net.unittests.WinboxCli
                 try { typeof(WinboxCliClient).GetMethod("WaitForPromptSync", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(client, null); }
                 catch (TargetInvocationException ex) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex.InnerException).Throw(); }
             }
+        }
+
+        private static WinboxCliClient OpenedTerminal(ScreenChannel channel)
+        {
+            var client = new WinboxCliClient(channel, Encoding.UTF8, CliClientTimeouts.Fixed(3000, 3000), "WinBox CLI", WinboxCliSession.TraceChannel);
+            typeof(WinboxCliClient).GetField("_sessionId", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(client, 1);
+            return client;
+        }
+
+        // A cancel that lands between the terminal's open and its prompt: /quit typed into the console's start-up is read
+        // as a login name - every terminal through that RoMON agent then got 'Login:' - and a RouterOS 6.49 console
+        // closed there stops serving new sessions (findings-routeros-6.md, problem 10).
+        [TestMethod]
+        public void ACloseBeforeThePrompt_TypesNothing()
+        {
+            var channel = new ScreenChannel("\r\n\r\n  MikroTik RouterOS 7.21.5 (c) 1999-2025");
+            using (var client = OpenedTerminal(channel))
+                client.TryCloseSession();
+            CollectionAssert.AreEqual(new string[0], channel.Typed);
+        }
+
+        [TestMethod]
+        public void ACloseAtThePrompt_TypesQuit()
+        {
+            var channel = new ScreenChannel(Prompt);
+            using (var client = OpenedTerminal(channel))
+            {
+                typeof(WinboxCliClient).GetMethod("WaitForPromptSync", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(client, null);
+                client.TryCloseSession();
+            }
+            CollectionAssert.AreEqual(new[] { RouterOsCliLogin.QuitKeys(false, CliTerminalText.Enter) }, channel.Typed);
         }
 
         [TestMethod]

@@ -230,6 +230,7 @@ namespace tik4net.unittests.Cli
                 // The close the Telnet and SSH clients give the session: end it while the carrier is up.
                 _session = new CliPtySession(new PlayedByteStream(Player), Encoding.UTF8, () => receiveTimeoutMs, "SSH", "ssh.pty", "\r",
                     answer => _session.EndSession(answer));
+                _session.AtShell = true;   // a terminal the login has taken to its prompt
             }
 
             internal override void End(bool answerSafeModeQuestion) => _session.Terminal.End(answerSafeModeQuestion);
@@ -305,6 +306,7 @@ namespace tik4net.unittests.Cli
             {
                 _router = new MacTelnetFakeRouter(receiveTimeoutMs);
                 _router.StartPump();
+                _router.Client.AtShell = true;   // a terminal the login has taken to its prompt
                 _thread = new Thread(RouterLoop) { IsBackground = true, Name = "fake MAC-Telnet router" };
                 _thread.Start();
 
@@ -418,6 +420,7 @@ namespace tik4net.unittests.Cli
                 // types nothing into a terminal that was never opened.
                 typeof(WinboxCliClient).GetField("_sessionId", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                     .SetValue(_client, 1);
+                _client.AtShell = true;
             }
 
             internal override Task<string> CommandAsync(string command, CancellationToken ct = default) => _client.Terminal.SendCommandAndReadAsync(command, null, ct);
