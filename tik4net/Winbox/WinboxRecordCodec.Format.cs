@@ -638,7 +638,9 @@ namespace tik4net.Winbox
                     ? present.OrderByDescending(kv => kv.Key)
                     : SetPrintedBySpeed.Contains(jf.ApiName ?? "")
                         ? present.OrderBy(kv => LinkSpeedMbps(kv.Value)).ThenBy(kv => kv.Key)
-                        : present.OrderBy(kv => kv.Key))
+                        : SetPrintedByBgpCode.Contains(jf.ApiName ?? "")
+                            ? present.OrderBy(kv => BgpCapabilityCode(kv.Key))
+                            : present.OrderBy(kv => kv.Key))
                 .Select(kv => kv.Value);
             string joined = string.Join(",", labels);
             bool negated = jf.NotKey != 0 && rec.TryGetValue(jf.NotKey, out var nt)
@@ -703,6 +705,24 @@ namespace tik4net.Winbox
         /// </remarks>
         private static readonly HashSet<string> SetPrintedBySpeed =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "advertise" };
+
+        /// <summary>
+        /// Set fields RouterOS prints by BGP capability code: a BGP session's local and remote capabilities.
+        /// </summary>
+        /// <remarks>
+        /// The API prints <c>local.capabilities=mp,rr,enhe,gr,as4</c> (7.25.3) where the window's bits run mp 1, rr 2,
+        /// enhe 5, as4 30, gr 31. The bits are the capability codes of the RFC 5492 registry — the same number up to
+        /// role (9), and 95 minus the code from gr (bit 31, code 64) down to fqdn (bit 22, code 73) — and the API's
+        /// order is the codes' (<see cref="BgpCapabilityCode"/>). Spelled as the window names them and as the API does.
+        /// </remarks>
+        private static readonly HashSet<string> SetPrintedByBgpCode =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "local-capabilities", "remote-capabilities", "local.capabilities", "remote.capabilities",
+            };
+
+        // The BGP capability code a window bit of SetPrintedByBgpCode stands for.
+        private static int BgpCapabilityCode(int bit) => bit < 16 ? bit : 95 - bit;
 
         // The leading quantity of a link-mode member in Mbit/s ('2500M-full' → 2500, '10G-full' → 10000);
         // a member with none sorts last.

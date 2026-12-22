@@ -408,6 +408,12 @@ namespace tik4net.integrationtests
                 // on api and rest whatever the router said.
                 ["fib"] = "api/rest spell a set presence flag as an empty value, native and the CLI as 'true'",
             },
+            ["/routing/bgp/session"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                // The same presence flag as fib: `ebgp=` over the API for an external session, `ebgp=true` over the
+                // CLI and native (7.25.3). BgpSession.Ebgp is declared IsPresenceFlag and reads true on every transport.
+                ["ebgp"] = "api/rest spell a set presence flag as an empty value, native and the CLI as 'true'",
+            },
             ["/interface"] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 // WinBox native only. The type NAME rides at 0x1001E, and on an ENSLAVED interface (a bridge or
