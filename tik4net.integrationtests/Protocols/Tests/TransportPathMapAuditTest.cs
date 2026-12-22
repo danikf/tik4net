@@ -807,9 +807,7 @@ namespace tik4net.integrationtests
                         // field a caller cannot read, whether or not it trips the threshold.
                         // Rows are paired by .id, so a path where the two transports spell .id
                         // differently pairs NOTHING and every value on it goes uncompared — an OK
-                        // line that measured only names. /file is one: native reports the router's
-                        // numeric handle where the API reports its opaque '**...' id. Say so rather
-                        // than let it read as agreement.
+                        // line that measured only names. Say so rather than let it read as agreement.
                         if (pairedRows == 0 && a.RowCount > 0) uncompared++;
                         report.Add($"OK         {path}	rows={a.RowCount}"
                                    + (VolatileRowCounts.TryGetValue(path, out string vwhy)

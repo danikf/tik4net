@@ -37,6 +37,11 @@ namespace tik4net.WinboxNative
                 int? newId = await AddRowAsync(handler, apiPath, resolver, descriptor, cancellationToken).ConfigureAwait(false);
                 if (!newId.HasValue)
                     throw TikAddIdNotRead.Create(_host.CommandFor(descriptor), null);
+                // A file is named by its name on RouterOS 7.21+ (see WinboxRecordId.IdIsTheName): the id the API's add
+                // answers with, and the one this connection's reads report.
+                if (WinboxRecordId.IdIsTheName(apiPath, _host.RouterVersion)
+                    && WinboxNativeConnection.FindParam(descriptor, "name") is string name && name.Length > 0)
+                    return WinboxRecordId.FormatName(name);
                 return WinboxRecordId.Format(unchecked((uint)newId.Value));
             }
             catch (WinboxM2OperationException ex) { throw _host.TranslateM2Error(ex, descriptor.CommandText); }
@@ -445,7 +450,7 @@ namespace tik4net.WinboxNative
 
                 // Friendly name (or a where-style key): match against the record 'name' field via getall.
                 int? byName = await _host.References
-                    .FindIdByNameAsync(handler, resolver, idParam!, cancellationToken).ConfigureAwait(false);
+                    .FindIdByNameAsync(handler, resolver, WinboxNativeConnection.NameOf(idParam!), cancellationToken).ConfigureAwait(false);
                 if (byName.HasValue) return byName.Value;
             }
 
@@ -502,7 +507,7 @@ namespace tik4net.WinboxNative
             if (WinboxRecordId.TryParse(dest, out int hexId))
                 return hexId;
             int? byName = await _host.References
-                .FindIdByNameAsync(handler, resolver, dest!, cancellationToken).ConfigureAwait(false);
+                .FindIdByNameAsync(handler, resolver, WinboxNativeConnection.NameOf(dest!), cancellationToken).ConfigureAwait(false);
             if (byName.HasValue) return byName.Value;
             throw new TikNoSuchItemException(_host.CommandFor(descriptor.CommandText), new TikTrapSentenceResult(
                 $"no such item: could not resolve move destination '{dest}' on '{descriptor.CommandText}'."));
