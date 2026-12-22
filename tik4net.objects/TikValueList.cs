@@ -42,9 +42,7 @@ namespace tik4net.Objects
     /// way of building a list refuses such an item; text that holds several values goes through <see cref="Parse"/>.
     /// </para>
     /// </remarks>
-#if NET8_0_OR_GREATER
     [System.Text.Json.Serialization.JsonConverter(typeof(TikValueListJsonConverterFactory))]
-#endif
     public sealed class TikValueList<T> : IReadOnlyList<TikValue<T>>, IEquatable<TikValueList<T>>, ITikValueList
     {
         // Whether the items carry their own '!' — the item type says so, nothing else does.

@@ -33,9 +33,7 @@ namespace tik4net.Objects
     /// </para>
     /// </remarks>
     [DebuggerDisplay("{DebuggerText,nq}")]
-#if NET8_0_OR_GREATER
     [System.Text.Json.Serialization.JsonConverter(typeof(TikFieldJsonConverterFactory))]
-#endif
     public readonly struct TikNegatableField<T> : IEquatable<TikNegatableField<T>>, IComparable<TikNegatableField<T>>, IComparable, ITikField
     {
         private readonly TikFieldCore<T> _core;

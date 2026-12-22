@@ -157,7 +157,6 @@ namespace tik4net.unittests.Objects
             }
         }
 
-#if NET8_0_OR_GREATER
         [TestMethod]
         public void TheJsonRoundTrip_KeepsEveryValue()
         {
@@ -203,7 +202,6 @@ namespace tik4net.unittests.Objects
             Assert.IsTrue(list[1].IsWord);
             Assert.AreEqual("x", list[1].RawValue);
         }
-#endif
 
         // ── A read never fails on a value (X3) ─────────────────────────────────────────────────────────
 

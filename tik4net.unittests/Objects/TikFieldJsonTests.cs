@@ -1,5 +1,4 @@
 #nullable enable
-#if NET8_0_OR_GREATER
 // TikFieldJsonTests.cs — System.Text.Json round trip of TikField<T> (without a converter the
 // struct serialized its properties and deserialized as Absent, silently).
 
@@ -70,4 +69,3 @@ namespace tik4net.unittests.Objects
         }
     }
 }
-#endif

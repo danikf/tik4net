@@ -7,9 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-#if NET8_0_OR_GREATER
 using System.Text.Json;
-#endif
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Objects;
 using tik4net.Testing;
@@ -295,7 +293,6 @@ namespace tik4net.unittests.Objects
             Assert.IsTrue(properties[nameof(Rule.Comment)].IsWrapped);
         }
 
-#if NET8_0_OR_GREATER
         public class Dto
         {
             public TikNegatableField<string?> SrcAddress { get; set; }
@@ -338,6 +335,5 @@ namespace tik4net.unittests.Objects
         {
             Assert.ThrowsException<JsonException>(() => JsonSerializer.Deserialize<Dto>("{\"Comment\":{\"$not\":\"x\"}}"));
         }
-#endif
     }
 }

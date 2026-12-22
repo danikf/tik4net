@@ -1,5 +1,4 @@
 #nullable enable
-#if NET8_0_OR_GREATER
 // TikValueListJsonTests.cs — System.Text.Json round trip of a TikValueList<T> field: an array of items, each in the
 // router's spelling (a negated TikNegatableValue member with its '!') and {"$raw":"word"} for a word the type lacks, so
 // nothing is lost and no '!' is read into a word or out of one.
@@ -54,4 +53,3 @@ namespace tik4net.unittests.Objects
         }
     }
 }
-#endif
