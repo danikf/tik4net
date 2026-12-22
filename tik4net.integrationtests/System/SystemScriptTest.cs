@@ -247,5 +247,37 @@ namespace tik4net.integrationtests
 
             Connection.Delete(loaded);
         }
+
+        /// <summary>
+        /// A script that has run reads its <c>last-started</c> on every transport, at the moment the API prints. A script that
+        /// never ran has none, so only a run shows whether the field is mapped.
+        /// </summary>
+        [TestMethod]
+        public void AScriptThatRan_ReadsTheApisLastStarted()
+        {
+            EnsureCommandAvailable("/system/script");
+            string name = "t4n" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            var entity = new SystemScript { Name = name, Source = ":log info \"" + name + "\"" };
+            SaveTracked(entity);
+            try
+            {
+                Assert.IsFalse(Connection.LoadByName<SystemScript>(name).LastStarted.IsPresent, "a script that never ran");
+
+                Connection.CreateCommandAndParameters("/system/script/run", TikSpecialProperties.Id, entity.Id).ExecuteNonQuery();
+
+                using (var api = LabSetup(TikConnectionType.Api).Create(TikConnectionType.Api))
+                {
+                    // Over a terminal the run is fire-and-forget, so its row may follow a moment later.
+                    Assert.IsTrue(WaitUntil(() => api.LoadByName<SystemScript>(name).LastStarted.IsPresent),
+                        "the API prints no last-started: the script did not run");
+                    Assert.AreEqual(api.LoadByName<SystemScript>(name).LastStarted.ToString(),
+                        Connection.LoadByName<SystemScript>(name).LastStarted.ToString());
+                }
+            }
+            finally
+            {
+                Connection.Delete(entity);
+            }
+        }
     }
 }
