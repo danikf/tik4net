@@ -48,6 +48,16 @@ Before trusting a confirming measurement, ask what result would have disproved t
 design admits only one outcome, it has measured nothing.
 → [`findings-router-throughput-ceiling.md`](findings-router-throughput-ceiling.md)
 
+## A round trip against your own other half proves only that you agree with yourself
+
+About 1 % of EC-SRP5 logins were refused with correct credentials, and 4000 clean offline round trips settled it as the
+router's fault. Both halves of that round trip called the same hashing helper, so they agreed on the wrong value. The
+cause was ours: RouterOS drops a number's leading zero bytes before hashing it. A protocol implementation is checked
+against a **recording of the peer**, and a rate that looks random (1 in 128, 1 in 256) is a byte before it is a flaky
+peer. The other signal was there too: a failure that a retry clears for one user and never for another is a property of
+the user.
+→ [`findings-winbox-history.md`](findings-winbox-history.md)
+
 ## Test a hypothesis in the regime where the effect actually occurs
 
 The `mepty` counter is a cumulative **byte** acknowledgement. That idea was raised early and dismissed

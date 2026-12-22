@@ -10,6 +10,26 @@ Indexed from [HISTORY.md](HISTORY.md), which carries the transferable lessons.
 
 ## Diagnoses that were wrong
 
+### "RouterOS refuses about 1 % of valid EC-SRP5 logins" — our own hashing (§13)
+
+**Symptom:** roughly one WinBox or MAC-Telnet login in a hundred was refused as `invalid user name or password (6)` with
+correct credentials, and accepted when repeated.
+
+**First diagnosis (wrong, 2026-07-30 to 2026-12-22):** a transient fault of the router's own EC-SRP5. The evidence: 4000
+offline round trips with no divergence; the same client key replayed after a refusal accepted 9 times of 9; a forced
+leading zero in the client's public key accepted 4 times of 5. A bounded retry hid it.
+
+**Actual cause:** RouterOS hashes the numbers it computes without their leading zero bytes, and we hashed the padded 32
+(1 in 128 logins for the shared secret). Each piece of evidence measured something else: both halves of the round trip
+used our hashing; a replay changes the router's ephemeral key, and with it the secret; and the byte forced to zero was
+in a number that is hashed padded.
+
+**What gave it away:** the other half of the defect is per user. 1 in 256 passwords' validators hits it on every login, so
+a user the test suite had just added was refused three times in a row — on WinBox CLI on 2026-11-12 and on MAC-Telnet on
+2026-12-22 — which no 1 % event does. `admin` with one fixed salt could never show it. 5491 opens after the fix
+(WinBox native, WinBox native over MAC, MAC-Telnet): none refused.
+
+
 ### WinBox mepty SESSION_ID — misdiagnosed as terminal drain timing (§1)
 
 **Symptom:** the mepty terminal wouldn't open — `OpenTerminalSession` threw `InvalidOperationException:
@@ -221,7 +241,7 @@ the frame sizes say otherwise — read them off the trace before theorising abou
   further was found about what causes the pairing. Not linked to any of the wedges investigated in
   §16–§18.
 - One `via api` login-failure log line, in the data used to establish that the API transport shows zero
-  EC-SRP5 refusals (§13, Settled questions), could not be attributed to any test client. It was excluded
+  EC-SRP5 refusals (the superseded §13 diagnosis above), could not be attributed to any test client. It was excluded
   from the refusal count rather than treated as a fifth API-side refusal, since 400 fresh API logins
   otherwise came back completely clean. Whether it is a fifth genuine refusal or an artifact of shared
   router state was not determined.

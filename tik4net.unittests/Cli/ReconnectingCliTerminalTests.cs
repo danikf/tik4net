@@ -128,7 +128,7 @@ namespace tik4net.unittests.Cli
                 {
                     var s = new Session();
                     built.Add(s);
-                    // The first two re-logins are refused, as RouterOS refuses ~1 % of correct ones.
+                    // The first two re-logins are refused, as RouterOS can refuse correct credentials for a moment.
                     bool refuse = built.Count <= 2;
                     return Opened(s, () => refuse ? throw MacTelnetUdpClient.RefusalOrClosure("\r\n") : Task.FromResult(0));
                 },

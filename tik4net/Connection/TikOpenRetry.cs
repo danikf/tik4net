@@ -11,11 +11,9 @@ namespace tik4net.Connection
     /// EC-SRP5 logins (WinBox, MAC-Telnet), <see cref="IsApiLoginReset"/> for the binary API.
     /// </summary>
     /// <remarks>
-    /// Measured on RouterOS 7.23.2: roughly one WinBox login in one to two hundred is refused
-    /// with <c>"invalid user name or password (6)"</c> although the credentials are correct, and the
-    /// identical request succeeds on the next attempt — every rejection recovered on the first retry,
-    /// and replaying the same client key was accepted nine times out of nine. Left alone that is one
-    /// spurious failure per ~400 test methods, which is what made whole suite runs look red.
+    /// RouterOS 7.25.3 refuses correct EC-SRP5 credentials with <c>"invalid user name or password (6)"</c>, the words of a
+    /// wrong password, for a few seconds after a run of failed logins from the same address
+    /// (Docs/findings-winbox.md §13.1).
     /// <para>Only that refusal is retried. A network error, a malformed frame or a mismatching
     /// confirmation digest all mean something else and are left to propagate untouched.</para>
     /// <para>The refusal is not WinBox's alone: MAC-Telnet carries the same EC-SRP5
@@ -50,10 +48,10 @@ namespace tik4net.Connection
     /// </remarks>
     internal static class TikOpenRetry
     {
-        /// <summary>Total attempts, including the first. Three leaves a ~1-in-8-million residual failure rate.</summary>
+        /// <summary>Total attempts, including the first.</summary>
         internal const int MaxAttempts = 3;
 
-        /// <summary>Pause between attempts. Every observed rejection cleared within one 50 ms gap.</summary>
+        /// <summary>Pause between attempts.</summary>
         internal const int DelayMs = 100;
 
         /// <summary>

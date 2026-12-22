@@ -199,8 +199,8 @@ then refuse the session about a second later, in plain text on the terminal stre
 waiting for its acknowledgement (7.24, wrong-password logins). With that datagram dropped on purpose, nothing
 else arrives: the session ends with an empty screen, three times in three.
 
-This is the MAC-Telnet face of the transient refusal also measured on the WinBox handshake
-([findings-winbox.md](findings-winbox.md) §13): **the same login, retried immediately, is accepted.**
+This is the MAC-Telnet face of the refusal the WinBox handshake carries
+([findings-winbox.md](findings-winbox.md) §13.1).
 The router logs it as `login failure for user <user> from <mac> via mac-telnet`.
 
 Four consequences for the code:
@@ -219,7 +219,8 @@ Four consequences for the code:
    Anything sent after it, direct or relayed, is refused before it is written, so neither
    the read nor the resynchronisation after it waits out the receive deadline. RouterOS does *not* send it when logging an idle
    console out.
-3. **A refusal says nothing about the credentials.** It is transient.
+3. **A refusal does not prove the credentials wrong.** RouterOS 7.25.3 refuses correct ones too for a few seconds after a
+   run of failed logins, in the same words.
 4. **An empty screen at `PKT_END` is a refusal whose text was lost** (`MacLayerLoginClosedSilentlyException`, an
    internal `TikConnectionSessionClosedException`), and is retried as a refusal. A closure with other text on
    screen is not retried. WinBox over MAC has the same case one step earlier: a `PKT_END` before the EC-SRP5
