@@ -77,13 +77,14 @@ namespace tik4net.Crypto
             return ToMontgomery(pt);
         }
 
-        // redp1: deterministic point from 32-byte seed via double-SHA256 loop
+        // redp1: deterministic point from 32-byte seed via double-SHA256 loop. The candidate is a number to RouterOS, so it
+        // is hashed without its leading zero bytes (Unpadded); the seed itself is hashed as its 32 bytes.
         internal static ECPoint Redp1(byte[] xBytes, int parity)
         {
             byte[] x = Sha256(xBytes);
             while (true)
             {
-                byte[] x2 = Sha256(x);
+                byte[] x2 = Sha256(Unpadded(x));
                 ECPoint pt = LiftX(BEToBI(x2), parity);
                 if (!pt.IsInfinity) return pt;
                 x = BigIntToBE32(BEToBI(x) + 1);
@@ -197,6 +198,18 @@ namespace tik4net.Crypto
             Buffer.BlockCopy(be, 0, padded, 32 - be.Length, be.Length);
             return padded;
         }
+
+        /// <summary>
+        /// A big-endian number without its leading zero bytes — the form in which RouterOS hashes the numbers it computes
+        /// itself: the candidate in <see cref="Redp1"/> and the shared secret of the login. What travels on the wire (the
+        /// public keys, the salt) and what is a hash already are hashed at their full width.
+        /// </summary>
+        /// <remarks>
+        /// Hashing the padded 32 bytes instead is right for all but 1 in 256 passwords' validators, whose user then never
+        /// logs in, and for all but 1 in 128 shared secrets, whose login is refused and succeeds when repeated
+        /// (Docs/findings-winbox.md §13).
+        /// </remarks>
+        internal static byte[] Unpadded(byte[] be) => be.SkipWhile(b => b == 0).ToArray();
 
         private static BigInteger HexToBI(string hex)
         {

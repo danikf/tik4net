@@ -319,7 +319,7 @@ is 100 relayed WinBox opens within ~150 s through one agent, about 0.7 a second.
 it logs in, reads the agent's settings, sends the connect, and then rewrites `SYS_TO`/`SYS_FROM` on every
 message, so WinBox native and the WinBox CLI's mepty terminal run on it unchanged. The logout naming the link raises
 `TikRomonRelayEndedException`, and the connection closes; every other logout is passed up as on a direct session.
-Over the MAC layer the agent's transient refusal of a valid EC-SRP5 login comes after the handshake, as `PktEnd` on
+Over the MAC layer the agent's refusal of an EC-SRP5 login comes after the handshake, as `PktEnd` on
 the settings read — the first request, before any command ran — so the open reports it as the retried refusal
 (`MacLayerLoginClosedSilentlyException`), as the direct path's terminal open does. Measured with a 7.24.5 agent and a 6.49.13 target on all four WinBox transports (`RomonRelayTest`).
 

@@ -5,7 +5,7 @@ namespace tik4net.MacTelnet
     /// MAC-Telnet session ended with nothing on screen, or a WinBox-over-MAC session ended before its confirmation.
     /// </summary>
     /// <remarks>
-    /// RouterOS refuses about one valid EC-SRP5 login in a hundred, and on the MAC layer the refusal is one datagram the
+    /// On the MAC layer the refusal of an EC-SRP5 login is one datagram the
     /// router does not resend: MAC-Telnet's <c>Login failed, incorrect username or password</c>, followed by
     /// <c>PktEnd</c> 1–4 ms later without waiting for its acknowledgement (measured on 7.24); WinBox's
     /// <c>invalid user name or password (6)</c> in place of the confirmation, followed by the session's end. A session

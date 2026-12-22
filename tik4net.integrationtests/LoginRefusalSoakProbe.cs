@@ -1,11 +1,10 @@
 // LoginRefusalSoakProbe.cs — how often does the router refuse a correct EC-SRP5 login, per carrier?
 //
-// RouterOS refuses roughly 0.5-1 % of EC-SRP5 logins that carry correct credentials (Docs/findings-winbox.md §13,
-// Docs/findings-mactelnet.md §8); TikOpenRetry retries them, so a caller never sees one. A change to the client
-// handshake that broke a sign or a byte would not show as that rate: it would refuse every login, or a fixed share
-// of them that a retry does not clear. This probe opens each carrier N times and counts, from the "login" trace
-// channel TikOpenRetry writes, the attempts the router refused and the opens that failed even after retrying —
-// the figures to compare against the known rate.
+// None, when nothing else is failing logins from this address: a refusal is retried by TikOpenRetry, so a caller never
+// sees one, and a client that hashes one number wrongly is refused at a small steady rate — 1 in 128 for the shared
+// secret's leading zero byte (Docs/findings-winbox.md §13). This probe opens each carrier N times and counts, from the
+// "login" trace channel TikOpenRetry writes, the attempts the router refused and the opens that failed even after
+// retrying. Any refusal here is a finding; a few hundred opens are needed to see a rate that low.
 //
 // Nothing here asserts a rate: it is a measurement, and the output is the result (console, plus TIK4NET_PROBE_LOG).
 //

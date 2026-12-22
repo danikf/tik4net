@@ -65,11 +65,13 @@ namespace tik4net.Crypto
             ECPoint zPt = EcSrp5.ECScalarMul(vh, sum);
             var (zMont, _) = EcSrp5.ToMontgomery(zPt);
 
-            byte[] clientCc = EcSrp5.Sha256(j.Concat(zMont).ToArray());
+            byte[] z = EcSrp5.Unpadded(zMont);   // a number to RouterOS, hashed without its leading zero bytes
+
+            byte[] clientCc = EcSrp5.Sha256(j.Concat(z).ToArray());
             return new EcSrp5Proof(
                 clientConfirmation: clientCc,
-                expectedServerConfirmation: EcSrp5.Sha256(j.Concat(clientCc).Concat(zMont).ToArray()),
-                secret: EcSrp5.Sha256(zMont));
+                expectedServerConfirmation: EcSrp5.Sha256(j.Concat(clientCc).Concat(z).ToArray()),
+                secret: EcSrp5.Sha256(z));
         }
 
         private static byte[] RandomKey()

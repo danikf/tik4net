@@ -158,7 +158,7 @@ namespace tik4net.integrationtests
                     byte[] j = EcSrp5.Sha256(xWA.Concat(xWB).ToArray());
                     ECPoint wA = EcSrp5.LiftX(EcSrp5.BEToBI(xWA), parityA);
                     ECPoint z = EcSrp5.ECScalarMul(b, EcSrp5.ECAdd(wA, EcSrp5.ECScalarMul(EcSrp5.BEToBI(j), gamma)));
-                    byte[] zMont = EcSrp5.ToMontgomery(z).xMontBytes;
+                    byte[] zMont = EcSrp5.Unpadded(EcSrp5.ToMontgomery(z).xMontBytes);
                     if (!clientCc.SequenceEqual(EcSrp5.Sha256(j.Concat(zMont).ToArray())))
                     {
                         Log($"{tag} client confirmation does not match — wrong password for '{account}' or a server-side math error");

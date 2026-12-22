@@ -53,11 +53,9 @@ namespace tik4net.integrationtests
                 }
                 catch (TikConnectionLoginRefusedException) when (attempt < LoginAttempts)
                 {
-                    // The router refuses roughly one WinBox login in 100-200 although the credentials are
-                    // correct. A refused handshake leaves the channel unusable, so the retry has to
-                    // build a new one — the same reconnect the legacy-MD5 fallback below does. Without this
-                    // the standalone protocol tests stayed exposed to it after the production paths were
-                    // fixed, which is how it kept surfacing as a lone red test in an otherwise green run.
+                    // Retried as the production channel retries it (TikOpenRetry). A refused handshake leaves the
+                    // channel unusable, so the retry has to build a new one — the same reconnect the legacy-MD5
+                    // fallback below does.
                     Reconnect(host, port);
                     System.Threading.Thread.Sleep(LoginRetryDelayMs);
                 }
@@ -576,7 +574,8 @@ namespace tik4net.integrationtests
             var vh     = (iInt * jInt % EcSrp5.R + aInt) % EcSrp5.R;
 
             ECPoint zPt = EcSrp5.ECScalarMul(vh, sum);
-            var (zMont, _) = EcSrp5.ToMontgomery(zPt);
+            var (zPadded, _) = EcSrp5.ToMontgomery(zPt);
+            byte[] zMont = EcSrp5.Unpadded(zPadded);
             byte[] secret = EcSrp5.Sha256(zMont);
 
             byte[] clientCc = EcSrp5.Sha256(j.Concat(zMont).ToArray());

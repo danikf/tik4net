@@ -46,7 +46,7 @@ tik4net/Winbox/                shared session/crypto layer + native M2 protocol 
 ├── WinboxReferenceTables.cs       name ↔ id of referenced tables, both directions, and bit-set member maps
 └── WinboxRecordId.cs              the `*HEX` record handle
 
-tik4net/Connection/TikOpenRetry.cs   bounded retry over a transient login refusal (§13), shared by every transport
+tik4net/Connection/TikOpenRetry.cs   bounded retry over a refused login (§13), shared by every transport
 
 tik4net/WinboxCli/       mepty terminal over TCP — WinboxCliClient, WinboxCliConnection
 tik4net/WinboxCliMac/    mepty terminal over the MAC layer — WinboxCliMacConnection
@@ -362,41 +362,50 @@ would not help distinguish concurrent requests regardless, being constant within
 
 ---
 
-## 13. The router occasionally refuses a valid WinBox login
+## 13. EC-SRP5 numbers are hashed without their leading zero bytes
 
-Roughly **0.5–1% of WinBox logins** on RouterOS 7.23.2 are refused by the router mid-handshake, even
-though the credentials are correct: the router sends **33 bytes of ASCII** where the 32-byte
-confirmation digest belongs —
+RouterOS keeps the values it **computes** during an EC-SRP5 login as numbers, and hashes a number without its leading
+zero bytes. Two hashes of the login take such a number:
+
+| Hashed value | Where | Starts with `0x00` |
+|---|---|---|
+| the candidate `x` in `redp1` (the point derived from the password validator) | `EcSrp5.Redp1` | 1 in 256 users: fixed by the user's salt and password, so **every** login of that user |
+| the shared secret `z` (Montgomery x, below 2^255) | `EcSrp5Client.Answer`: both confirmations and the stream-key secret | 1 in 128 logins, by the two ephemeral keys |
+
+A client that hashes them at the padded 32 bytes computes a different confirmation, and the router answers it as a wrong
+password. What travels on the wire (`xWA`, `xWB`, the salt), the validator's public key and values that are hashes already
+(`j`, the validator, the confirmations) are hashed at their full width. `EcSrp5.Unpadded` is the one place that drops
+the bytes.
+
+Measured on 6.49.21, 7.21.5 and 7.25.3 with fresh users, each logged in by both clients: padded, 0 of 55 logins with such
+a number accepted; unpadded, 23 of 23; every other login accepted by both (2085 and 2017). The two cases recorded from the
+router are `EcSrp5LeadingZeroTests`. A round trip against our own server half cannot see the difference, because both
+halves share the hashing.
+
+### 13.1 A refusal, and the bounded retry
+
+The router refuses a login by sending **33 bytes of ASCII** where the 32-byte confirmation digest belongs —
 
 ```
 69 6E 76 61 6C 69 64 20 75 73 65 72 20 6E 61 6D 65 20 6F 72 20 70 61 73 73 77 6F 72 64 20 28 36 29
 "invalid user name or password (6)"
 ```
 
-— logs `login failure for user admin … via winbox`, and accepts the identical credentials on a retry
-milliseconds later. This is a transient refusal by the router's own EC-SRP5 implementation, not a
-client bug or a real credential problem — see [Settled questions](#settled-questions--do-not-re-investigate)
-below for the elimination evidence.
-
-### 13.1 Mitigation: bounded retry, since the refusal's content cannot be told apart from a real one
-
-A genuinely wrong password produces the **same** message — the router's normal path for a refusal — so
-only persistence (a transient refusal disappears, a real one doesn't) can tell them apart.
+— and logs `login failure for user admin … via winbox`. RouterOS 7.25.3 gives the same answer to **correct** credentials
+for a few seconds after a run of failed logins from the same address (about a dozen), or closes the connection without
+one; 6.49.21 and 7.21.5 do not. The text is the same as for a wrong password, so only persistence tells them apart.
 `TikOpenRetry` (`tik4net/Connection/TikOpenRetry.cs`), with WinBox's predicate, retries **exclusively** on
-`TikConnectionLoginRefusedException` (and the transient kin listed on the class): 3 attempts, 100 ms apart, each attempt opening a **new channel**
-(a refused handshake leaves the old one unusable). The cost is deliberate: a truly wrong password now
-fails a couple hundred ms later than before, and leaves 3 `login failure` lines in the router's log
-instead of one.
+`TikConnectionLoginRefusedException` (and the transient kin listed on the class): 3 attempts, 100 ms apart, each attempt
+opening a **new channel** (a refused handshake leaves the old one unusable). The cost is deliberate: a wrong password
+fails a couple hundred ms later, and leaves 3 `login failure` lines in the router's log instead of one.
 
-### 13.2 It is an EC-SRP5-handshake refusal, not a WinBox-specific one
+### 13.2 MAC-Telnet carries the same exchange
 
-MAC-Telnet carries the same EC-SRP5 exchange over different framing and is refused the same way — only
-reported differently, and later: WinBox refuses **inside** the handshake with the text above;
-MAC-Telnet completes the handshake, sends `CTRL_END_AUTH`, and only up to a second later writes `Login
-failed, incorrect username or password` to the terminal and tears the session down with `PKT_END`. Both
-log the same router-side line (`login failure for user … via winbox` / `via mac-telnet`), and both clear
-on retry — which is why the retry is shared (`TikOpenRetry`) and keyed on the public
-`TikConnectionLoginRefusedException` rather than a WinBox-only type. See
+It runs the same EC-SRP5 login over different framing and reports a refusal differently, and later: WinBox refuses
+**inside** the handshake with the text above; MAC-Telnet completes the handshake, sends `CTRL_END_AUTH`, and only up to a
+second later writes `Login failed, incorrect username or password` to the terminal and tears the session down with
+`PKT_END`. Both log the same router-side line (`login failure for user … via winbox` / `via mac-telnet`), and both share
+the retry, keyed on the public `TikConnectionLoginRefusedException` rather than a WinBox-only type. See
 [findings-mactelnet.md](findings-mactelnet.md) §8 for the MAC-Telnet side.
 
 ---
@@ -715,13 +724,8 @@ covers the close, along with the other four terminal transports.
 
 ## Settled questions — do not re-investigate
 
-- **The transient login refusal (§13) is not our EC-SRP5 arithmetic.** 4000 client↔server round-trips
-  offline show zero divergences (`EcSrp5RoundTripTests`), and replaying the identical client key
-  (`WinboxHandshakeLoopProbeTest.Probe_WinboxHandshake_SameKeyRetry`) after a refusal is accepted 9
-  times out of 9 — the exact bytes the router just refused get accepted moments later. The only thing
-  that changes between attempts is the router's own ephemeral key.
-- **It is not a leading-zero byte in the client's ephemeral key.** Forcing that case deliberately
-  succeeds 4 times out of 5 — the first observed sample was coincidence, not a pattern.
+- **A leading zero byte in a public key does not refuse a login.** `xWA` and `xWB` are hashed at their full 32 bytes; only
+  the numbers of §13 are not.
 - **It is not rate-limiting or attempt frequency.** Login attempts at 0 ms, 250 ms and 1000 ms spacing
   show no trend in refusal rate.
 - **It is not frame desync.** The refusal frame is a well-formed chunk with tag `0x06`; its 33-byte

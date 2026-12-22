@@ -66,8 +66,8 @@ namespace tik4net.Cli
         private string Vetted(string command, Action<string>? onLine, string answer)
             => onLine == null && _vet != null ? _vet(_current, command, answer) : answer;
 
-        // The re-login goes through TikOpenRetry for the same reason the open does: RouterOS refuses about 1 % of
-        // logins with correct credentials, and a recovery path that inherits that failure rate is worse than none. A
+        // The re-login goes through TikOpenRetry for the same reason the open does: RouterOS can refuse correct
+        // credentials for a moment (TikOpenRetry), and a recovery path has nobody to repeat it. A
         // refused login leaves its carrier unusable, so each attempt builds a new session, and disposing the current one
         // at the top of an attempt closes the dropped session on the first and a refused one on the next.
         private async Task RebuildAsync(CancellationToken ct)

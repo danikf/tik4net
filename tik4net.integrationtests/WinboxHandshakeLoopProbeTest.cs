@@ -11,27 +11,14 @@
 // the opens that fail. The interesting output is therefore the last few frames before a failure — which
 // side stopped talking, and after which step.
 //
-// ── What this found, 2026-07-30 on RouterOS 7.23.2 ───────────────────────────────────────────────────
-//
-// The router refuses about 0.5-1% of WinBox logins that use correct credentials. Where the 32-byte
-// EC-SRP5 confirmation digest belongs it puts 33 bytes of ASCII — "invalid user name or password (6)" —
-// and writes a matching "login failure ... via winbox" to its own log. So the message was never
-// fabricated; it was the router's own words, and nobody had read them.
-//
-// It is not our request that is at fault. Probe_WinboxHandshake_SameKeyRetry replays the IDENTICAL
-// client key straight after a refusal and it is accepted, 9 times out of 9 — the only thing that differs
-// between the refusal and the acceptance is the router's own ephemeral key. Two tempting hypotheses died
-// here and are kept as methods so they are not chased again: a leading zero byte in the client public
-// key (1-in-256, which matched the observed rate almost exactly, and was a coincidence), and attempt
-// frequency (no trend across 0 / 250 / 1000 ms gaps).
-//
-// Since a genuinely wrong password produces the same message, content cannot separate the two and only
-// persistence can — hence Connection.TikOpenRetry. Verification runs through Probe_WinboxHandshake_-
-// RepeatedOpens, which counts the refusals the retry absorbed: a green run alone would be worthless,
-// because "the router never refused" and "we swallowed it" look identical from the outside.
+// The refusals it was written for were our own hashing of a number that starts with a zero byte
+// (Docs/findings-winbox.md §13; the diagnosis this probe first led to is in findings-winbox-history.md). A refusal it
+// reports now is a finding, unless something else is failing logins from this address. Note what
+// Probe_WinboxHandshake_SameKeyRetry cannot tell: a replayed client key still meets a new key of the router's, so the
+// shared secret is another one, and an accepted replay does not clear the client's arithmetic.
 //
 // Cost: TIK4NET_HANDSHAKE_CYCLES opens per channel, serial. WinboxNative/WinboxNativeMac ~0.5 s each,
-// WinboxCli ~1.4 s, WinboxCliMac ~11 s. Seeing the ~1% event needs a couple of hundred per channel.
+// WinboxCli ~1.4 s, WinboxCliMac ~11 s. Seeing a 1-in-128 event needs a couple of hundred per channel.
 // Nothing is left on the router — every channel is disposed, including on the failure path.
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -357,8 +344,9 @@ namespace tik4net.integrationtests
                 var vh = (tik4net.Crypto.EcSrp5.BEToBI(valPriv) * tik4net.Crypto.EcSrp5.BEToBI(j)
                           % tik4net.Crypto.EcSrp5.R + tik4net.Crypto.EcSrp5.BEToBI(privA))
                          % tik4net.Crypto.EcSrp5.R;
-                var (zMont, _) = tik4net.Crypto.EcSrp5.ToMontgomery(
+                var (zPadded, _) = tik4net.Crypto.EcSrp5.ToMontgomery(
                     tik4net.Crypto.EcSrp5.ECScalarMul(vh, sum));
+                byte[] zMont = tik4net.Crypto.EcSrp5.Unpadded(zPadded);
 
                 byte[] clientCc = tik4net.Crypto.EcSrp5.Sha256(j.Concat(zMont).ToArray());
                 WriteFrame(transport, clientCc);

@@ -336,6 +336,7 @@ namespace tik4net.unittests.Golden
                 ECPoint wA = EcSrp5.LiftX(EcSrp5.BEToBI(_xWA), _parityA);
                 ECPoint sum = EcSrp5.ECAdd(EcSrp5.ECScalarMul(EcSrp5.BEToBI(_j), _bigV), wA);
                 (_zMont, _) = EcSrp5.ToMontgomery(EcSrp5.ECScalarMul(EcSrp5.BEToBI(PrivB), sum));
+                _zMont = EcSrp5.Unpadded(_zMont);   // hashed as a number (EcSrp5LeadingZeroTests has the router's own word)
                 Challenged = true;
                 return _xWB.Concat(new[] { (byte)parityB }).Concat(Salt).ToArray();
             }
