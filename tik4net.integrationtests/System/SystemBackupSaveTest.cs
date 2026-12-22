@@ -11,7 +11,10 @@ namespace tik4net.integrationtests
     /// <c>/system/backup/save</c>: the file appears in <c>/file</c> as <c>&lt;name&gt;.backup</c>, with and without a
     /// password. On WinBox native it is the Files window's Backup doit.
     /// </summary>
+    /// <remarks>Holds <c>/file</c>: a backup being written reads <c>type=backup</c> and <c>.backup file</c> once it is
+    /// done, so a test comparing the file list between two reads must not overlap it.</remarks>
     [TestClass]
+    [TestLock("/file")]
     public class SystemBackupSaveTest : TestBase
     {
         [TestMethod]

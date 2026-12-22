@@ -41,6 +41,9 @@ namespace tik4net.WinboxNative
         /// <summary>The receive timeout (ms), which bounds every M2 operation.</summary>
         int ReceiveTimeoutMs { get; }
 
+        /// <summary>The router's RouterOS version, read at open; <c>null</c> when it could not be read.</summary>
+        Version? RouterVersion { get; }
+
         /// <summary>Throws the not-open exception when the session is not usable.</summary>
         void EnsureNativeOpen();
 

@@ -296,12 +296,12 @@ namespace tik4net.integrationtests
         /// the API says <c>type=directory</c>.
         /// </summary>
         /// <remarks>
-        /// Paired by NAME, not by <c>.id</c>: <c>/file</c> is keyed by the router's numeric handle on native
-        /// and by an opaque <c>**…</c> string on the API, so an <c>.id</c> pairing matches nothing at all —
-        /// which is exactly why the path-map audit reports this path as VALUES UNCOMPARED and could not have
-        /// caught this.
+        /// Paired by NAME, the key a file has on every transport and RouterOS version. Holds <c>/file</c>: a backup
+        /// another leg is writing changes its type between the two reads
+        /// (<c>backup</c>, then <c>.backup file</c>).
         /// </remarks>
         [TestMethod]
+        [TestLock("/file")]
         public void AFileReportsTheTextualTypeAndNotTheInternalNumberBesideIt()
         {
             Dictionary<string, string> expected;

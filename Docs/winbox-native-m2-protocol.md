@@ -724,6 +724,30 @@ window's `Run Script` (cmd 1 on `[48,101]`), by the stored script's `.id`. WinBo
 (`WinboxCli`), not an M2 window. A stored script can still be run natively, but its output is not returned on any
 transport, so there is no way to the answer `/execute as-string` gives.
 
+### 25.7 A file's `.id` is its name on RouterOS 7.21+
+
+From 7.21 (changelog: "console - changed file id format") the API and the CLI print a `/file` row's `.id` as `**`
+followed by base62 (`0-9A-Za-z`, most significant digit first) of the bytes of an M2 string field: the Name key
+`0xFE0010` (`sfe0010`), its type byte and the name. The type is `0x21` with a one-byte length for a name up to 255
+bytes, `0x20` with a two-byte little-endian length beyond.
+
+```
+autosupout.rif  →  10 00 FE 21 0E 61 75 74 6F … 66   →  **YHreAtYW0Rzfws6wJ5xXOmqd4
+```
+
+The M2 record still carries its numeric handle (`*8020015`), and neither id finds the other's row: the API answers
+`?.id=*8020015` with nothing, and a name id is not a handle. RouterOS 6.49.21 prints the M2 handle on both. Measured
+on 7.25.3 and 7.21.5 over 29 files, names of 5 to 301 bytes, in both directions (2026-12-22). No other path of the
+entity catalog prints a `**` id on 7.25.3.
+
+So the native transport reports a file's `.id` as the API does — the name id on 7.21+, the handle before
+(`WinboxRecordId.IdIsTheName`) — and its `add` answers with the same id. A `**` id given to it (`.id`, `numbers`,
+`number`, a move destination) is read back to the name it carries and resolved as a row name; a `*HEX` handle still
+addresses the row.
+
+**Coverage:** `WinboxFileNameIdTests` pins the encoding, the version gate, the read, a filter, a remove and an add
+router-free; `SystemBackupSaveTest` deletes its backups by `.id` on whatever transport is under test.
+
 ---
 
 ## 26. Enum maps can nest under wrappers, and "not set" is an absent field

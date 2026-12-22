@@ -89,6 +89,7 @@ namespace tik4net.WinboxNative
         bool IWinboxNativeHost.UseGuiNames => _useGuiNames;
         bool IWinboxNativeHost.IsOpened => IsOpened;
         int IWinboxNativeHost.ReceiveTimeoutMs => ReceiveTimeoutMs;
+        Version? IWinboxNativeHost.RouterVersion => _routerVersion;
         void IWinboxNativeHost.EnsureNativeOpen() => EnsureNativeOpen();
         TikCommandDescriptor IWinboxNativeHost.Canonical(TikCommandDescriptor descriptor) => Canonical(descriptor);
         ITikCommand IWinboxNativeHost.CommandFor(string commandText) => CommandFor(commandText);
@@ -770,9 +771,15 @@ namespace tik4net.WinboxNative
             // thread on a cache miss (see WinboxRecordCodec.PrimeReferencesAsync).
             var rows = new List<TikRecordSentence>(records.Count);
             RowsTheApiHides.TryGetValue(apiPath, out var hidden);
+            bool idIsTheName = WinboxRecordId.IdIsTheName(apiPath, _routerVersion);
             foreach (var fields in await Codec.DecodeRowsAsync(records, plan, cancellationToken, learnKindWords: true)
                          .ConfigureAwait(false))
             {
+                // A file on RouterOS 7.21+ is named by its name over the API and the CLI ('**...'), not by the M2 handle,
+                // so the row carries that id: one a caller can hand to any transport. Before the filters below, which
+                // may name it.
+                if (idIsTheName && fields.TryGetValue("name", out var rowName) && fields.ContainsKey(TikSpecialProperties.Id))
+                    fields[TikSpecialProperties.Id] = WinboxRecordId.FormatName(rowName);
                 var row = new TikRecordSentence(fields);
                 if (hidden != null && row.Words.TryGetValue(hidden.Item1, out var hiddenValue)
                     && string.Equals(hiddenValue, hidden.Item2, StringComparison.Ordinal))
@@ -943,7 +950,7 @@ namespace tik4net.WinboxNative
                         id = atPosition;
                 }
                 else
-                    id = await References.FindIdByNameAsync(handler, resolver, element, cancellationToken).ConfigureAwait(false);
+                    id = await References.FindIdByNameAsync(handler, resolver, NameOf(element), cancellationToken).ConfigureAwait(false);
 
                 if (id == null)
                     throw NoSuchTarget(descriptor, rows != null && WinboxRecordSelector.TryParsePrintPosition(element, out _)
@@ -954,6 +961,13 @@ namespace tik4net.WinboxNative
             }
             return ids;
         }
+
+        /// <summary>
+        /// The name a row reference names: the name a <c>**</c> id carries (<see cref="WinboxRecordId.FormatName"/>, a
+        /// file on RouterOS 7.21+), otherwise the reference itself.
+        /// </summary>
+        internal static string NameOf(string reference)
+            => WinboxRecordId.TryParseName(reference, out string? name) ? name! : reference;
 
         // 'number' is the selector of a command that runs on ONE row, and the API refuses a list there before it runs
         // anything (7.25.3): the router reads the whole value as one item, so a value that starts with '*' is a handle
