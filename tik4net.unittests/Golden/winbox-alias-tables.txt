@@ -2601,12 +2601,12 @@ ShippedFieldAliases[/system/resource].ValueWords = null
 ShippedFieldAliases[/system/resource].WrittenDespiteMark = null
 ShippedFieldAliases[/system/script].AddrPortPairs = null
 ShippedFieldAliases[/system/script].AlsoKnownAs = null
-ShippedFieldAliases[/system/script].ApiToJg = ci{}
+ShippedFieldAliases[/system/script].ApiToJg = ci{'last-started'='last-time-started'}
 ShippedFieldAliases[/system/script].ConfirmedBy = null
 ShippedFieldAliases[/system/script].DerivedBools = null
 ShippedFieldAliases[/system/script].ExtraReadFlags = 0
 ShippedFieldAliases[/system/script].FallbackFields = null
-ShippedFieldAliases[/system/script].JgToApi = ci{}
+ShippedFieldAliases[/system/script].JgToApi = ci{'last-time-started'='last-started'}
 ShippedFieldAliases[/system/script].KeyToApi = {}
 ShippedFieldAliases[/system/script].KeyUiType = {}
 ShippedFieldAliases[/system/script].NotReportedKeys = null

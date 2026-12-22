@@ -633,7 +633,11 @@ namespace tik4net.Winbox
 
                 ["/interface/wireguard"] = new FieldAliasSet(writtenDespiteMark: new[] { "vrf" }),
                 ["/ip/ipsec/policy"] = new FieldAliasSet(writtenDespiteMark: new[] { "sa-src-address", "sa-dst-address" }),
-                ["/system/script"] = new FieldAliasSet(writtenDespiteMark: new[] { "owner" }),
+                // The window's 'Last Time Started' (u6c), sent only for a script that has run. Its epoch is already in the
+                // router's local time: it reads as the API's last-started on a CET router (7.25.3), unlike a BGP session's.
+                ["/system/script"] = new FieldAliasSet(
+                    both: Ci(("last-started", "last-time-started")),
+                    writtenDespiteMark: new[] { "owner" }),
 
                 // /system/logging/action: the window's field is {name:'Type',title:'Target'} — the API name
                 // is 'target', and 'type' is not an API field of this table at all.
