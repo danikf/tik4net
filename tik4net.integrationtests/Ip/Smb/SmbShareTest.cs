@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Objects;
 using tik4net.Objects.Ip.Smb;
+using tik4net.Objects.TikSystem;
 
 namespace tik4net.integrationtests
 {
@@ -45,6 +46,10 @@ namespace tik4net.integrationtests
             {
                 try { Connection.Delete(row); }
                 catch { /* best-effort cleanup */ }
+                // RouterOS 6.49 creates the share's directory and leaves it behind when the share is removed (22 of
+                // them on CHR2 by 2026-12-22); the name is this test's own, so the directory is too.
+                foreach (var directory in Connection.LoadAll<File>().Where(f => f.Name.Value == name))
+                    Connection.Delete(directory);
             }
         }
     }
