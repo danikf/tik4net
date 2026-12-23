@@ -101,12 +101,9 @@ namespace tik4net.integrationtests
                 // The contract is not "the first connect downloads everything" — mproxy can refuse partway,
                 // and the loader is built to keep what it got and continue on the next connect. So open
                 // repeatedly and assert the end state: the set completes, and once it has, opens are cheap.
-                // ⚠️ The pause was added on the belief that mproxy degrades under back-to-back M2 sessions
-                // and needs to be left alone before it will serve a full ~1 MB plugin set again. That is
-                // REFUTED (2026-07-28): eight full 18-plugin fetches back to back, no pauses, served `list`
-                // 8/8 and all 18 bodies in 7 of 8. The pause is kept only because this test failing
-                // inside a full run has not been measured yet, and removing it would change two things at
-                // once. It is not protecting against what the comment used to claim.
+                // The pause between opens is not something mproxy needs: eight full 18-plugin fetches back to
+                // back, without pauses, served `list` 8/8 and all 18 bodies in 7 of 8. A full native suite just
+                // before this test makes no difference to it either.
                 // A throwaway cache directory is NOT enough to make the load cold. The parsed-catalog cache
                 // is process-wide and keyed by the plugin set, not by the cache dir, so inside a full run
                 // an earlier connection has already populated it and this one is served from memory — 619
