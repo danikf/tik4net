@@ -270,7 +270,7 @@ namespace tik4net.Link
         /// <param name="torch">The command node.</param>
         extension(TikLinkCommand<ToolTorch> torch)
         {
-            /// <summary>Torch on <paramref name="interfaceName"/> for <paramref name="duration"/>; <see cref="ToolTorchConnectionExtensions.Torch"/>.</summary>
+            /// <summary>Torch on <paramref name="interfaceName"/> for <paramref name="duration"/>; <see cref="ToolTorchConnectionExtensions.Torch(ITikConnection, string, TimeSpan)"/>.</summary>
             /// <param name="interfaceName">The interface to watch.</param>
             /// <param name="duration">How long to watch.</param>
             [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
@@ -278,7 +278,15 @@ namespace tik4net.Link
             public IList<ToolTorch> Execute(string interfaceName, TimeSpan duration)
                 => torch.InnerConnection.Torch(interfaceName, duration);
 
-            /// <summary>Torch on <paramref name="interfaceName"/> for <paramref name="duration"/>; <see cref="ToolTorchConnectionExtensions.TorchAsync"/>.</summary>
+            /// <summary>Torch on the interface and the traffic <paramref name="options"/> name, for <paramref name="duration"/>; <see cref="ToolTorchConnectionExtensions.Torch(ITikConnection, ToolTorchOptions, TimeSpan)"/>.</summary>
+            /// <param name="options">The interface and the filters.</param>
+            /// <param name="duration">How long to watch.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IList<ToolTorch> Execute(ToolTorchOptions options, TimeSpan duration)
+                => torch.InnerConnection.Torch(options, duration);
+
+            /// <summary>Torch on <paramref name="interfaceName"/> for <paramref name="duration"/>; <see cref="ToolTorchConnectionExtensions.TorchAsync(ITikConnection, string, TimeSpan, CancellationToken)"/>.</summary>
             /// <param name="interfaceName">The interface to watch.</param>
             /// <param name="duration">How long to watch.</param>
             /// <param name="cancellationToken">Cancels the command.</param>
@@ -286,6 +294,33 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public Task<IList<ToolTorch>> ExecuteAsync(string interfaceName, TimeSpan duration, CancellationToken cancellationToken = default(CancellationToken))
                 => torch.InnerConnection.TorchAsync(interfaceName, duration, cancellationToken);
+
+            /// <summary>Torch on the interface and the traffic <paramref name="options"/> name, for <paramref name="duration"/>; <see cref="ToolTorchConnectionExtensions.TorchAsync(ITikConnection, ToolTorchOptions, TimeSpan, CancellationToken)"/>.</summary>
+            /// <param name="options">The interface and the filters.</param>
+            /// <param name="duration">How long to watch.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<IList<ToolTorch>> ExecuteAsync(ToolTorchOptions options, TimeSpan duration, CancellationToken cancellationToken = default(CancellationToken))
+                => torch.InnerConnection.TorchAsync(options, duration, cancellationToken);
+
+            /// <summary>Torch on <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, each row to <paramref name="onRow"/> as the router sends it; <see cref="ToolTorchConnectionExtensions.TorchMonitorAsync(ITikConnection, string, Action{ToolTorch}, CancellationToken)"/>.</summary>
+            /// <param name="interfaceName">The interface to watch.</param>
+            /// <param name="onRow">Called for each row, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the torch; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(string interfaceName, Action<ToolTorch> onRow, CancellationToken cancellationToken)
+                => torch.InnerConnection.TorchMonitorAsync(interfaceName, onRow, cancellationToken);
+
+            /// <summary>Torch on the interface and the traffic <paramref name="options"/> name until <paramref name="cancellationToken"/> stops it, each row to <paramref name="onRow"/> as the router sends it; <see cref="ToolTorchConnectionExtensions.TorchMonitorAsync(ITikConnection, ToolTorchOptions, Action{ToolTorch}, CancellationToken)"/>.</summary>
+            /// <param name="options">The interface and the filters.</param>
+            /// <param name="onRow">Called for each row, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the torch; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(ToolTorchOptions options, Action<ToolTorch> onRow, CancellationToken cancellationToken)
+                => torch.InnerConnection.TorchMonitorAsync(options, onRow, cancellationToken);
 
 #if NET8_0_OR_GREATER
             /// <summary>Torch on <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, each row as the router sends it.</summary>
@@ -297,6 +332,16 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IAsyncEnumerable<ToolTorch> StreamAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
                 => torch.InnerConnection.TorchStreamAsync(interfaceName, cancellationToken);
+
+            /// <summary>Torch on the interface and the traffic <paramref name="options"/> name until <paramref name="cancellationToken"/> stops it, each row as the router sends it.</summary>
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+            /// <param name="options">The interface and the filters.</param>
+            /// <param name="cancellationToken">Stops the torch.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<ToolTorch> StreamAsync(ToolTorchOptions options, CancellationToken cancellationToken = default(CancellationToken))
+                => torch.InnerConnection.TorchStreamAsync(options, cancellationToken);
 #endif
         }
 

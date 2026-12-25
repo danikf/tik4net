@@ -220,6 +220,11 @@ MAC-Telnet.
 A polled stream of a continuous monitor (`/tool profile`, `ExecuteWithCallbackAsync` over a CLI transport) takes the
 same snapshot every round, so it falls back the same way.
 
+**Torch splits its rows by its inputs.** Measured over the API on 6.49.21: with `interface` alone it reports totals only;
+`src-address=0.0.0.0/0` adds the source address to a row, `port=any` the ports, `ip-protocol=any` the protocol.
+`ToolTorchOptions.PerFlow` sends all of them. 7.21.5 and 7.25.3 split by flow whatever is sent. On both, the inputs are the
+only filter: 7.25.3 ignores a `?` query on torch without an error, and refuses a list in any input.
+
 **Torch has no `proplist=`.** `:put [/tool torch interface=ether1 duration=4 freeze-frame-interval=2 proplist=…]`
 is refused at the column `proplist=` starts on (`expected end of command (line 1 column 71)`); without it the
 command prints its plain table, even inside `:put`: frames between `-- [Q quit|D dump|C-z pause]` lines, a header,

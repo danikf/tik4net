@@ -121,10 +121,21 @@ namespace tik4net.Objects.Tool
         /// <returns>The rows, as a list: the read is over when this returns.</returns>
         public static IList<ToolTorch> Torch(this ITikConnection connection, string interfaceName, TimeSpan duration)
         {
-            Guard.ArgumentNotNull(connection, nameof(connection));
-            return CollectAsync(connection, InterfaceParameter(connection, interfaceName), duration, CancellationToken.None)
+            return CollectAsync(connection, new ToolTorchOptions(interfaceName), duration, CancellationToken.None)
                 .GetAwaiter().GetResult();
         }
+
+        /// <summary>
+        /// Runs torch on the interface and the traffic <paramref name="options"/> name, for <paramref name="duration"/>, then
+        /// cancels it on the router, and returns every row it reported, as
+        /// <see cref="Torch(ITikConnection, string, TimeSpan)"/> does. Needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="options">The interface and the filters.</param>
+        /// <param name="duration">How long to watch. A negative value is zero.</param>
+        /// <returns>The rows, as a list: the read is over when this returns.</returns>
+        public static IList<ToolTorch> Torch(this ITikConnection connection, ToolTorchOptions options, TimeSpan duration)
+            => CollectAsync(connection, options, duration, CancellationToken.None).GetAwaiter().GetResult();
 
         /// <summary>
         /// Async counterpart of <see cref="Torch(ITikConnection, string, TimeSpan)"/>: torch on
@@ -137,10 +148,52 @@ namespace tik4net.Objects.Tool
         /// <param name="cancellationToken">Ends the read early, with <see cref="OperationCanceledException"/>.</param>
         public static Task<IList<ToolTorch>> TorchAsync(this ITikConnection connection, string interfaceName, TimeSpan duration,
             CancellationToken cancellationToken = default(CancellationToken))
-        {
-            Guard.ArgumentNotNull(connection, nameof(connection));
-            return CollectAsync(connection, InterfaceParameter(connection, interfaceName), duration, cancellationToken);
-        }
+            => CollectAsync(connection, new ToolTorchOptions(interfaceName), duration, cancellationToken);
+
+        /// <summary>
+        /// Async counterpart of <see cref="Torch(ITikConnection, ToolTorchOptions, TimeSpan)"/>. Needs
+        /// <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="options">The interface and the filters.</param>
+        /// <param name="duration">How long to watch. A negative value is zero.</param>
+        /// <param name="cancellationToken">Ends the read early, with <see cref="OperationCanceledException"/>.</param>
+        public static Task<IList<ToolTorch>> TorchAsync(this ITikConnection connection, ToolTorchOptions options, TimeSpan duration,
+            CancellationToken cancellationToken = default(CancellationToken))
+            => CollectAsync(connection, options, duration, cancellationToken);
+
+        /// <summary>
+        /// Runs torch on <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, and calls
+        /// <paramref name="onRow"/> with each row as the router sends it. Needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <remarks>The callback runs on a background thread. On net10.0,
+        /// <c>TorchStreamAsync</c> gives the same rows to an <c>await foreach</c>.</remarks>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="interfaceName">The interface to watch.</param>
+        /// <param name="onRow">Called for each row.</param>
+        /// <param name="cancellationToken">Stops the torch, on the router too.</param>
+        /// <returns>A task that ends when the torch has ended: with <see cref="OperationCanceledException"/> when
+        /// <paramref name="cancellationToken"/> stopped it, with the router's error when it refused the command.</returns>
+        /// <exception cref="ArgumentException"><paramref name="interfaceName"/> is <see langword="null"/> or empty.</exception>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static Task TorchMonitorAsync(this ITikConnection connection, string interfaceName, Action<ToolTorch> onRow,
+            CancellationToken cancellationToken)
+            => MonitorAsync(connection, new ToolTorchOptions(interfaceName), onRow, cancellationToken);
+
+        /// <summary>
+        /// Runs torch on the interface and the traffic <paramref name="options"/> name, as
+        /// <see cref="TorchMonitorAsync(ITikConnection, string, Action{ToolTorch}, CancellationToken)"/> does.
+        /// </summary>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="options">The interface and the filters.</param>
+        /// <param name="onRow">Called for each row, on a background thread.</param>
+        /// <param name="cancellationToken">Stops the torch, on the router too.</param>
+        /// <returns>A task that ends when the torch has ended: with <see cref="OperationCanceledException"/> when
+        /// <paramref name="cancellationToken"/> stopped it, with the router's error when it refused the command.</returns>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static Task TorchMonitorAsync(this ITikConnection connection, ToolTorchOptions options, Action<ToolTorch> onRow,
+            CancellationToken cancellationToken)
+            => MonitorAsync(connection, options, onRow, cancellationToken);
 
 #if NET8_0_OR_GREATER
         /// <summary>
@@ -156,14 +209,37 @@ namespace tik4net.Objects.Tool
         /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
         public static IAsyncEnumerable<ToolTorch> TorchStreamAsync(this ITikConnection connection, string interfaceName,
             CancellationToken cancellationToken = default(CancellationToken))
-        {
-            Guard.ArgumentNotNull(connection, nameof(connection));
-            return TikConnectionAsyncExtensions.LoadMonitorAsync<ToolTorch>(connection, cancellationToken,
-                InterfaceParameter(connection, interfaceName));
-        }
+            => StreamAsync(connection, new ToolTorchOptions(interfaceName), cancellationToken);
+
+        /// <summary>
+        /// Runs torch on the interface and the traffic <paramref name="options"/> name until
+        /// <paramref name="cancellationToken"/> stops it, as
+        /// <see cref="TorchStreamAsync(ITikConnection, string, CancellationToken)"/> does. net10.0 only; needs
+        /// <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="options">The interface and the filters.</param>
+        /// <param name="cancellationToken">Stops the torch.</param>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static IAsyncEnumerable<ToolTorch> TorchStreamAsync(this ITikConnection connection, ToolTorchOptions options,
+            CancellationToken cancellationToken = default(CancellationToken))
+            => StreamAsync(connection, options, cancellationToken);
+
+        private static IAsyncEnumerable<ToolTorch> StreamAsync(ITikConnection connection, ToolTorchOptions options,
+            CancellationToken cancellationToken)
+            => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolTorch>(connection, cancellationToken, Parameters(connection, options));
 #endif
 
-        private static async Task<IList<ToolTorch>> CollectAsync(ITikConnection connection, ITikCommandParameter parameter,
+        private static Task MonitorAsync(ITikConnection connection, ToolTorchOptions options, Action<ToolTorch> onRow,
+            CancellationToken cancellationToken)
+            => connection.LoadWithCallbackAsync(onRow, cancellationToken, Parameters(connection, options));
+
+        // Not async, so that a missing argument is refused at the call and not in the task.
+        private static Task<IList<ToolTorch>> CollectAsync(ITikConnection connection, ToolTorchOptions options, TimeSpan duration,
+            CancellationToken cancellationToken)
+            => CollectAsync(connection, Parameters(connection, options), duration, cancellationToken);
+
+        private static async Task<IList<ToolTorch>> CollectAsync(ITikConnection connection, ITikCommandParameter[] parameters,
             TimeSpan duration, CancellationToken cancellationToken)
         {
             var rows = new List<ToolTorch>();
@@ -172,7 +248,7 @@ namespace tik4net.Objects.Tool
                 window.CancelAfter(duration < TimeSpan.Zero ? TimeSpan.Zero : duration);
                 try
                 {
-                    await connection.LoadWithCallbackAsync<ToolTorch>(row => { lock (rows) rows.Add(row); }, window.Token, parameter)
+                    await connection.LoadWithCallbackAsync<ToolTorch>(row => { lock (rows) rows.Add(row); }, window.Token, parameters)
                         .ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -185,10 +261,11 @@ namespace tik4net.Objects.Tool
                 return rows.ToList();
         }
 
-        private static ITikCommandParameter InterfaceParameter(ITikConnection connection, string interfaceName)
+        private static ITikCommandParameter[] Parameters(ITikConnection connection, ToolTorchOptions options)
         {
-            Guard.ArgumentNotNullOrEmptyString(interfaceName, nameof(interfaceName));
-            return connection.CreateParameter("interface", interfaceName, TikCommandParameterFormat.NameValue);
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            Guard.ArgumentNotNull(options, nameof(options));
+            return options.ToParameters(connection);
         }
     }
 }

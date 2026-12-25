@@ -708,6 +708,9 @@ same parameters.
   `ExecuteAsync` / `StreamAsync` forward to the entity's `*ConnectionExtensions` helper (`Ping`, `PingAsync`,
   `PingStreamAsync`). A `…StreamAsync` helper (net10.0) runs the command as a monitor through the internal
   `TikConnectionAsyncExtensions.LoadMonitorAsync`, which needs `Listen`. A missing helper is added to the mapper first.
+  Torch also has `MonitorAsync` (`TorchMonitorAsync`), the callback form for both targets. A command with inputs beyond
+  its subject takes them as an options class whose constructor requires the subject (`ToolTorchOptions(interfaceName)`),
+  not as a typed filter: the inputs are not the row's fields, and the router ignores a query on such a command.
 - **Compilers.** The library builds on `netstandard2.0`. A consumer needs C# 14 for the property syntax. An older
   compiler, down to the C# 5 `csc.exe` of .NET Framework, sees a property as a static call
   (`TikLinkExtensions.get_Link(c)`) and a block's method as an ordinary extension method.

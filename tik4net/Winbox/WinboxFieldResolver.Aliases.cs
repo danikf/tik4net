@@ -2110,7 +2110,9 @@ namespace tik4net.Winbox
         /// Members renamed by NUMBER, for a map that gives one name to two numbers: field name → number → (the window's
         /// label, the router's). The window's torch port list calls 3986 'winbox' and 3987 'winbox-tls' beside 8291 'winbox';
         /// the router calls them winbox-old and winbox-old-tls (a torch of connections to each prints 3986 (winbox-old),
-        /// 7.25.3), and port=winbox there is 8291. Renamed only where the label is the one measured.
+        /// 7.25.3), and port=winbox there is 8291. The torch window's MAC Protocol 3 is 'all' where the router's word is any
+        /// (its completion, 6.49.21 and 7.25.3); no other mac-protocol list of the catalog has a 3. Renamed only where the
+        /// label is the one measured.
         /// </summary>
         private static readonly Dictionary<string, Dictionary<int, Tuple<string, string>>> EnumMembersByNumber =
             new Dictionary<string, Dictionary<int, Tuple<string, string>>>(StringComparer.OrdinalIgnoreCase)
@@ -2119,6 +2121,10 @@ namespace tik4net.Winbox
                 {
                     [3986] = Tuple.Create("winbox", "winbox-old"),
                     [3987] = Tuple.Create("winbox-tls", "winbox-old-tls"),
+                },
+                ["mac-protocol"] = new Dictionary<int, Tuple<string, string>>
+                {
+                    [3] = Tuple.Create("all", "any"),
                 },
             };
 
