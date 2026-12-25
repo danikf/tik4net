@@ -181,12 +181,16 @@ namespace tik4net.Winbox
             // RouterOS hashes only the account name into the validator: login options after '+' (WinBox's "user+r" to a
             // RoMON agent) travel in the name sent above but not here (Docs/findings-romon.md, "Agent login").
             EcSrp5Proof proof = client.Answer(challenge, pass, EcSrp5.AccountName(user));
-            SendHandshakeFrame(proof.ClientConfirmation);
+            SendProof(proof.ClientConfirmation);
 
             // Establish what actually arrived before reading anything into it. Folding "no frame" into
             // the digest comparison made a lost or late UDP reply indistinguishable from a rejected
             // password — and over the MAC layer a lost reply is by far the likelier of the two.
-            byte[]? serverCc = RecvHandshakeFrame(timeoutMs);
+            byte[]? serverCc;
+            try { serverCc = RecvHandshakeFrame(timeoutMs); }
+            finally { _proofAnswered.Set(); }   // answered, refused or given up on: a close has nothing left to wait for
+            if (_closed)
+                throw new ObjectDisposedException(GetType().Name, "The MAC-WinBox session was closed during its login.");
             if (serverCc == null)
                 throw new InvalidOperationException(
                     $"MAC-WinBox: no server confirmation within {timeoutMs} ms. The handshake did not " +
@@ -207,6 +211,19 @@ namespace tik4net.Winbox
             catch (System.IO.IOException) when (_routerEnded)
             {
                 throw new MacLayerLoginClosedSilentlyException("WinBox over MAC");
+            }
+        }
+
+        // Set except between the client's proof and the router's answer to it: the END waits for it (SendEnd).
+        private readonly ManualResetEventSlim _proofAnswered = new ManualResetEventSlim(true);
+
+        // Under SendGate, as SendEnd is: either the END is out first and the proof is refused, or the END sees the proof.
+        private void SendProof(byte[] clientConfirmation)
+        {
+            lock (SendGate)
+            {
+                SendHandshakeFrame(clientConfirmation);
+                _proofAnswered.Reset();
             }
         }
 
@@ -500,7 +517,25 @@ namespace tik4net.Winbox
         {
             _closed = true;   // stops the reader loop before the socket it polls is disposed
             StopIdlePump();   // and the idle pump, for the same reason
-            try { Send(PktEnd, null); } catch { /* ignore — see remarks */ }
+            try { SendEnd(); } catch { /* ignore — see remarks */ }
+        }
+
+        // How long a close waits for the router's answer to the login's proof. The answer takes 10-150 ms on the lab
+        // routers; the bound is for a router that never answers.
+        private const int ProofAnswerGraceMs = 3000;
+
+        // Ends the session, but not while the router checks the login's proof. RouterOS takes an END sent then (it answers
+        // it with its own) and finishes the login all the same: the WinBox session that login opens is ended by nothing,
+        // a later END included, and stays in /user/active (Docs/findings-mactelnet.md §9.1). The open's own thread is
+        // reading meanwhile; a cancel closes the session from another one.
+        private void SendEnd()
+        {
+            lock (SendGate)
+            {
+                if (_proofAnswered.IsSet) { Send(PktEnd, null); return; }
+            }
+            _proofAnswered.Wait(ProofAnswerGraceMs);   // outside the gate: the reader acknowledges the answer under it
+            Send(PktEnd, null);
         }
     }
 }

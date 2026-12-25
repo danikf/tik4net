@@ -289,6 +289,18 @@ The handshake that follows SESSIONSTART is synchronous. A cancelled WinBox open 
 between retries watches the token too: a cancel comes back within ~1 s wherever it lands, on all four WinBox
 transports (`WinboxSessionLimitTest`, 7.25.3).
 
+**An END does not cancel a login the router is still checking.** Between the client's EC-SRP5 proof and the router's
+confirmation (~150 ms on 7.21.5 with a password, ~10 ms on 7.25.3 with an empty one) RouterOS takes an END and
+answers it with its own END within ~15 ms, but that ends only the MAC-layer session. The login goes on and opens its
+WinBox session, which `/user/active` then goes on listing (`via=winbox`, over ten minutes later too): an END resent 20, 500 or 2000 ms later
+gets no answer and changes nothing. An END sent before the proof, or once the confirmation has come, leaves nothing.
+On 7.21.5 ten of eleven cancels between those two packets left a session, so it is not a lost datagram either. So
+`WinboxMacM2Session` holds the END of a close back while the proof is unanswered: at most 3 s, for a router that never
+answers. Held back, 105 cancels swept across that window on the two routers left no session
+(`WinboxMacCloseDuringLoginTests` has the order over loopback, `RomonRelayTest`'s cancelled opens the live one).
+WinBox native over MAC shares the channel. A MAC-Telnet open does not look at the cancel before its login is over, so
+it sends no END in that window.
+
 It needs its own retry because it falls outside every other mechanism:
 
 - it is **not** DATA, so it never enters the unacknowledged queue (§9.2), and
