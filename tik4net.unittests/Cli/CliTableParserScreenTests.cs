@@ -63,5 +63,20 @@ namespace tik4net.unittests.Cli
             Assert.IsNull(table.Feed("  # ADDRESS                          LOSS SENT    LAST     AVG    BEST   WORST STD-DEV STATUS"));
             Assert.IsTrue(table.HasHeader);
         }
+
+        [TestMethod]
+        public void ACellWiderThanItsHeader_IsNotSharedWithTheColumnBeforeIt()
+        {
+            // RouterOS 6.49.21, a hop that did not answer: 'timeout' is right-aligned under LAST and begins left of it. Cut
+            // at the header's position the row read sent='1 ti' last='meout'.
+            var table = new CliTableParser();
+            table.Feed(" # ADDRESS                          LOSS SENT    LAST     AVG    BEST   WORST STD-DEV STATUS");
+            var answered = table.Feed(" 1 192.168.4.1                        0%    1   0.4ms     0.4     0.4     0.4       0")!.Words;
+            var silent = table.Feed(" 2                                  100%    1 timeout")!.Words;
+
+            Assert.AreEqual("address=192.168.4.1 loss=0% sent=1 last=0.4ms avg=0.4 best=0.4 worst=0.4 std-dev=0",
+                string.Join(" ", answered.Select(w => w.Key + "=" + w.Value)));
+            Assert.AreEqual("loss=100% sent=1 last=timeout", string.Join(" ", silent.Select(w => w.Key + "=" + w.Value)));
+        }
     }
 }

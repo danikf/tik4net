@@ -253,6 +253,12 @@ aliases. Only stable text/keys are shipped — types still come live from `.jg`.
   `fixedpoint scale:1000 postfix:'ms'`; `Time` is an `enm` (`4294967295` = `timeout`) whose element child is that
   fixedpoint, so its scale comes from the child (`WinboxJgField.ElementScale`). A timed-out echo carries no `0x7`
   and reads `status=timeout`, as on the API.
+- the request's inputs under the API's names: `do-not-fragment` → `dont-fragment` (`b4`); `interval` is `u2`, which
+  RouterOS 6's window labels `Timeout`. RouterOS 7's Ping and Traceroute windows have no Interface and no VRF: their
+  target allows both (`46viDm` / `46viD` on 7.21.5, `46v%Dm` for ping on 7.25.3), so `interface=ether1 vrf=main` is
+  written into it as `192.0.2.1%ether1@main` (`WinboxNativeMonitor.WithQualifiedTarget`); the API takes that spelling
+  too on 7.x and refuses it on 6.x. RouterOS 6's windows have an Interface and a Routing Table of their own. No
+  version's Traceroute window has `do-not-fragment`, so it is refused there as an unknown parameter.
 - the address rides as the `addr` composite described in §23.1 (nested message under key `0x16`,
   IPv4 on sub-key `0xFEFF20`). Request fields go through even for `ro:1` (`allowReadOnly`).
 

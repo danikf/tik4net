@@ -465,7 +465,12 @@ namespace tik4net.Winbox
         private static readonly FieldAliasSet PingAliases = new FieldAliasSet(
             both: Ci(("count", "packet-count"), ("size", "packet-size"), ("seq", "seq-#"), ("min-rtt", "min"),
                      ("avg-rtt", "avg"), ("max-rtt", "max")),
-            apiToJgOnly: Ci(("address", "ping-to")),
+            apiToJgOnly: Ci(("address", "ping-to"), ("do-not-fragment", "dont-fragment")),
+            // RouterOS 6's window labels the interval 'Timeout' (u2, the key 7.x labels 'Interval').
+            fallbackFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["interval"] = new WinboxJgField("interval", 0x2, M2Type.U32, false, uiType: "number", postfix: "ms"),
+            },
             keyToApi: new Dictionary<int, string> { [0x1] = "host", [0x67] = "packet-loss" },
             keyUiType: new Dictionary<int, string> { [0x1] = "ipaddr" },
             syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)

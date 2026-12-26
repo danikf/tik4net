@@ -60,6 +60,7 @@ namespace tik4net.Cli
         {
             internal string? Name; // null for a column that occupies space but names no field (the '#' ordinal)
             internal int Start;   // inclusive
+            internal int HeaderEnd; // exclusive: where the header's own text ends
             internal int End;     // exclusive; int.MaxValue for the last column
         }
 
@@ -150,23 +151,40 @@ namespace tik4net.Cli
                 return null;
 
             var words = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            int previousEnd = int.MaxValue;
             foreach (var col in _columns)
             {
+                int start = Math.Min(col.Start, previousEnd);   // the cell may begin left of its column: see CellEnd
+                int cellEnd = CellEnd(line, col);
+                previousEnd = cellEnd;
                 if (col.Name == null)     // the '#' ordinal — spans the line, names no field
                     continue;
-                if (col.Start >= line.Length)
+                if (start >= line.Length)
                     continue;
-                int end = col.End == int.MaxValue ? line.Length : Math.Min(col.End, line.Length);
-                if (end <= col.Start)
+                int end = Math.Min(cellEnd, line.Length);
+                if (end <= start)
                     continue;
 
-                string value = line.Substring(col.Start, end - col.Start).Trim();
+                string value = line.Substring(start, end - start).Trim();
                 if (value.Length > 0 && !IsCutToColumn(line, col, value))
                     words[col.Name] = value;
             }
 
             // Every column empty → not a row at all (a separator or a stray repaint fragment).
             return words.Count == 0 ? null : new TikRecordSentence(words);
+        }
+
+        // Where this column's cell ends in the row: at the column's end, unless that cuts through a word which began past
+        // this column's header. Such a word is the next column's, right-aligned and wider than its header: RouterOS 6
+        // prints a silent traceroute hop as 'SENT    LAST' over '   1 timeout', which read as sent='1 ti' last='meout'.
+        private static int CellEnd(string line, Column col)
+        {
+            if (col.End >= line.Length || col.End == 0 || line[col.End] == ' ' || line[col.End - 1] == ' ')
+                return col.End;
+            int word = col.End - 1;
+            while (word > 0 && line[word - 1] != ' ')
+                word--;
+            return word >= col.HeaderEnd ? word : col.End;
         }
 
         // A value too wide for a fixed-width column is cut to it and ends in '...': a 6.49.13 BGP advertisements row
@@ -230,6 +248,7 @@ namespace tik4net.Cli
                 {
                     Name = name == "#" ? null : name,
                     Start = start,
+                    HeaderEnd = tokens[i].Index + tokens[i].Length,
                     End = end,
                 });
             }

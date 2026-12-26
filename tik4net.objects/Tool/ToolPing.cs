@@ -136,6 +136,17 @@ namespace tik4net.Objects.Tool
         }
 
         /// <summary>
+        /// Pings the address <paramref name="options"/> name, the way they say, <paramref name="count"/> times, as
+        /// <see cref="Ping(ITikConnection, string, int)"/> does.
+        /// </summary>
+        /// <param name="connection">Connection to the router the pings leave from.</param>
+        /// <param name="options">The address and the command's other inputs.</param>
+        /// <param name="count">Number of pings.</param>
+        /// <returns>The rows, as a list: the read is over when this returns.</returns>
+        public static IList<ToolPing> Ping(this ITikConnection connection, ToolPingOptions options, int count)
+            => connection.LoadList<ToolPing>(Parameters(connection, options, count));
+
+        /// <summary>
         /// Pings given <paramref name="address"/> and waits for <paramref name="count"/> results. Async counterpart of
         /// <see cref="Ping(ITikConnection, string, int)"/>: the same command, awaited (needs
         /// <see cref="TikConnectionCapability.AsyncCommands"/>).
@@ -151,6 +162,18 @@ namespace tik4net.Objects.Tool
                 connection.CreateParameter("address", address, TikCommandParameterFormat.NameValue),
                 connection.CreateParameter("count", count.ToString(CultureInfo.InvariantCulture), TikCommandParameterFormat.NameValue));
         }
+
+        /// <summary>
+        /// Async counterpart of <see cref="Ping(ITikConnection, ToolPingOptions, int)"/>: the same command, awaited (needs
+        /// <see cref="TikConnectionCapability.AsyncCommands"/>).
+        /// </summary>
+        /// <param name="connection">Connection to the router the pings leave from.</param>
+        /// <param name="options">The address and the command's other inputs.</param>
+        /// <param name="count">Number of pings.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        public static Task<IList<ToolPing>> PingAsync(this ITikConnection connection, ToolPingOptions options, int count,
+            CancellationToken cancellationToken = default(CancellationToken))
+            => connection.LoadListAsync<ToolPing>(cancellationToken, Parameters(connection, options, count));
 
 #if NET8_0_OR_GREATER
         /// <summary>
@@ -192,7 +215,41 @@ namespace tik4net.Objects.Tool
                 connection.CreateParameter("address", address, TikCommandParameterFormat.NameValue),
                 connection.CreateParameter("count", count.ToString(CultureInfo.InvariantCulture), TikCommandParameterFormat.NameValue));
         }
+
+        /// <summary>
+        /// Pings the address <paramref name="options"/> name, the way they say, until <paramref name="cancellationToken"/>
+        /// stops it, as <see cref="PingStreamAsync(ITikConnection, string, CancellationToken)"/> does. net10.0 only; needs
+        /// <see cref="TikConnectionCapability.Listen"/>, and is refused over REST.
+        /// </summary>
+        /// <param name="connection">Connection to the router the pings leave from.</param>
+        /// <param name="options">The address and the command's other inputs.</param>
+        /// <param name="cancellationToken">Stops the ping.</param>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static IAsyncEnumerable<ToolPing> PingStreamAsync(this ITikConnection connection, ToolPingOptions options,
+            CancellationToken cancellationToken = default(CancellationToken))
+            => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolPing>(connection, cancellationToken, Parameters(connection, options, null));
+
+        /// <summary>
+        /// Pings the address <paramref name="options"/> name, the way they say, <paramref name="count"/> times, one row per
+        /// echo as it arrives, as <see cref="PingStreamAsync(ITikConnection, string, int, CancellationToken)"/> does.
+        /// net10.0 only; needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <param name="connection">Connection to the router the pings leave from.</param>
+        /// <param name="options">The address and the command's other inputs.</param>
+        /// <param name="count">Number of pings.</param>
+        /// <param name="cancellationToken">Stops the ping.</param>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static IAsyncEnumerable<ToolPing> PingStreamAsync(this ITikConnection connection, ToolPingOptions options, int count,
+            CancellationToken cancellationToken = default(CancellationToken))
+            => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolPing>(connection, cancellationToken, Parameters(connection, options, count));
 #endif
+
+        private static ITikCommandParameter[] Parameters(ITikConnection connection, ToolPingOptions options, int? count)
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            Guard.ArgumentNotNull(options, nameof(options));
+            return options.ToParameters(connection, count);
+        }
     }
 
 }

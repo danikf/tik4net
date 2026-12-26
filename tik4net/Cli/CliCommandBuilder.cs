@@ -637,6 +637,14 @@ namespace tik4net.Cli
             }
         }
 
+        /// <summary>
+        /// Command inputs the terminal takes by their bare name only: <c>/ping … do-not-fragment=yes</c> is
+        /// <c>expected end of command</c> (7.21.5, 6.49.21) where the API and REST take both <c>yes</c> and <c>no</c>. True
+        /// sends the name, false leaves it out.
+        /// </summary>
+        private static readonly HashSet<string> BareCommandFlags =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "do-not-fragment" };
+
         // The command's own inputs, an empty value a bare flag. A Filter-format parameter is one only on the read path, where
         // the inputs arrive in that format. The names in 'excluded' are the builder's own.
         private static void AppendInputs(StringBuilder sb, IList<ITikCommandParameter> parameters, bool includeFilters,
@@ -652,9 +660,13 @@ namespace tik4net.Cli
                     continue;
 
                 RequireName(p.Name);
+                bool bareFlag = BareCommandFlags.Contains(p.Name) && TikBoolText.TryParse(p.Value, out _);
+                if (bareFlag && !TikBoolText.IsTrue(p.Value))
+                    continue;
+
                 sb.Append(' ');
                 sb.Append(p.Name);
-                if (!string.IsNullOrEmpty(p.Value))
+                if (!bareFlag && !string.IsNullOrEmpty(p.Value))
                 {
                     sb.Append('=');
                     sb.Append(QuoteIfNeeded(p.Value));

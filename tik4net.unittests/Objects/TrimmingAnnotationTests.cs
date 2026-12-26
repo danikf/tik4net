@@ -67,7 +67,8 @@ namespace tik4net.unittests.Objects
             Assert.IsFalse(ProducesEntities(typeof(void)));
             Assert.IsFalse(ProducesEntities(typeof(string)));
 
-            var ping = typeof(ToolPingConnectionExtensions).GetMethod(nameof(ToolPingConnectionExtensions.Ping))!;
+            var ping = typeof(ToolPingConnectionExtensions).GetMethod(nameof(ToolPingConnectionExtensions.Ping),
+                new[] { typeof(ITikConnection), typeof(string), typeof(int) })!;
             Assert.IsTrue(ProducesEntities(ping.ReturnType));
             Assert.IsTrue(IsCovered(ping));
             Assert.IsTrue(PublicMethods().Count(m => m.IsGenericMethodDefinition) > 20,

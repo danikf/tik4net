@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using tik4net.Connection;
@@ -156,6 +157,40 @@ namespace tik4net.WinboxNative
         // How often a snapshot monitor with no window of its own (/interface/monitor-traffic) re-reads its parent record.
         private const int SnapshotMonitorIntervalMs = 1000;
 
+        /// <summary>
+        /// The command with its <c>interface</c> and <c>vrf</c> written into <c>address</c>, where the window takes them
+        /// there: RouterOS 7's Ping and Traceroute windows have no such fields, their target is an <c>addr</c> that allows
+        /// <c>192.0.2.1%ether1@main</c>. RouterOS 6's windows have an Interface of their own and are left alone.
+        /// </summary>
+        internal static TikCommandDescriptor WithQualifiedTarget(TikCommandDescriptor descriptor, WinboxFieldResolver resolver)
+        {
+            string? forms = resolver.AddressForms("address");
+            var target = descriptor.Parameters.FirstOrDefault(p => IsInput(p, "address"));
+            if (forms == null || target == null || string.IsNullOrEmpty(target.Value))
+                return descriptor;
+
+            string value = target.Value!;
+            var folded = new List<ITikCommandParameter> { target };
+            void Fold(string name, char separator, bool allowed)
+            {
+                var qualifier = descriptor.Parameters.FirstOrDefault(p => IsInput(p, name));
+                if (!allowed || qualifier == null || string.IsNullOrEmpty(qualifier.Value) || resolver.HasField(name))
+                    return;
+                value += separator + qualifier.Value;
+                folded.Add(qualifier);
+            }
+            Fold("interface", '%', forms.IndexOf('i') >= 0 || forms.IndexOf('%') >= 0);
+            Fold("vrf", '@', forms.IndexOf('v') >= 0);
+            if (folded.Count == 1) return descriptor;
+
+            var parameters = descriptor.Parameters.Where(p => !folded.Contains(p)).ToList();
+            parameters.Insert(0, new TikCommandParameter(target.Name, value, target.ParameterFormat));
+            return descriptor.With(parameters: parameters);
+        }
+
+        private static bool IsInput(ITikCommandParameter parameter, string name)
+            => string.Equals(TikParameterFormat.BareName(parameter.Name), name, StringComparison.OrdinalIgnoreCase);
+
         // The monitor worker: the pass loop (RunPassesAsync) on this background thread, blocking on it as every other
         // synchronous path in this transport blocks on its awaited form. Request-field encoding runs here (not on the
         // caller) so a runtime resolution failure (e.g. interface not found) surfaces async via onError, matching the
@@ -204,7 +239,7 @@ namespace tik4net.WinboxNative
                 // exceptions RunActionWindow makes, for the same reasons. skipSnapshotModifier, because
                 // once/duration instruct the client and no window has an input of that name.
                 var requestFields = await _host.EncodeNameValueFieldsAsync(
-                    spec.Handler, descriptor, resolver, skipId: true, cancellationToken, allowReadOnly: true,
+                    spec.Handler, WithQualifiedTarget(descriptor, resolver), resolver, skipId: true, cancellationToken, allowReadOnly: true,
                     includeFilters: true, skipSnapshotModifier: true).ConfigureAwait(false);
                 id = await _host.Ops.StartMonitorAsync(spec.Handler, spec.StartCmd, requestFields, cancellationToken)
                     .ConfigureAwait(false);

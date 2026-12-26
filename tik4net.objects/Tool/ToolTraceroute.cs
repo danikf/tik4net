@@ -110,6 +110,17 @@ namespace tik4net.Objects.Tool
         }
 
         /// <summary>
+        /// Traceroutes the address <paramref name="options"/> name, the way they say.
+        /// </summary>
+        /// <param name="connection">Connection to the router the trace starts from.</param>
+        /// <param name="options">The address and the command's other inputs.</param>
+        /// <param name="count">Number of rounds. Each round reports every hop again, with its running counters:
+        /// <see cref="ToolTraceroute.Sent"/> is the round.</param>
+        /// <returns>The hops of every round, as a list: the read is over when this returns.</returns>
+        public static IList<ToolTraceroute> Traceroute(this ITikConnection connection, ToolTracerouteOptions options, int count = 1)
+            => connection.LoadList<ToolTraceroute>(Parameters(connection, options, count));
+
+        /// <summary>
         /// Traceroutes given <paramref name="address"/>. Async counterpart of
         /// <see cref="Traceroute(ITikConnection, string)"/>: the same command, awaited (needs
         /// <see cref="TikConnectionCapability.AsyncCommands"/>).
@@ -124,6 +135,18 @@ namespace tik4net.Objects.Tool
                 connection.CreateParameter("address", address, TikCommandParameterFormat.NameValue),
                 connection.CreateParameter("count", "1", TikCommandParameterFormat.NameValue));
         }
+
+        /// <summary>
+        /// Async counterpart of <see cref="Traceroute(ITikConnection, ToolTracerouteOptions, int)"/>: the same command, awaited
+        /// (needs <see cref="TikConnectionCapability.AsyncCommands"/>).
+        /// </summary>
+        /// <param name="connection">Connection to the router the trace starts from.</param>
+        /// <param name="options">The address and the command's other inputs.</param>
+        /// <param name="count">Number of rounds. Each round reports every hop again, with its running counters.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        public static Task<IList<ToolTraceroute>> TracerouteAsync(this ITikConnection connection, ToolTracerouteOptions options,
+            int count = 1, CancellationToken cancellationToken = default(CancellationToken))
+            => connection.LoadListAsync<ToolTraceroute>(cancellationToken, Parameters(connection, options, count));
 
 #if NET8_0_OR_GREATER
         /// <summary>
@@ -146,6 +169,27 @@ namespace tik4net.Objects.Tool
             return TikConnectionAsyncExtensions.LoadMonitorAsync<ToolTraceroute>(connection, cancellationToken,
                 connection.CreateParameter("address", address, TikCommandParameterFormat.NameValue));
         }
+
+        /// <summary>
+        /// Traceroutes the address <paramref name="options"/> name, the way they say, until
+        /// <paramref name="cancellationToken"/> stops it, as
+        /// <see cref="TracerouteStreamAsync(ITikConnection, string, CancellationToken)"/> does. net10.0 only; needs
+        /// <see cref="TikConnectionCapability.Listen"/>, and is refused over REST.
+        /// </summary>
+        /// <param name="connection">Connection to the router the trace starts from.</param>
+        /// <param name="options">The address and the command's other inputs.</param>
+        /// <param name="cancellationToken">Stops the traceroute.</param>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static IAsyncEnumerable<ToolTraceroute> TracerouteStreamAsync(this ITikConnection connection,
+            ToolTracerouteOptions options, CancellationToken cancellationToken = default(CancellationToken))
+            => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolTraceroute>(connection, cancellationToken, Parameters(connection, options, null));
 #endif
+
+        private static ITikCommandParameter[] Parameters(ITikConnection connection, ToolTracerouteOptions options, int? count)
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            Guard.ArgumentNotNull(options, nameof(options));
+            return options.ToParameters(connection, count);
+        }
     }
 }

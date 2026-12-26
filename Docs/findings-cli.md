@@ -1449,6 +1449,20 @@ be numbers the router did not print. A stream has delivered that row already, an
 The form matters: `:put [/ping address=… count=3]` prints the same table and then the command's return value, `3`, on a
 line of its own, which reads as a row. So the read is the bare form.
 
+`ping` and `traceroute` take `do-not-fragment` by its bare name only: `do-not-fragment=yes` is `expected end of command`
+(7.21.5, 6.49.21). The API and REST read it by its presence too: they accept a value, and any value sets it, `no` and
+`false` included, so `do-not-fragment=no` refuses to split the packet. Only leaving it out clears it. `BareCommandFlags`
+sends the name for true and nothing for false; the options classes send nothing for `false` on any transport. RouterOS 6's `traceroute` has no such argument at all.
+
+RouterOS 6 right-aligns a silent hop's `timeout` under `LAST`, one character after `SENT` ends and three before `LAST`
+begins, so a column's edge can fall inside a word. A word that begins past a column's header belongs to the next column
+(`CliTableParser.CellEnd`):
+
+```
+ # ADDRESS                          LOSS SENT    LAST     AVG    BEST   WORST STD-DEV STATUS
+ 2                                  100%    1 timeout
+```
+
 The interactive `traceroute` table starts with a `#` column — the terminal's own row-sequence number,
 with no equivalent in the binary API (which returns `.id` in its place). `CliTableParser` keeps the
 column for offset purposes only and never emits it as a value.

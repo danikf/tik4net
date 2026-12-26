@@ -58,6 +58,17 @@ namespace tik4net.Winbox
         }
 
         /// <summary>
+        /// The <c>allow</c> mask of a field that is an <c>addr</c> compound (<see cref="EncodeAddr"/>), or <c>null</c> for a
+        /// field of another kind, or none.
+        /// </summary>
+        internal string? AddressForms(string apiName)
+        {
+            WinboxJgField? jg = null;
+            JgFields?.TryGetValue(AliasToJg(CanonicalInputName(apiName)), out jg);
+            return string.Equals(jg?.UiType, "addr", StringComparison.OrdinalIgnoreCase) ? jg!.Allow : null;
+        }
+
+        /// <summary>
         /// Whether a name=value write of <paramref name="apiName"/> meets the window's read-only mark: the gate
         /// <see cref="EncodeField"/> applies, asked without a value. A paired field answers for its halves.
         /// </summary>

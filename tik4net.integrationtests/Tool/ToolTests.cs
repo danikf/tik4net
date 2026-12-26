@@ -745,5 +745,104 @@ namespace tik4net.integrationtests
 
 
         #endregion
+
+        #region ping and traceroute options
+
+        /// <summary>
+        /// <c>DoNotFragment</c> and <c>Size</c> reach the router: the first hop answers a ping larger than the link's MTU,
+        /// and does not once it must not be split.
+        /// </summary>
+        [TestMethod]
+        [TestCategory(TestCategories.AnyRouter)]
+        public void PingOptions_APacketLargerThanTheMtuPassesOnlyWhenItMayBeSplit()
+        {
+            string gateway = FirstHop();
+            var options = new ToolPingOptions(gateway) { Size = 3000, Interval = TimeSpan.FromMilliseconds(200), DoNotFragment = false };
+            Assert.IsTrue(Replies(Connection.Ping(options, 5), gateway) > 0, "no reply from " + gateway + " to a packet that may be split");
+
+            options.DoNotFragment = true;
+            Assert.AreEqual(0, Replies(Connection.Ping(options, 5), gateway), "a 3000-byte packet that must not be split got through");
+        }
+
+        /// <summary>
+        /// The inputs WinBox spells its own way - the interface and the VRF, which RouterOS 7's window takes inside the
+        /// address, and the interval, which RouterOS 6's calls Timeout - together with the plain ones.
+        /// </summary>
+        [TestMethod]
+        [TestCategory(TestCategories.AnyRouter)]
+        public void PingOptions_InterfaceSourceTableAndInterval()
+        {
+            string gateway = FirstHop();
+            bool v7 = GetMikrotikVersion().Major >= 7;
+            var options = new ToolPingOptions(gateway)
+            {
+                Interface = TestConstants.Interface, SrcAddress = LabConfig.Get("host"), Vrf = v7 ? "main" : null, RoutingTable = v7 ? null : "main",
+                Size = 100, Ttl = 9, Dscp = 10, Interval = TimeSpan.FromMilliseconds(100),
+            };
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var rows = Connection.Ping(options, 20);
+            watch.Stop();
+
+            Assert.AreEqual(20, rows.Count);
+            Assert.IsTrue(Replies(rows, gateway) > 0, "no reply from " + gateway);
+            Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(15), "20 echoes 100 ms apart took " + watch.Elapsed + "; at the default second they take 19 s");
+
+            options.Interface = "no-such-interface";
+            Assert.ThrowsException<TikCommandTrapException>(() => Connection.Ping(options, 1));
+        }
+
+        /// <summary>An ARP ping is answered by the first hop's MAC address, on the interface named.</summary>
+        [TestMethod]
+        [TestCategory(TestCategories.AnyRouter)]
+        public void PingOptions_ArpPing()
+        {
+            var rows = Connection.Ping(new ToolPingOptions(FirstHop()) { Interface = TestConstants.Interface, ArpPing = true }, 4);
+
+            Assert.AreEqual(4, rows.Count);
+            Assert.IsTrue(rows.Any(r => int.TryParse(r.Received.GetValueOrDefault(), out int received) && received > 0),
+                "nobody answered: " + string.Join("; ", rows));
+        }
+
+        /// <summary>
+        /// A trace to an address nobody has ends after <c>MaxHops</c>, reports each round's hops, and a silent hop reads as a
+        /// timeout. The defaults would look for 30 hops, a second each.
+        /// </summary>
+        [TestMethod]
+        [TestCategory(TestCategories.AnyRouter)]
+        public void TracerouteOptions_MaxHopsTimeoutAndRounds()
+        {
+            const int MaxHops = 2, Rounds = 2;
+            bool v7 = GetMikrotikVersion().Major >= 7;
+            var options = new ToolTracerouteOptions("192.0.2.9")
+            {
+                Interface = TestConstants.Interface, SrcAddress = LabConfig.Get("host"), Vrf = v7 ? "main" : null, RoutingTable = v7 ? null : "main",
+                Size = 100, Dscp = 10, MaxHops = MaxHops, Timeout = TimeSpan.FromMilliseconds(200), UseDns = false,
+            };
+            var hops = Connection.Traceroute(options, Rounds);
+
+            string seen = string.Join("; ", hops.Select(h => h.Address + " sent=" + h.Sent + " last=" + h.Last));
+            Assert.AreEqual(Rounds, hops.Max(h => h.Sent.Value), "rounds: " + seen);
+            Assert.IsTrue(hops.GroupBy(h => h.Sent.Value).All(round => round.Count() <= 2 * MaxHops), "hops: " + seen); // the last round can come twice
+
+            options.Protocol = ToolTracerouteOptions.ProbeProtocol.Udp;
+            options.Port = 33500;
+            var silent = Connection.Traceroute(options);
+            Assert.IsTrue(silent.All(h => h.Sent.Value == 1 && !string.IsNullOrEmpty(h.Last.GetValueOrDefault())),
+                "a hop without its readings: " + string.Join("; ", silent.Select(h => h.Address + " sent=" + h.Sent + " last=" + h.Last)));
+        }
+
+        private static int Replies(IEnumerable<ToolPing> rows, string from)
+            => rows.Count(r => r.Host.GetValueOrDefault() == from && r.PacketLoss.GetValueOrDefault() != "100");
+
+        // The router's gateway, as a trace out of the lab meets it: a host on the link that answers.
+        private string FirstHop()
+        {
+            var options = new ToolTracerouteOptions("192.0.2.9") { MaxHops = 1, Timeout = TimeSpan.FromMilliseconds(500) };
+            string address = Connection.Traceroute(options, 2).Select(h => h.Address.GetValueOrDefault()).FirstOrDefault(a => !string.IsNullOrEmpty(a));
+            if (address == null) Assert.Inconclusive("the router has no gateway that answers a trace");
+            return address;
+        }
+
+        #endregion
     }
 }

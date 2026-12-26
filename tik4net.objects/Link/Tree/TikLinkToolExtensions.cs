@@ -188,7 +188,7 @@ namespace tik4net.Link
         /// <param name="ping">The command node.</param>
         extension(TikLinkCommand<ToolPing> ping)
         {
-            /// <summary>Pings <paramref name="address"/> <paramref name="count"/> times; <see cref="ToolPingConnectionExtensions.Ping"/>.</summary>
+            /// <summary>Pings <paramref name="address"/> <paramref name="count"/> times; <see cref="ToolPingConnectionExtensions.Ping(ITikConnection, string, int)"/>.</summary>
             /// <param name="address">Address to ping.</param>
             /// <param name="count">Number of pings.</param>
             [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
@@ -196,7 +196,15 @@ namespace tik4net.Link
             public IList<ToolPing> Execute(string address, int count)
                 => ping.InnerConnection.Ping(address, count);
 
-            /// <summary>Pings <paramref name="address"/> <paramref name="count"/> times; <see cref="ToolPingConnectionExtensions.PingAsync"/>.</summary>
+            /// <summary>Pings the address <paramref name="options"/> name, the way they say, <paramref name="count"/> times; <see cref="ToolPingConnectionExtensions.Ping(ITikConnection, ToolPingOptions, int)"/>.</summary>
+            /// <param name="options">The address and the command's other inputs.</param>
+            /// <param name="count">Number of pings.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IList<ToolPing> Execute(ToolPingOptions options, int count)
+                => ping.InnerConnection.Ping(options, count);
+
+            /// <summary>Pings <paramref name="address"/> <paramref name="count"/> times; <see cref="ToolPingConnectionExtensions.PingAsync(ITikConnection, string, int, CancellationToken)"/>.</summary>
             /// <param name="address">Address to ping.</param>
             /// <param name="count">Number of pings.</param>
             /// <param name="cancellationToken">Cancels the command.</param>
@@ -204,6 +212,15 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public Task<IList<ToolPing>> ExecuteAsync(string address, int count, CancellationToken cancellationToken = default(CancellationToken))
                 => ping.InnerConnection.PingAsync(address, count, cancellationToken);
+
+            /// <summary>Pings the address <paramref name="options"/> name, the way they say, <paramref name="count"/> times; <see cref="ToolPingConnectionExtensions.PingAsync(ITikConnection, ToolPingOptions, int, CancellationToken)"/>.</summary>
+            /// <param name="options">The address and the command's other inputs.</param>
+            /// <param name="count">Number of pings.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<IList<ToolPing>> ExecuteAsync(ToolPingOptions options, int count, CancellationToken cancellationToken = default(CancellationToken))
+                => ping.InnerConnection.PingAsync(options, count, cancellationToken);
 
 #if NET8_0_OR_GREATER
             /// <summary>Pings <paramref name="address"/> until it is stopped, one row per echo as it arrives.</summary>
@@ -228,6 +245,28 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IAsyncEnumerable<ToolPing> StreamAsync(string address, int count, CancellationToken cancellationToken = default(CancellationToken))
                 => ping.InnerConnection.PingStreamAsync(address, count, cancellationToken);
+
+            /// <summary>Pings the address <paramref name="options"/> name, the way they say, until it is stopped, one row per echo as it arrives.</summary>
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router. REST
+            /// refuses it with <see cref="TikConnectionCapabilityNotSupportedException"/>. Give a count there.</remarks>
+            /// <param name="options">The address and the command's other inputs.</param>
+            /// <param name="cancellationToken">Stops the ping.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<ToolPing> StreamAsync(ToolPingOptions options, CancellationToken cancellationToken = default(CancellationToken))
+                => ping.InnerConnection.PingStreamAsync(options, cancellationToken);
+
+            /// <summary>Pings the address <paramref name="options"/> name, the way they say, <paramref name="count"/> times, one row per echo as it arrives.</summary>
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+            /// <param name="options">The address and the command's other inputs.</param>
+            /// <param name="count">Number of pings.</param>
+            /// <param name="cancellationToken">Stops the ping.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<ToolPing> StreamAsync(ToolPingOptions options, int count, CancellationToken cancellationToken = default(CancellationToken))
+                => ping.InnerConnection.PingStreamAsync(options, count, cancellationToken);
 #endif
         }
 
@@ -235,20 +274,37 @@ namespace tik4net.Link
         /// <param name="traceroute">The command node.</param>
         extension(TikLinkCommand<ToolTraceroute> traceroute)
         {
-            /// <summary>Traceroutes <paramref name="address"/>; <see cref="ToolTracerouteConnectionExtensions.Traceroute"/>.</summary>
+            /// <summary>Traceroutes <paramref name="address"/>; <see cref="ToolTracerouteConnectionExtensions.Traceroute(ITikConnection, string)"/>.</summary>
             /// <param name="address">Address to trace.</param>
             [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IList<ToolTraceroute> Execute(string address)
                 => traceroute.InnerConnection.Traceroute(address);
 
-            /// <summary>Traceroutes <paramref name="address"/>; <see cref="ToolTracerouteConnectionExtensions.TracerouteAsync"/>.</summary>
+            /// <summary>Traceroutes the address <paramref name="options"/> name, the way they say; <see cref="ToolTracerouteConnectionExtensions.Traceroute(ITikConnection, ToolTracerouteOptions, int)"/>.</summary>
+            /// <param name="options">The address and the command's other inputs.</param>
+            /// <param name="count">Number of rounds; each reports every hop again, with its running counters.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IList<ToolTraceroute> Execute(ToolTracerouteOptions options, int count = 1)
+                => traceroute.InnerConnection.Traceroute(options, count);
+
+            /// <summary>Traceroutes <paramref name="address"/>; <see cref="ToolTracerouteConnectionExtensions.TracerouteAsync(ITikConnection, string, CancellationToken)"/>.</summary>
             /// <param name="address">Address to trace.</param>
             /// <param name="cancellationToken">Cancels the command.</param>
             [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public Task<IList<ToolTraceroute>> ExecuteAsync(string address, CancellationToken cancellationToken = default(CancellationToken))
                 => traceroute.InnerConnection.TracerouteAsync(address, cancellationToken);
+
+            /// <summary>Traceroutes the address <paramref name="options"/> name, the way they say; <see cref="ToolTracerouteConnectionExtensions.TracerouteAsync(ITikConnection, ToolTracerouteOptions, int, CancellationToken)"/>.</summary>
+            /// <param name="options">The address and the command's other inputs.</param>
+            /// <param name="count">Number of rounds; each reports every hop again, with its running counters.</param>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<IList<ToolTraceroute>> ExecuteAsync(ToolTracerouteOptions options, int count = 1, CancellationToken cancellationToken = default(CancellationToken))
+                => traceroute.InnerConnection.TracerouteAsync(options, count, cancellationToken);
 
 #if NET8_0_OR_GREATER
             /// <summary>Traceroutes <paramref name="address"/> until it is stopped: every hop again each round (about a second),
@@ -263,6 +319,17 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IAsyncEnumerable<ToolTraceroute> StreamAsync(string address, CancellationToken cancellationToken = default(CancellationToken))
                 => traceroute.InnerConnection.TracerouteStreamAsync(address, cancellationToken);
+
+            /// <summary>Traceroutes the address <paramref name="options"/> name, the way they say, until it is stopped: every hop again each round.</summary>
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router. REST
+            /// refuses it with <see cref="TikConnectionCapabilityNotSupportedException"/>.</remarks>
+            /// <param name="options">The address and the command's other inputs.</param>
+            /// <param name="cancellationToken">Stops the traceroute.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<ToolTraceroute> StreamAsync(ToolTracerouteOptions options, CancellationToken cancellationToken = default(CancellationToken))
+                => traceroute.InnerConnection.TracerouteStreamAsync(options, cancellationToken);
 #endif
         }
 

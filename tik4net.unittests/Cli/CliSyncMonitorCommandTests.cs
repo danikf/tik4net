@@ -93,6 +93,19 @@ namespace tik4net.unittests.Cli
             Assert.AreEqual(":put [/ping address=127.0.0.1 count=2 as-value]", cli);
         }
 
+        [DataTestMethod]
+        [DataRow("yes", ":put [/ping address=127.0.0.1 count=1 do-not-fragment size=100 as-value]")]
+        [DataRow("true", ":put [/ping address=127.0.0.1 count=1 do-not-fragment size=100 as-value]")]
+        [DataRow("", ":put [/ping address=127.0.0.1 count=1 do-not-fragment size=100 as-value]")]
+        [DataRow("no", ":put [/ping address=127.0.0.1 count=1 size=100 as-value]")]
+        public void DoNotFragmentIsABareName_WhichTheTerminalRefusesWithAValue(string value, string expected)
+        {
+            // '/ping … do-not-fragment=yes' answers "expected end of command" (7.21.5, 6.49.21); the API takes any value as a yes.
+            Assert.AreEqual(expected, CliCommandBuilder.BuildMonitorSnapshot("/ping",
+                Params(TikCommandParameterFormat.Filter, ("address", "127.0.0.1"), ("count", "1"), ("do-not-fragment", value), ("size", "100")),
+                CliMonitorVerbs.SnapshotModifier("ping"), includeFilters: true));
+        }
+
         [TestMethod]
         public void WithoutIncludeFilters_TheAsyncPathIsUnchanged()
         {

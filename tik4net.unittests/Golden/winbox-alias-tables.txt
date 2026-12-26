@@ -1957,11 +1957,11 @@ ShippedFieldAliases[/ipv6/settings].ValueWords = null
 ShippedFieldAliases[/ipv6/settings].WrittenDespiteMark = null
 ShippedFieldAliases[/ping].AddrPortPairs = null
 ShippedFieldAliases[/ping].AlsoKnownAs = null
-ShippedFieldAliases[/ping].ApiToJg = ci{'address'='ping-to', 'avg-rtt'='avg', 'count'='packet-count', 'max-rtt'='max', 'min-rtt'='min', 'seq'='seq-#', 'size'='packet-size'}
+ShippedFieldAliases[/ping].ApiToJg = ci{'address'='ping-to', 'avg-rtt'='avg', 'count'='packet-count', 'do-not-fragment'='dont-fragment', 'max-rtt'='max', 'min-rtt'='min', 'seq'='seq-#', 'size'='packet-size'}
 ShippedFieldAliases[/ping].ConfirmedBy = null
 ShippedFieldAliases[/ping].DerivedBools = null
 ShippedFieldAliases[/ping].ExtraReadFlags = 0
-ShippedFieldAliases[/ping].FallbackFields = null
+ShippedFieldAliases[/ping].FallbackFields = ci{'interval'=WinboxJgField{Allow=null ApiName='interval' Condition=null Def=null DurationZeroUnit='ms' ElementIsRange=false ElementNotKey=0 ElementParts=null ElementScale=1 ElementSeparator=null ElementStatusParts=null ElementUiType=null EnumMap=null ExtraRegistrations=null FlagInverted=false FlagValue=null IsHexPostfix=false IsMillisecondsPostfix=true IsOptional=false IsRange=false IsSecondsPostfix=false IsTimePostfix=true Key=2 KindIdKey=0 MaskKey=0 Min=0 NonPublic=false NotKey=0 OffKey=0 OptInverted=false OptKey=0 PairHalves=null PaneKind=null PaneSelectorKey=0 PaneValues=null Postfix='ms' Prefix=null Radix=0 ReadOnly=false RefHandler=null RefHandlers=null Relative=false Scale=1 Tab=null TicksPerSecond=1000 TitleApiName=null TypedFieldId=134217730 UiType='number' WireType='u32'}}
 ShippedFieldAliases[/ping].JgToApi = ci{'avg'='avg-rtt', 'max'='max-rtt', 'min'='min-rtt', 'packet-count'='count', 'packet-size'='size', 'seq-#'='seq'}
 ShippedFieldAliases[/ping].KeyToApi = {103='packet-loss', 1='host'}
 ShippedFieldAliases[/ping].KeyUiType = {1='ipaddr'}
@@ -2693,11 +2693,11 @@ ShippedFieldAliases[/tool/e-mail].ValueWords = null
 ShippedFieldAliases[/tool/e-mail].WrittenDespiteMark = null
 ShippedFieldAliases[/tool/ping].AddrPortPairs = null
 ShippedFieldAliases[/tool/ping].AlsoKnownAs = null
-ShippedFieldAliases[/tool/ping].ApiToJg = ci{'address'='ping-to', 'avg-rtt'='avg', 'count'='packet-count', 'max-rtt'='max', 'min-rtt'='min', 'seq'='seq-#', 'size'='packet-size'}
+ShippedFieldAliases[/tool/ping].ApiToJg = ci{'address'='ping-to', 'avg-rtt'='avg', 'count'='packet-count', 'do-not-fragment'='dont-fragment', 'max-rtt'='max', 'min-rtt'='min', 'seq'='seq-#', 'size'='packet-size'}
 ShippedFieldAliases[/tool/ping].ConfirmedBy = null
 ShippedFieldAliases[/tool/ping].DerivedBools = null
 ShippedFieldAliases[/tool/ping].ExtraReadFlags = 0
-ShippedFieldAliases[/tool/ping].FallbackFields = null
+ShippedFieldAliases[/tool/ping].FallbackFields = ci{'interval'=WinboxJgField{Allow=null ApiName='interval' Condition=null Def=null DurationZeroUnit='ms' ElementIsRange=false ElementNotKey=0 ElementParts=null ElementScale=1 ElementSeparator=null ElementStatusParts=null ElementUiType=null EnumMap=null ExtraRegistrations=null FlagInverted=false FlagValue=null IsHexPostfix=false IsMillisecondsPostfix=true IsOptional=false IsRange=false IsSecondsPostfix=false IsTimePostfix=true Key=2 KindIdKey=0 MaskKey=0 Min=0 NonPublic=false NotKey=0 OffKey=0 OptInverted=false OptKey=0 PairHalves=null PaneKind=null PaneSelectorKey=0 PaneValues=null Postfix='ms' Prefix=null Radix=0 ReadOnly=false RefHandler=null RefHandlers=null Relative=false Scale=1 Tab=null TicksPerSecond=1000 TitleApiName=null TypedFieldId=134217730 UiType='number' WireType='u32'}}
 ShippedFieldAliases[/tool/ping].JgToApi = ci{'avg'='avg-rtt', 'max'='max-rtt', 'min'='min-rtt', 'packet-count'='count', 'packet-size'='size', 'seq-#'='seq'}
 ShippedFieldAliases[/tool/ping].KeyToApi = {103='packet-loss', 1='host'}
 ShippedFieldAliases[/tool/ping].KeyUiType = {1='ipaddr'}
