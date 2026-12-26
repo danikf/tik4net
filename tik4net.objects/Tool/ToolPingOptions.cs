@@ -61,7 +61,8 @@ namespace tik4net.Objects.Tool
         /// <summary>arp-ping: asks with ARP instead of ICMP, for a host on the same network that does not answer a ping. Needs
         /// <see cref="Interface"/>.</summary>
         /// <remarks><see cref="ToolPing.Host"/> is then the MAC address that answered; over WinBox native it is the address
-        /// pinged.</remarks>
+        /// pinged.
+        /// An ARP reply carries no id, so ARP pings of one host that run at once on a router take each other's replies.</remarks>
         public bool? ArpPing { get; set; }
 
         /// <summary>The command's parameters: the address, every input that is set, and the count when there is one.</summary>

@@ -13,6 +13,7 @@
 // language now (CLI text on a terminal), so a test written in API rows could only run on the binary API.
 // Multi-line CommandText carries the same rows through the same parser on all eleven transports.
 
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net;
@@ -25,6 +26,9 @@ namespace tik4net.integrationtests
         private int CountOf(params string[] rows)
             => Connection.CreateCommand(string.Join("\n", rows)).ExecuteList().Count();
 
+        private List<string> IdsOf(params string[] rows)
+            => Connection.CreateCommand(string.Join("\n", rows)).ExecuteList().Select(r => r.GetId()).ToList();
+
         /// <summary>
         /// <c>?name</c> asks for the rows that HAVE the property. Every interface on the lab router has a
         /// name and none of them is missing one, so the shape is checked against the same read without the
@@ -33,19 +37,15 @@ namespace tik4net.integrationtests
         [TestMethod]
         public void ABareFilterAsksWhetherThePropertyIsSet()
         {
-            // Another leg can add or remove an interface between the two reads, so the filtered count is taken
-            // between two unfiltered ones that agree.
-            int all = 0, named = 0;
-            for (int attempt = 0; attempt < 5; attempt++)
-            {
-                all = CountOf("/interface/print");
-                named = CountOf("/interface/print", "?name");
-                if (CountOf("/interface/print") == all)
-                    break;
-            }
-            Assert.IsTrue(all > 0, "the lab router must have interfaces for this to mean anything");
+            // Other legs add and remove interfaces meanwhile, so the counts need not agree. A row that both unfiltered
+            // reads show was there for the filtered one between them.
+            var before = IdsOf("/interface/print");
+            var named = IdsOf("/interface/print", "?name");
+            var after = IdsOf("/interface/print");
+            var all = before.Intersect(after).ToList();
+            Assert.IsTrue(all.Count > 0, "the lab router must have interfaces for this to mean anything");
 
-            Assert.AreEqual(all, named, "every interface has a name");
+            Assert.AreEqual("", string.Join(",", all.Except(named)), "every interface has a name");
         }
 
         /// <summary>

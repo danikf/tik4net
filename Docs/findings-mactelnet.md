@@ -470,6 +470,10 @@ On RouterOS 6 the large windows mostly stall rather than come back short, and th
 which is refused like a short answer. On every router no answer under about 69 KB came back short. A 3.4 KB answer
 that crossed three wide gaps is twenty times below that, and the 32 KiB floor lets it through.
 
+A monitor's answer grows with its count, because the terminal redraws the whole table for every sample: `/ping` with 20
+echoes is about 66 KB, 3.3 KB an echo (7.25.3). So ten echoes or more are over the floor, and a run that loses datagrams
+under load is refused; 12 such pings on an idle router all came back.
+
 Paging also settles throughput for reads. A single command of this size moves 7–15 KB/s, because the loss
 episodes it provokes are recovered by backlog replay, and it cannot finish inside the 30 s receive deadline.
 In windows the same tables read in a few seconds (`MacLayerLargeReadProbe`, three reads each, 7.24):

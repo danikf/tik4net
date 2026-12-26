@@ -779,20 +779,24 @@ namespace tik4net.integrationtests
                 Interface = TestConstants.Interface, SrcAddress = LabConfig.Get("host"), Vrf = v7 ? "main" : null, RoutingTable = v7 ? null : "main",
                 Size = 100, Ttl = 9, Dscp = 10, Interval = TimeSpan.FromMilliseconds(100),
             };
+            // Eight: a terminal redraws the whole table for every echo (~3 KB), and a MAC terminal refuses an answer over
+            // 32 KB that lost datagrams on the way.
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var rows = Connection.Ping(options, 20);
+            var rows = Connection.Ping(options, 8);
             watch.Stop();
 
-            Assert.AreEqual(20, rows.Count);
+            Assert.AreEqual(8, rows.Count);
             Assert.IsTrue(Replies(rows, gateway) > 0, "no reply from " + gateway);
-            Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(15), "20 echoes 100 ms apart took " + watch.Elapsed + "; at the default second they take 19 s");
+            Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(6), "8 echoes 100 ms apart took " + watch.Elapsed + "; at the default second they take 7 s");
 
             options.Interface = "no-such-interface";
             Assert.ThrowsException<TikCommandTrapException>(() => Connection.Ping(options, 1));
         }
 
         /// <summary>An ARP ping is answered by the first hop's MAC address, on the interface named.</summary>
+        /// <remarks>Locked: an ARP reply carries no id, so ARP pings of one host running at once take each other's.</remarks>
         [TestMethod]
+        [TestLock("arp-ping")]
         [TestCategory(TestCategories.AnyRouter)]
         public void PingOptions_ArpPing()
         {
