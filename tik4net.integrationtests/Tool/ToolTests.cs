@@ -338,8 +338,8 @@ namespace tik4net.integrationtests
             const int PastTheFirstEcho = 4;
             int rows = 0;
             // async: a refusal thrown from the call itself faults the task, as one reported later does.
-            var ping = CallbackRun.Start(async ct => await Connection.LoadWithCallbackAsync<ToolPing>(
-                _ => Interlocked.Increment(ref rows), ct, Connection.CreateParameter("address", "127.0.0.1")).ConfigureAwait(false));
+            var ping = CallbackRun.Start(async ct => await Connection.PingMonitorAsync("127.0.0.1",
+                _ => Interlocked.Increment(ref rows), ct).ConfigureAwait(false));
             try
             {
                 if (!DeliversMonitorRowsLive())
@@ -384,8 +384,8 @@ namespace tik4net.integrationtests
             EnsureCapability(TikConnectionCapability.Listen, "async traceroute");
             const int Rounds = 4;   // one hop to 127.0.0.1, a round a second
             var rows = new List<ToolTraceroute>();
-            var trace = CallbackRun.Start(async ct => await Connection.LoadWithCallbackAsync<ToolTraceroute>(
-                hop => { lock (rows) rows.Add(hop); }, ct, Connection.CreateParameter("address", "127.0.0.1")).ConfigureAwait(false));
+            var trace = CallbackRun.Start(async ct => await Connection.TracerouteMonitorAsync("127.0.0.1",
+                hop => { lock (rows) rows.Add(hop); }, ct).ConfigureAwait(false));
             try
             {
                 if (!DeliversMonitorRowsLive())

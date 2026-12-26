@@ -232,7 +232,7 @@ namespace tik4net.Objects.Tool
 
         private static Task MonitorAsync(ITikConnection connection, ToolTorchOptions options, Action<ToolTorch> onRow,
             CancellationToken cancellationToken)
-            => connection.LoadWithCallbackAsync(onRow, cancellationToken, Parameters(connection, options));
+            => TikConnectionAsyncExtensions.LoadMonitorWithCallbackAsync(connection, onRow, cancellationToken, Parameters(connection, options));
 
         // Not async, so that a missing argument is refused at the call and not in the task.
         private static Task<IList<ToolTorch>> CollectAsync(ITikConnection connection, ToolTorchOptions options, TimeSpan duration,

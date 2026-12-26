@@ -1915,6 +1915,27 @@ namespace tik4net.Winbox
                 ["/iot/mqtt/brokers"] = new FieldAliasSet(
                     both: Ci(("parallel-scripts-limit", "parallel-script-limit"), ("will-qos", "will-message-qos"),
                              ("will-retain", "retain-will-message"))),
+                // The PPPoE Client window labels its list of interfaces 'Interfaces' (U13). Unpaired, `interface` is the inherited
+                // window's record selector (ufe0001): an add then names the row to create as ether1's and is refused as existing.
+                ["/interface/pppoe-client"] = new FieldAliasSet(both: Ci(("interface", "interfaces"), ("service-name", "service"))),
+                // Its monitor reads the same row: the session's fields are the PPP base window's (0xB0002 up) and the 'Active' ones,
+                // while the window's own 'AC Name' and 'Service' are the configured values, which the API's monitor never prints.
+                // Each compared with the API on a connected client (7.25.3 to a 7.21.5 server).
+                ["/interface/pppoe-client/monitor"] = new FieldAliasSet(
+                    syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["status"] = new WinboxJgField("status", 0xB0004, M2Type.String, true),
+                        ["uptime"] = new WinboxJgField("uptime", 0xB0002, M2Type.U32, true, uiType: "age", isOptional: true),
+                        ["active-links"] = new WinboxJgField("active-links", 0xB0008, M2Type.U32, true, uiType: "number"),
+                        ["encoding"] = new WinboxJgField("encoding", 0xB0003, M2Type.String, true),
+                        ["mtu"] = new WinboxJgField("mtu", 0x10064, M2Type.U32, true, uiType: "number", isOptional: true),
+                        ["mru"] = new WinboxJgField("mru", 0xB0007, M2Type.U32, true, uiType: "number", isOptional: true),
+                        ["local-address"] = new WinboxJgField("local-address", 0xB0009, M2Type.U32, true, uiType: "ipaddr", isOptional: true),
+                        ["remote-address"] = new WinboxJgField("remote-address", 0xB000A, M2Type.U32, true, uiType: "ipaddr", isOptional: true),
+                        ["service-name"] = new WinboxJgField("service-name", 0x1A, M2Type.String, true),
+                        ["ac-name"] = new WinboxJgField("ac-name", 0x19, M2Type.String, true),
+                        ["ac-mac"] = new WinboxJgField("ac-mac", 0x1B, M2Type.Raw, true, uiType: "macaddr", isOptional: true),
+                    }),
                 ["/interface/veth"] = new FieldAliasSet(both: Ci(("gateway6", "ipv6-gateway"))),
                 // The MACVLAN window draws none of the ethernet-like ARP and loop-protect boxes; each moved alone over the API
                 // in the keys and maps the ethernet window declares them with (arp=proxy-arp 0x3EA 1→2, arp-timeout=33s

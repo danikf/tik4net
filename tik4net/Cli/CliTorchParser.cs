@@ -14,8 +14,9 @@ namespace tik4net.Cli
     /// </summary>
     internal static class CliTorchParser
     {
-        /// <summary>The footer RouterOS prints before/after every torch frame (not a data row).</summary>
-        private const string TorchFooter = "-- [Q quit|D dump|C-z pause]";
+        /// <summary>The footer RouterOS prints before/after every torch frame (not a data row): <c>-- [Q quit|D dump|C-z pause]</c>,
+        /// or <c>…pause|down]</c> under a frame longer than the terminal's screen.</summary>
+        private static readonly Regex TorchFooter = new Regex(@"-- \[Q quit[^\]\n]*\]", RegexOptions.CultureInvariant);
 
         /// <summary>
         /// Parses the output of a <see cref="CliCommandBuilder.BuildTorchSnapshot"/> command (torch driven
@@ -45,7 +46,7 @@ namespace tik4net.Cli
                 return result;
 
             string normalized = output.Replace("\r", "");
-            var segments = normalized.Split(new[] { TorchFooter }, StringSplitOptions.None);
+            var segments = TorchFooter.Split(normalized);
 
             string? frameSegment = null;
             for (int i = segments.Length - 1; i >= 0; i--)
@@ -141,7 +142,7 @@ namespace tik4net.Cli
             if (string.IsNullOrWhiteSpace(output))
                 return result;
 
-            var segments = output.Replace("\r", "").Split(new[] { TorchFooter }, StringSplitOptions.None);
+            var segments = TorchFooter.Split(output.Replace("\r", ""));
             for (int i = segments.Length - 1; i >= 0; i--)
             {
                 string[] lines = segments[i].Split('\n');

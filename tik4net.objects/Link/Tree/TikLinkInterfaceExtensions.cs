@@ -315,6 +315,15 @@ namespace tik4net.Link
             public Task<EthernetMonitor> ExecuteAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
                 => monitor.InnerConnection.GetEthernetMonitorSnapshotAsync(interfaceName, cancellationToken);
 
+            /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, each sample to <paramref name="onRow"/> as the router sends it; <see cref="EthernetMonitorConnectionExtensions.EthernetMonitorAsync"/>.</summary>
+            /// <param name="interfaceName">The interface to monitor.</param>
+            /// <param name="onRow">Called for each sample, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the monitor; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(string interfaceName, Action<EthernetMonitor> onRow, CancellationToken cancellationToken)
+                => monitor.InnerConnection.EthernetMonitorAsync(interfaceName, onRow, cancellationToken);
+
 #if NET8_0_OR_GREATER
             /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the router sends it.</summary>
             /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
@@ -347,6 +356,15 @@ namespace tik4net.Link
             public Task<InterfaceMonitorTraffic> ExecuteAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
                 => monitorTraffic.InnerConnection.GetInterfaceMonitorTrafficSnapshotAsync(interfaceName, cancellationToken);
 
+            /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, each sample to <paramref name="onRow"/> as the router sends it; <see cref="InterfaceMonitorTrafficConnectionExtensions.InterfaceMonitorTrafficAsync"/>.</summary>
+            /// <param name="interfaceName">The interface to monitor.</param>
+            /// <param name="onRow">Called for each sample, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the monitor; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(string interfaceName, Action<InterfaceMonitorTraffic> onRow, CancellationToken cancellationToken)
+                => monitorTraffic.InnerConnection.InterfaceMonitorTrafficAsync(interfaceName, onRow, cancellationToken);
+
 #if NET8_0_OR_GREATER
             /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the router sends it.</summary>
             /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
@@ -378,6 +396,15 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public Task<InterfacePppoeClientMonitor> ExecuteAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
                 => pppoeMonitor.InnerConnection.GetInterfacePppoeClientMonitorSnapshotAsync(interfaceName, cancellationToken);
+
+            /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, each sample to <paramref name="onRow"/> as the router sends it; <see cref="InterfacePppoeClientMonitorConnectionExtensions.InterfacePppoeClientMonitorAsync"/>.</summary>
+            /// <param name="interfaceName">The interface to monitor.</param>
+            /// <param name="onRow">Called for each sample, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the monitor; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(string interfaceName, Action<InterfacePppoeClientMonitor> onRow, CancellationToken cancellationToken)
+                => pppoeMonitor.InnerConnection.InterfacePppoeClientMonitorAsync(interfaceName, onRow, cancellationToken);
 
 #if NET8_0_OR_GREATER
             /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the router sends it.</summary>

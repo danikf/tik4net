@@ -1,4 +1,4 @@
-// TikLinkCommandTests.cs — the verbs of the TikLink command nodes: Execute, ExecuteAsync and StreamAsync forward to the
+// TikLinkCommandTests.cs — the verbs of the TikLink command nodes: Execute, ExecuteAsync, MonitorAsync and StreamAsync forward to the
 // entity's helper in the mapper, so each sends what the helper sends (StreamAsync is net10.0 and runs the command as a monitor).
 
 #nullable enable
@@ -240,6 +240,81 @@ namespace tik4net.unittests.Objects
             var fake = new TikFakeConnection();
             Assert.ThrowsException<ArgumentException>(() => fake.Torch("", TimeSpan.FromSeconds(1)));
             Assert.ThrowsException<ArgumentException>(() => { fake.TorchAsync("", TimeSpan.FromSeconds(1)); });
+            Assert.AreEqual(0, fake.SentCommands.Count);
+        }
+
+        // ── MonitorAsync ────────────────────────────────────────────────────────
+
+        /// <summary>Runs the mapper's monitor and the node's on one router: each sends <paramref name="expected"/> and hands over every row.</summary>
+        private static async Task AssertMonitorsAsTheHelper<T>(TikFakeConnection fake, string expected,
+            Func<ITikConnection, Action<T>, Task> helper, Func<TikLink, Action<T>, Task> verb)
+        {
+            var rows = new List<T>();
+            await helper(fake, rows.Add);
+            Assert.AreEqual(1, rows.Count, expected + ": the helper's rows");
+            await verb(fake.Link, rows.Add);
+            Assert.AreEqual(2, rows.Count, expected + ": the node's rows");
+
+            Assert.AreEqual(2, fake.SentCommands.Count, "one command each");
+            Assert.AreEqual(expected, string.Join(" ", fake.SentCommands[0]));
+            Assert.AreEqual(expected, string.Join(" ", fake.SentCommands[1]));
+            Assert.AreEqual(rows[0]!.ToString(), rows[1]!.ToString());
+        }
+
+        [TestMethod]
+        public async Task MonitorAsyncRunsTheCommandOpenEnded_AsTheMapperHelperDoes()
+        {
+            // No "once" and no count: the command runs until the token stops it.
+            var none = CancellationToken.None;
+            await AssertMonitorsAsTheHelper<ToolPing>(Answering("/ping", Row("host", "192.0.2.1", "time", "1ms")), "/ping =address=192.0.2.1",
+                (c, onRow) => c.PingMonitorAsync("192.0.2.1", onRow, none), (l, onRow) => l.Tool.Ping.MonitorAsync("192.0.2.1", onRow, none));
+            await AssertMonitorsAsTheHelper<ToolPing>(Answering("/ping", Row("host", "192.0.2.1", "time", "1ms")), "/ping =address=192.0.2.1 =count=1",
+                (c, onRow) => c.PingMonitorAsync("192.0.2.1", 1, onRow), (l, onRow) => l.Tool.Ping.MonitorAsync("192.0.2.1", 1, onRow));
+            await AssertMonitorsAsTheHelper<ToolTraceroute>(Answering("/tool/traceroute", Row("address", "192.0.2.1")), "/tool/traceroute =address=192.0.2.1",
+                (c, onRow) => c.TracerouteMonitorAsync("192.0.2.1", onRow, none), (l, onRow) => l.Tool.Traceroute.MonitorAsync("192.0.2.1", onRow, none));
+            await AssertMonitorsAsTheHelper<EthernetMonitor>(Answering("/interface/ethernet/monitor", Row("name", "ether1")), "/interface/ethernet/monitor =numbers=ether1",
+                (c, onRow) => c.EthernetMonitorAsync("ether1", onRow, none), (l, onRow) => l.Interface.Ethernet.Monitor.MonitorAsync("ether1", onRow, none));
+            await AssertMonitorsAsTheHelper<InterfaceMonitorTraffic>(Answering("/interface/monitor-traffic", Row("name", "ether1")), "/interface/monitor-traffic =interface=ether1",
+                (c, onRow) => c.InterfaceMonitorTrafficAsync("ether1", onRow, none), (l, onRow) => l.Interface.MonitorTraffic.MonitorAsync("ether1", onRow, none));
+            await AssertMonitorsAsTheHelper<InterfacePppoeClientMonitor>(Answering("/interface/pppoe-client/monitor", Row("status", "connected")), "/interface/pppoe-client/monitor =numbers=pppoe-out1",
+                (c, onRow) => c.InterfacePppoeClientMonitorAsync("pppoe-out1", onRow, none), (l, onRow) => l.Interface.PppoeClient.Monitor.MonitorAsync("pppoe-out1", onRow, none));
+        }
+
+        [TestMethod]
+        public void AMonitorRefusesAMissingArgumentAtTheCall_BeforeSendingAnything()
+        {
+            var fake = new TikFakeConnection();
+            var none = CancellationToken.None;
+            foreach (var call in new Action[]
+                     {
+                         () => { fake.PingMonitorAsync("", _ => { }, none); },
+                         () => { fake.PingMonitorAsync("", 1, _ => { }); },
+                         () => { fake.PingMonitorAsync((ToolPingOptions)null!, _ => { }, none); },
+                         () => { fake.PingMonitorAsync("192.0.2.1", null!, none); },
+                         () => { fake.TracerouteMonitorAsync("", _ => { }, none); },
+                         () => { fake.TracerouteMonitorAsync((ToolTracerouteOptions)null!, _ => { }, none); },
+                         () => { fake.TracerouteMonitorAsync("192.0.2.1", null!, none); },
+                         () => { fake.EthernetMonitorAsync("", _ => { }, none); },
+                         () => { fake.EthernetMonitorAsync("ether1", null!, none); },
+                         () => { fake.InterfaceMonitorTrafficAsync("", _ => { }, none); },
+                         () => { fake.InterfaceMonitorTrafficAsync("ether1", null!, none); },
+                         () => { fake.InterfacePppoeClientMonitorAsync("", _ => { }, none); },
+                         () => { fake.InterfacePppoeClientMonitorAsync("pppoe-out1", null!, none); },
+                     })
+            {
+                try { call(); Assert.Fail("a missing argument was accepted"); }
+                catch (ArgumentException) { }   // ArgumentNullException is one
+            }
+            Assert.AreEqual(0, fake.SentCommands.Count);
+        }
+
+        [TestMethod]
+        public void MonitorAsyncIsRefusedAtTheCallWithoutListen()
+        {
+            var fake = Answering("/ping", Row("host", "192.0.2.1"));
+            fake.WithCapabilities(fake.Capabilities & ~TikConnectionCapability.Listen);
+
+            Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(() => { fake.Link.Tool.Ping.MonitorAsync("192.0.2.1", 1, _ => { }); });
             Assert.AreEqual(0, fake.SentCommands.Count);
         }
 

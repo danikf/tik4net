@@ -7,13 +7,18 @@
 // and this suite runs on net48, so the streams are the unit tests' and the live smoke's.
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Link;
 using tik4net.Objects;
+using tik4net.Objects.Interface;
+using tik4net.Objects.Interface.Ethernet;
 using tik4net.Objects.Ip.Firewall;
 using tik4net.Objects.TikSystem;
+using tik4net.Objects.Tool;
 
 namespace tik4net.integrationtests
 {
@@ -180,6 +185,60 @@ namespace tik4net.integrationtests
         {
             EnsureCapability(TikConnectionCapability.AsyncCommands, "async monitor snapshots");
             Assert.AreEqual(TestConstants.Interface, (await Connection.Link.Interface.MonitorTraffic.ExecuteAsync(TestConstants.Interface)).Name.Value);
+        }
+
+        [TestMethod]
+        [TestCategory(TestCategories.AnyRouter)]
+        public async Task Ping_MonitorsItsCount_AndEndsByItself()
+        {
+            EnsureCapability(TikConnectionCapability.Listen, "ping monitor");
+            var rows = new List<ToolPing>();
+            await Connection.Link.Tool.Ping.MonitorAsync("127.0.0.1", 3, row => { lock (rows) rows.Add(row); });
+            Assert.AreEqual(3, rows.Count(r => r.Host.Value == "127.0.0.1"), "one row per echo");
+        }
+
+        [TestMethod]
+        [TestCategory(TestCategories.AnyRouter)]
+        public void TheInterfaceMonitorsRunUntilStopped()
+        {
+            EnsureCapability(TikConnectionCapability.Listen, "interface monitors");
+            var link = Connection.Link.Interface;
+            AssertRunsUntilStopped<InterfaceMonitorTraffic>("monitor-traffic", s => s.Name.Value == TestConstants.Interface && s.RxBitsPerSecond != null,
+                (onRow, ct) => link.MonitorTraffic.MonitorAsync(TestConstants.Interface, onRow, ct));
+            AssertRunsUntilStopped<EthernetMonitor>("ethernet monitor", s => s.Name.Value == TestConstants.Interface,
+                (onRow, ct) => link.Ethernet.Monitor.MonitorAsync(TestConstants.Interface, onRow, ct));
+        }
+
+        [TestMethod]
+        [TestCategory(TestCategories.AnyRouter)]
+        public void ThePppoeClientMonitorRunsUntilStopped()
+        {
+            EnsureCapability(TikConnectionCapability.Listen, "pppoe-client monitor");
+            var client = new InterfacePppoeClient { Name = "t4n" + Guid.NewGuid().ToString("N").Substring(0, 8), Interface = TestConstants.Interface, ServiceName = "t4n-svc" };
+            SaveTracked(client);
+            var saved = Connection.LoadById<InterfacePppoeClient>(client.Id);
+            Assert.AreEqual(TestConstants.Interface + "/t4n-svc", saved.Interface.Value + "/" + saved.ServiceName.Value, "the client as added");
+            AssertRunsUntilStopped<InterfacePppoeClientMonitor>("pppoe-client monitor", s => !string.IsNullOrEmpty(s.Status.Value),
+                (onRow, ct) => Connection.Link.Interface.PppoeClient.Monitor.MonitorAsync(client.Name.Value, onRow, ct));
+        }
+
+        /// <summary>Several samples arrive, each what <paramref name="expected"/> says, and the token, nothing else, ends the monitor.</summary>
+        private void AssertRunsUntilStopped<T>(string what, Func<T, bool> expected, Func<Action<T>, CancellationToken, Task> monitor)
+        {
+            const int Samples = 3;
+            var rows = new List<T>();
+            int Count() { lock (rows) return rows.Count; }
+            using (var run = CallbackRun.Start(ct => monitor(row => { lock (rows) rows.Add(row); }, ct)))
+            {
+                WaitUntil(() => Count() >= Samples || !run.IsRunning, TimeSpan.FromSeconds(20));
+                Assert.IsNull(run.Error, what + ": " + run.Error);
+                Assert.IsTrue(run.IsRunning, what + " ended by itself after " + Count() + " sample(s)");
+                Assert.IsTrue(Count() >= Samples, what + ": only " + Count() + " sample(s) in 20 s");
+                Assert.IsTrue(run.Stop(TimeSpan.FromSeconds(10)), what + ": the token did not stop it");
+                Assert.IsTrue(run.Task.IsCanceled, what + ": a stopped monitor ends as cancelled, not " + run.Task.Status);
+                lock (rows) Assert.IsTrue(rows.All(expected), what + ": an unexpected sample");
+            }
+            Assert.IsFalse(string.IsNullOrEmpty(Connection.Link.System.Identity.LoadSingle().Name.Value), what + ": the connection answers after the stop");
         }
     }
 }

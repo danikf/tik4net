@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Link;
@@ -75,6 +76,7 @@ namespace tik4net.unittests.Objects
             var ping = new ToolPingOptions("192.0.2.1") { Size = 100 };
             var trace = new ToolTracerouteOptions("192.0.2.1") { MaxHops = 3 };
             const string pingOnce = "/ping =address=192.0.2.1 =count=2 =size=100", traceOnce = "/tool/traceroute =address=192.0.2.1 =count=1 =max-hops=3";
+            const string pingOn = "/ping =address=192.0.2.1 =size=100", traceOn = "/tool/traceroute =address=192.0.2.1 =max-hops=3";
             const string traceTwice = "/tool/traceroute =address=192.0.2.1 =count=2 =max-hops=3";
             var verbs = new List<(string Name, string Expected, Func<TikFakeConnection, Task<int>> Run)>
             {
@@ -86,13 +88,19 @@ namespace tik4net.unittests.Objects
                 ("TracerouteAsync", traceTwice, async c => (await c.TracerouteAsync(trace, 2)).Count),
                 ("node Traceroute.Execute", traceTwice, c => Task.FromResult(c.Link.Tool.Traceroute.Execute(trace, 2).Count)),
                 ("node Traceroute.ExecuteAsync", traceOnce, async c => (await c.Link.Tool.Traceroute.ExecuteAsync(trace)).Count),
+                ("PingMonitorAsync", pingOn, c => Count<ToolPing>(onRow => c.PingMonitorAsync(ping, onRow, CancellationToken.None))),
+                ("PingMonitorAsync, count", pingOnce, c => Count<ToolPing>(onRow => c.PingMonitorAsync(ping, 2, onRow))),
+                ("node Ping.MonitorAsync", pingOn, c => Count<ToolPing>(onRow => c.Link.Tool.Ping.MonitorAsync(ping, onRow, CancellationToken.None))),
+                ("node Ping.MonitorAsync, count", pingOnce, c => Count<ToolPing>(onRow => c.Link.Tool.Ping.MonitorAsync(ping, 2, onRow))),
+                ("TracerouteMonitorAsync", traceOn, c => Count<ToolTraceroute>(onRow => c.TracerouteMonitorAsync(trace, onRow, CancellationToken.None))),
+                ("node Traceroute.MonitorAsync", traceOn, c => Count<ToolTraceroute>(onRow => c.Link.Tool.Traceroute.MonitorAsync(trace, onRow, CancellationToken.None))),
 #if NET8_0_OR_GREATER
-                ("PingStreamAsync", "/ping =address=192.0.2.1 =size=100", c => Count(c.PingStreamAsync(ping))),
+                ("PingStreamAsync", pingOn, c => Count(c.PingStreamAsync(ping))),
                 ("PingStreamAsync, count", pingOnce, c => Count(c.PingStreamAsync(ping, 2))),
-                ("node Ping.StreamAsync", "/ping =address=192.0.2.1 =size=100", c => Count(c.Link.Tool.Ping.StreamAsync(ping))),
+                ("node Ping.StreamAsync", pingOn, c => Count(c.Link.Tool.Ping.StreamAsync(ping))),
                 ("node Ping.StreamAsync, count", pingOnce, c => Count(c.Link.Tool.Ping.StreamAsync(ping, 2))),
-                ("TracerouteStreamAsync", "/tool/traceroute =address=192.0.2.1 =max-hops=3", c => Count(c.TracerouteStreamAsync(trace))),
-                ("node Traceroute.StreamAsync", "/tool/traceroute =address=192.0.2.1 =max-hops=3", c => Count(c.Link.Tool.Traceroute.StreamAsync(trace))),
+                ("TracerouteStreamAsync", traceOn, c => Count(c.TracerouteStreamAsync(trace))),
+                ("node Traceroute.StreamAsync", traceOn, c => Count(c.Link.Tool.Traceroute.StreamAsync(trace))),
 #endif
             };
 
@@ -122,6 +130,13 @@ namespace tik4net.unittests.Objects
             Assert.ThrowsException<ArgumentNullException>(() => fake.TracerouteStreamAsync((ToolTracerouteOptions)null!));
 #endif
             Assert.AreEqual(0, fake.SentCommands.Count);
+        }
+
+        private static async Task<int> Count<T>(Func<Action<T>, Task> monitor)
+        {
+            int rows = 0;
+            await monitor(_ => Interlocked.Increment(ref rows));
+            return rows;
         }
 
 #if NET8_0_OR_GREATER

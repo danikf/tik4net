@@ -222,6 +222,44 @@ namespace tik4net.Link
             public Task<IList<ToolPing>> ExecuteAsync(ToolPingOptions options, int count, CancellationToken cancellationToken = default(CancellationToken))
                 => ping.InnerConnection.PingAsync(options, count, cancellationToken);
 
+            /// <summary>Pings <paramref name="address"/> until <paramref name="cancellationToken"/> stops it, each echo's row to <paramref name="onRow"/> as it arrives; <see cref="ToolPingConnectionExtensions.PingMonitorAsync(ITikConnection, string, Action{ToolPing}, CancellationToken)"/>. REST refuses it: give a count there.</summary>
+            /// <param name="address">Address to ping.</param>
+            /// <param name="onRow">Called for each row, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the ping; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(string address, Action<ToolPing> onRow, CancellationToken cancellationToken)
+                => ping.InnerConnection.PingMonitorAsync(address, onRow, cancellationToken);
+
+            /// <summary>Pings <paramref name="address"/> <paramref name="count"/> times, each echo's row to <paramref name="onRow"/> as it arrives; <see cref="ToolPingConnectionExtensions.PingMonitorAsync(ITikConnection, string, int, Action{ToolPing}, CancellationToken)"/>.</summary>
+            /// <param name="address">Address to ping.</param>
+            /// <param name="count">Number of pings.</param>
+            /// <param name="onRow">Called for each row, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the ping early; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(string address, int count, Action<ToolPing> onRow, CancellationToken cancellationToken = default(CancellationToken))
+                => ping.InnerConnection.PingMonitorAsync(address, count, onRow, cancellationToken);
+
+            /// <summary>Pings the address <paramref name="options"/> name, the way they say, until <paramref name="cancellationToken"/> stops it, each echo's row to <paramref name="onRow"/> as it arrives; <see cref="ToolPingConnectionExtensions.PingMonitorAsync(ITikConnection, ToolPingOptions, Action{ToolPing}, CancellationToken)"/>. REST refuses it: give a count there.</summary>
+            /// <param name="options">The address and the command's other inputs.</param>
+            /// <param name="onRow">Called for each row, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the ping; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(ToolPingOptions options, Action<ToolPing> onRow, CancellationToken cancellationToken)
+                => ping.InnerConnection.PingMonitorAsync(options, onRow, cancellationToken);
+
+            /// <summary>Pings the address <paramref name="options"/> name, the way they say, <paramref name="count"/> times, each echo's row to <paramref name="onRow"/> as it arrives; <see cref="ToolPingConnectionExtensions.PingMonitorAsync(ITikConnection, ToolPingOptions, int, Action{ToolPing}, CancellationToken)"/>.</summary>
+            /// <param name="options">The address and the command's other inputs.</param>
+            /// <param name="count">Number of pings.</param>
+            /// <param name="onRow">Called for each row, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the ping early; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(ToolPingOptions options, int count, Action<ToolPing> onRow, CancellationToken cancellationToken = default(CancellationToken))
+                => ping.InnerConnection.PingMonitorAsync(options, count, onRow, cancellationToken);
+
 #if NET8_0_OR_GREATER
             /// <summary>Pings <paramref name="address"/> until it is stopped, one row per echo as it arrives.</summary>
             /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
@@ -305,6 +343,24 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public Task<IList<ToolTraceroute>> ExecuteAsync(ToolTracerouteOptions options, int count = 1, CancellationToken cancellationToken = default(CancellationToken))
                 => traceroute.InnerConnection.TracerouteAsync(options, count, cancellationToken);
+
+            /// <summary>Traceroutes <paramref name="address"/> until <paramref name="cancellationToken"/> stops it, every hop again each round to <paramref name="onRow"/>; <see cref="ToolTracerouteConnectionExtensions.TracerouteMonitorAsync(ITikConnection, string, Action{ToolTraceroute}, CancellationToken)"/>. REST refuses it.</summary>
+            /// <param name="address">Address to trace.</param>
+            /// <param name="onRow">Called for each row, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the traceroute; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(string address, Action<ToolTraceroute> onRow, CancellationToken cancellationToken)
+                => traceroute.InnerConnection.TracerouteMonitorAsync(address, onRow, cancellationToken);
+
+            /// <summary>Traceroutes the address <paramref name="options"/> name, the way they say, until <paramref name="cancellationToken"/> stops it, every hop again each round to <paramref name="onRow"/>; <see cref="ToolTracerouteConnectionExtensions.TracerouteMonitorAsync(ITikConnection, ToolTracerouteOptions, Action{ToolTraceroute}, CancellationToken)"/>. REST refuses it.</summary>
+            /// <param name="options">The address and the command's other inputs.</param>
+            /// <param name="onRow">Called for each row, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the traceroute; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(ToolTracerouteOptions options, Action<ToolTraceroute> onRow, CancellationToken cancellationToken)
+                => traceroute.InnerConnection.TracerouteMonitorAsync(options, onRow, cancellationToken);
 
 #if NET8_0_OR_GREATER
             /// <summary>Traceroutes <paramref name="address"/> until it is stopped: every hop again each round (about a second),

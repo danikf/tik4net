@@ -53,6 +53,14 @@ namespace tik4net.unittests.Cli
             Assert.AreEqual(5, rows.Count, string.Join(" | ", rows.Select(r => r.Words["ip-protocol"])));
         }
 
+        /// <summary>A frame longer than the screen ends with another footer. Read as a flow, it gave the ports "quit|D" and "pause|down]".</summary>
+        [TestMethod]
+        public void TheFooterOfAFrameLongerThanTheScreen_IsNoRow()
+        {
+            var rows = CliTorchParser.ParseTorchFrame(Output(WideFrame).Replace("pause]", "pause|down]"));
+            Assert.AreEqual(5, rows.Count, string.Join(" | ", rows.Select(r => string.Join(",", r.Words.Values))));
+        }
+
         [TestMethod]
         public void AFlowWithoutPorts_HasNoPortFields_AsOverTheApi()
         {

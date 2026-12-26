@@ -148,6 +148,42 @@ namespace tik4net.Objects.Tool
             int count = 1, CancellationToken cancellationToken = default(CancellationToken))
             => connection.LoadListAsync<ToolTraceroute>(cancellationToken, Parameters(connection, options, count));
 
+        /// <summary>
+        /// Traceroutes <paramref name="address"/> until <paramref name="cancellationToken"/> stops it, and calls
+        /// <paramref name="onRow"/> with every hop again each round (about a second), with its running counters
+        /// (<see cref="ToolTraceroute.Sent"/> is the round). Needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <remarks>The callback runs on a background thread. On net10.0, <c>TracerouteStreamAsync</c> gives the same rows to an
+        /// <c>await foreach</c>. REST refuses it: it answers a command only once it has ended, and this one does not
+        /// end.</remarks>
+        /// <param name="connection">Connection to the router the trace starts from.</param>
+        /// <param name="address">Address to trace.</param>
+        /// <param name="onRow">Called for each row.</param>
+        /// <param name="cancellationToken">Stops the traceroute, on the router too.</param>
+        /// <returns>A task that ends when the traceroute has ended: with <see cref="OperationCanceledException"/> when
+        /// <paramref name="cancellationToken"/> stopped it, with the router's error when it refused the command.</returns>
+        /// <exception cref="ArgumentException"><paramref name="address"/> is <see langword="null"/> or empty.</exception>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>, or it is REST.</exception>
+        public static Task TracerouteMonitorAsync(this ITikConnection connection, string address, Action<ToolTraceroute> onRow,
+            CancellationToken cancellationToken)
+            => MonitorAsync(connection, new ToolTracerouteOptions(address), onRow, cancellationToken);
+
+        /// <summary>
+        /// Traceroutes the address <paramref name="options"/> name, the way they say, until
+        /// <paramref name="cancellationToken"/> stops it, as
+        /// <see cref="TracerouteMonitorAsync(ITikConnection, string, Action{ToolTraceroute}, CancellationToken)"/> does.
+        /// </summary>
+        /// <param name="connection">Connection to the router the trace starts from.</param>
+        /// <param name="options">The address and the command's other inputs.</param>
+        /// <param name="onRow">Called for each row, on a background thread.</param>
+        /// <param name="cancellationToken">Stops the traceroute, on the router too.</param>
+        /// <returns>A task that ends when the traceroute has ended: with <see cref="OperationCanceledException"/> when
+        /// <paramref name="cancellationToken"/> stopped it, with the router's error when it refused the command.</returns>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>, or it is REST.</exception>
+        public static Task TracerouteMonitorAsync(this ITikConnection connection, ToolTracerouteOptions options,
+            Action<ToolTraceroute> onRow, CancellationToken cancellationToken)
+            => MonitorAsync(connection, options, onRow, cancellationToken);
+
 #if NET8_0_OR_GREATER
         /// <summary>
         /// Traceroutes <paramref name="address"/> until <paramref name="cancellationToken"/> stops it: every hop again each
@@ -184,6 +220,10 @@ namespace tik4net.Objects.Tool
             ToolTracerouteOptions options, CancellationToken cancellationToken = default(CancellationToken))
             => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolTraceroute>(connection, cancellationToken, Parameters(connection, options, null));
 #endif
+
+        private static Task MonitorAsync(ITikConnection connection, ToolTracerouteOptions options, Action<ToolTraceroute> onRow,
+            CancellationToken cancellationToken)
+            => TikConnectionAsyncExtensions.LoadMonitorWithCallbackAsync(connection, onRow, cancellationToken, Parameters(connection, options, null));
 
         private static ITikCommandParameter[] Parameters(ITikConnection connection, ToolTracerouteOptions options, int? count)
         {

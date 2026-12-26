@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using tik4net.Helpers;
@@ -90,6 +91,30 @@ namespace tik4net.Objects.Interface
             return connection.LoadSingleAsync<InterfacePppoeClientMonitor>(cancellationToken,
                 connection.CreateParameter("numbers", interfaceName, TikCommandParameterFormat.NameValue),
                 connection.CreateParameter("once", "", TikCommandParameterFormat.NameValue));
+        }
+
+        /// <summary>
+        /// Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, and calls
+        /// <paramref name="onRow"/> with each sample as the router sends it: the open-ended form of
+        /// <see cref="GetInterfacePppoeClientMonitorSnapshot(ITikConnection, string)"/>. Needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <remarks>The callback runs on a background thread. On net10.0, <c>InterfacePppoeClientMonitorStreamAsync</c> gives the same samples
+        /// to an <c>await foreach</c>.</remarks>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="interfaceName">The interface to monitor.</param>
+        /// <param name="onRow">Called for each sample.</param>
+        /// <param name="cancellationToken">Stops the monitor, on the router too.</param>
+        /// <returns>A task that ends when the monitor has ended: with <see cref="OperationCanceledException"/> when
+        /// <paramref name="cancellationToken"/> stopped it, with the router's error when it refused the command.</returns>
+        /// <exception cref="ArgumentException"><paramref name="interfaceName"/> is <see langword="null"/> or empty.</exception>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static Task InterfacePppoeClientMonitorAsync(this ITikConnection connection, string interfaceName,
+            Action<InterfacePppoeClientMonitor> onRow, CancellationToken cancellationToken)
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            Guard.ArgumentNotNullOrEmptyString(interfaceName, nameof(interfaceName));
+            return TikConnectionAsyncExtensions.LoadMonitorWithCallbackAsync(connection, onRow, cancellationToken,
+                connection.CreateParameter("numbers", interfaceName, TikCommandParameterFormat.NameValue));
         }
 
 #if NET8_0_OR_GREATER

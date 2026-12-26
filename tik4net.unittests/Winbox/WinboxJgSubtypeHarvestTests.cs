@@ -10,6 +10,7 @@
 // read.
 
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using tik4net.Winbox;
 
@@ -58,6 +59,53 @@ namespace tik4net.unittests.Winbox
             Assert.IsTrue(derived.ContainsKey("/ppp/l2tp-client"), "the client window is reachable through the chain");
             Assert.AreEqual<WinboxHandler?>(new WinboxHandler(20, 0), derived["/ppp/l2tp-client"]);
             Assert.AreEqual(34, catalog.GetSubtypeFilters()["/ppp/l2tp-client"].Item2);
+        }
+
+        /// <summary>
+        /// The PPPoE Client window labels its interface list 'Interfaces' (U13). The API's <c>interface</c> has to reach it and
+        /// not the generic window's 'Interface' (ufe0001), the record selector: an add that carries that one is refused as existing.
+        /// </summary>
+        [TestMethod]
+        public void PppoeClient_InterfaceIsTheWindowsList_NotTheRecordSelector()
+        {
+            var catalog = Parse(IfaceBase + ",{name:'PPP',c:["
+                + "{title:'Interface',type:'map',generic:'ppp',inherit:'iface',typeon:'type',typevalue:4294967295,c:[{name:'Interface',type:'enm',id:'ufe0001',values:{type:'dynamic',path:[20,0]}}]},"
+                + "{name:'Interface',title:'PPPoE Client',type:'map',inherit:'ppp',prefix:'pppoe-out',typevalue:18,c:["
+                + "{name:'Interfaces',type:'multinumber',id:'U13',min:1,c:[{type:'enm',values:{type:'dynamic',path:[20,0]}}]}]}]}");
+            var resolver = new WinboxFieldResolver("/interface/pppoe-client", new[] { 20, 0 }, catalog, new Dictionary<string, int>(), windowKey: "/ppp/pppoe-client");
+
+            var tlv = resolver.EncodeField("interface", "ether1", (handler, name) => name == "ether1" ? 2 : (int?)null).Single();
+
+            Assert.AreEqual(0x13, (tlv[0] | tlv[1] << 8 | tlv[2] << 16), "the key of 'Interfaces'");
+            Assert.AreEqual("interface", resolver.BuildKeyToApiName()[0x13], "read back with the API's name");
+        }
+
+        /// <summary>
+        /// The monitor reports the session: 'Active AC Name' and 'Active Service Name' as the API's ac-name and service-name, not
+        /// the window's configured 'AC Name' and 'Service', and the status the PPP base window shows in its statusbar.
+        /// The record is a connected client's (7.25.3), cut to these keys.
+        /// </summary>
+        [TestMethod]
+        public void PppoeClientMonitor_ReportsTheSession_NotTheConfiguredNames()
+        {
+            var catalog = Parse(IfaceBase + ",{name:'PPP',c:["
+                + "{title:'Interface',type:'map',generic:'ppp',inherit:'iface',typeon:'type',typevalue:4294967295},"
+                + "{name:'Interface',title:'PPPoE Client',type:'map',inherit:'ppp',prefix:'pppoe-out',typevalue:18,c:["
+                + "{name:'Service',type:'string',id:'sf',opt:1},{name:'AC Name',type:'string',id:'s10',opt:1},"
+                + "{name:'Active Links',type:'number',id:'ub0008',ro:1},{name:'Active Service Name',type:'string',id:'s1a',ro:1},"
+                + "{name:'Active AC Name',type:'string',id:'s19',ro:1},{name:'AC MAC Address',type:'macaddr',id:'r1b',opt:1,ro:1}]}]}");
+            var resolver = new WinboxFieldResolver("/interface/pppoe-client/monitor", new[] { 20, 0 }, catalog, new Dictionary<string, int>(), windowKey: "/ppp/pppoe-client");
+            M2Value Text(string s) => new M2Value(M2Type.String, s);
+            var record = new M2Record
+            {
+                [0xF] = Text("wanted-svc"), [0x10] = Text("wanted-ac"), [0x1A] = Text("svc"), [0x19] = Text("CHR3"), [0xB0004] = Text("connected"),
+                [0xB0007] = new M2Value(M2Type.U32, 1450u), [0xB0009] = new M2Value(M2Type.U32, 38665994u),
+            };
+
+            var row = new WinboxRecordCodec(null, null).DecodeRecord(record, resolver.BuildKeyToApiName(), resolver.BuildKeyToField());
+
+            Assert.AreEqual("connected CHR3 svc 1450 10.255.77.2",
+                string.Join(" ", row["status"], row["ac-name"], row["service-name"], row["mru"], row["local-address"]));
         }
 
         [TestMethod]

@@ -175,6 +175,74 @@ namespace tik4net.Objects.Tool
             CancellationToken cancellationToken = default(CancellationToken))
             => connection.LoadListAsync<ToolPing>(cancellationToken, Parameters(connection, options, count));
 
+        /// <summary>
+        /// Pings <paramref name="address"/> until <paramref name="cancellationToken"/> stops it, and calls
+        /// <paramref name="onRow"/> with each echo's row as it arrives. Needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <remarks>The callback runs on a background thread. On net10.0, <c>PingStreamAsync</c> gives the same rows to an
+        /// <c>await foreach</c>. REST refuses a ping without a count: it answers a command only once it has ended, and this one
+        /// does not end.</remarks>
+        /// <param name="connection">Connection to the router the pings leave from.</param>
+        /// <param name="address">Address to ping.</param>
+        /// <param name="onRow">Called for each row.</param>
+        /// <param name="cancellationToken">Stops the ping, on the router too.</param>
+        /// <returns>A task that ends when the ping has ended: with <see cref="OperationCanceledException"/> when
+        /// <paramref name="cancellationToken"/> stopped it, with the router's error when it refused the command.</returns>
+        /// <exception cref="ArgumentException"><paramref name="address"/> is <see langword="null"/> or empty.</exception>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>, or it is REST.</exception>
+        public static Task PingMonitorAsync(this ITikConnection connection, string address, Action<ToolPing> onRow,
+            CancellationToken cancellationToken)
+            => MonitorAsync(connection, new ToolPingOptions(address), null, onRow, cancellationToken);
+
+        /// <summary>
+        /// Pings <paramref name="address"/> <paramref name="count"/> times and calls <paramref name="onRow"/> with each echo's
+        /// row as it arrives. Needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <remarks>The callback runs on a background thread.</remarks>
+        /// <param name="connection">Connection to the router the pings leave from.</param>
+        /// <param name="address">Address to ping.</param>
+        /// <param name="count">Number of pings.</param>
+        /// <param name="onRow">Called for each row.</param>
+        /// <param name="cancellationToken">Stops the ping early, on the router too.</param>
+        /// <returns>A task that completes after the last echo; with <see cref="OperationCanceledException"/> when
+        /// <paramref name="cancellationToken"/> stopped it, with the router's error when it refused the command.</returns>
+        /// <exception cref="ArgumentException"><paramref name="address"/> is <see langword="null"/> or empty.</exception>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static Task PingMonitorAsync(this ITikConnection connection, string address, int count, Action<ToolPing> onRow,
+            CancellationToken cancellationToken = default(CancellationToken))
+            => MonitorAsync(connection, new ToolPingOptions(address), count, onRow, cancellationToken);
+
+        /// <summary>
+        /// Pings the address <paramref name="options"/> name, the way they say, until <paramref name="cancellationToken"/>
+        /// stops it, as <see cref="PingMonitorAsync(ITikConnection, string, Action{ToolPing}, CancellationToken)"/> does.
+        /// </summary>
+        /// <param name="connection">Connection to the router the pings leave from.</param>
+        /// <param name="options">The address and the command's other inputs.</param>
+        /// <param name="onRow">Called for each row, on a background thread.</param>
+        /// <param name="cancellationToken">Stops the ping, on the router too.</param>
+        /// <returns>A task that ends when the ping has ended: with <see cref="OperationCanceledException"/> when
+        /// <paramref name="cancellationToken"/> stopped it, with the router's error when it refused the command.</returns>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>, or it is REST.</exception>
+        public static Task PingMonitorAsync(this ITikConnection connection, ToolPingOptions options, Action<ToolPing> onRow,
+            CancellationToken cancellationToken)
+            => MonitorAsync(connection, options, null, onRow, cancellationToken);
+
+        /// <summary>
+        /// Pings the address <paramref name="options"/> name, the way they say, <paramref name="count"/> times, as
+        /// <see cref="PingMonitorAsync(ITikConnection, string, int, Action{ToolPing}, CancellationToken)"/> does.
+        /// </summary>
+        /// <param name="connection">Connection to the router the pings leave from.</param>
+        /// <param name="options">The address and the command's other inputs.</param>
+        /// <param name="count">Number of pings.</param>
+        /// <param name="onRow">Called for each row, on a background thread.</param>
+        /// <param name="cancellationToken">Stops the ping early, on the router too.</param>
+        /// <returns>A task that completes after the last echo; with <see cref="OperationCanceledException"/> when
+        /// <paramref name="cancellationToken"/> stopped it, with the router's error when it refused the command.</returns>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static Task PingMonitorAsync(this ITikConnection connection, ToolPingOptions options, int count, Action<ToolPing> onRow,
+            CancellationToken cancellationToken = default(CancellationToken))
+            => MonitorAsync(connection, options, count, onRow, cancellationToken);
+
 #if NET8_0_OR_GREATER
         /// <summary>
         /// Pings <paramref name="address"/> until <paramref name="cancellationToken"/> stops it, one row per echo as it
@@ -243,6 +311,10 @@ namespace tik4net.Objects.Tool
             CancellationToken cancellationToken = default(CancellationToken))
             => TikConnectionAsyncExtensions.LoadMonitorAsync<ToolPing>(connection, cancellationToken, Parameters(connection, options, count));
 #endif
+
+        private static Task MonitorAsync(ITikConnection connection, ToolPingOptions options, int? count, Action<ToolPing> onRow,
+            CancellationToken cancellationToken)
+            => TikConnectionAsyncExtensions.LoadMonitorWithCallbackAsync(connection, onRow, cancellationToken, Parameters(connection, options, count));
 
         private static ITikCommandParameter[] Parameters(ITikConnection connection, ToolPingOptions options, int? count)
         {

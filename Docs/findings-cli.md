@@ -1340,7 +1340,7 @@ on the API (`unknown parameter name`, 7.25). When the parameters name one of `pr
 and 7.21.5 with a 1 s interval too. A refusal has neither the footer nor a `Columns:` line:
 `input does not match any value of interface`, which no phrase matches, so that absence is the test. RouterOS 6 refuses
 `proplist=` with `expected end of command (line 1 column 71)` before it looks at the interface; the plain form then says
-what is wrong.
+what is wrong. A frame longer than the terminal's screen ends with `-- [Q quit|D dump|C-z pause|down]`.
 
 `ExecuteList` reads one frame. `ExecuteListUntilDone(timeout)` reads frames of the 2 s minimum until the deadline, so the
 abort comes at most one frame late under `Cooperative`.

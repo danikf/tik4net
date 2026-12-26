@@ -92,6 +92,22 @@ namespace tik4net.Objects
             where TEntity : new()
             => LoadListInternalAsync<TEntity>(connection, cancellationToken, filterParameters);
 
+        /// <summary>
+        /// Runs the entity's command as a monitor and hands each row to <paramref name="onRow"/>, until the command ends by itself
+        /// or <paramref name="cancellationToken"/> stops it: behind the entity helpers' <c>…MonitorAsync</c>
+        /// (<c>PingMonitorAsync</c>, <c>TorchMonitorAsync</c>, …), as <c>LoadMonitorAsync</c> is behind their <c>…StreamAsync</c>.
+        /// </summary>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        internal static Task LoadMonitorWithCallbackAsync<TEntity>(ITikConnection connection, Action<TEntity> onRow,
+            CancellationToken cancellationToken, params ITikCommandParameter[] parameters)
+            where TEntity : new()
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            Guard.ArgumentNotNull(onRow, nameof(onRow));
+            connection.Require(TikConnectionCapability.Listen, "a monitored command");
+            return connection.LoadWithCallbackAsync(onRow, cancellationToken, parameters);
+        }
+
         // The argument check is inside the async body, so a null connection faults the task, as it always has.
         internal static async Task<IList<TEntity>> LoadListInternalAsync<TEntity>(ITikConnection connection,
             CancellationToken cancellationToken, ITikCommandParameter[] filterParameters)

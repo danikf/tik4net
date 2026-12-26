@@ -708,7 +708,8 @@ same parameters.
   `ExecuteAsync` / `StreamAsync` forward to the entity's `*ConnectionExtensions` helper (`Ping`, `PingAsync`,
   `PingStreamAsync`). A `…StreamAsync` helper (net10.0) runs the command as a monitor through the internal
   `TikConnectionAsyncExtensions.LoadMonitorAsync`, which needs `Listen`. A missing helper is added to the mapper first.
-  Torch also has `MonitorAsync` (`TorchMonitorAsync`), the callback form for both targets. A command with inputs beyond
+  Every command that streams also has `MonitorAsync` (`PingMonitorAsync`, `InterfaceMonitorTrafficAsync`), the callback form
+  for both targets, over the internal `LoadMonitorWithCallbackAsync`. A command with inputs beyond
   its subject takes them as an options class whose constructor requires the subject (`ToolTorchOptions(interfaceName)`,
   `ToolPingOptions(address)`, `ToolTracerouteOptions(address)`; how long it runs stays an argument of the verb),
   not as a typed filter: the inputs are not the row's fields, and the router ignores a query on such a command.
