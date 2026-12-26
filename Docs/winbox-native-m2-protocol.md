@@ -1544,6 +1544,10 @@ say which seconds field the API prints bare: `/queue/type` `sfq-perturb` is `{nu
 the rest are units the API spells the same way WinBox does, and appending them would invent text the router
 never prints.
 
+A write takes the same spelling back: a duration that is not a word of the enum map goes out as the count of the
+field's unit. What is smaller than the unit is cut off, as the API does (`dpd-interval=1s500ms` is stored as `1s`, and
+`500ms` as 0, which is `disable-dpd`; 7.25.3).
+
 ### A `clocktime` is a time of day
 
 `types.clocktime.tostr` is `interval2string(getTime(val))`, `getTime` being `val % 86400`, and `fromstr` is

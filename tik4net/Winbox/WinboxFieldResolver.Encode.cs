@@ -165,6 +165,7 @@ namespace tik4net.Winbox
             // typed branch's — see the "opt/not container flags" block.)
 
             if (TryEncodeEnumMember(key, value, jg, result)) return result;
+            if (TryEncodeEnumElementDuration(key, value, jg, uiType, result)) return result;
             if (TryEncodeElementClockTime(key, value, jg, result)) return result;
 
             // A dropdown reference (ftype 'enm' with a RefHandler) whose value named neither an existing
@@ -405,6 +406,25 @@ namespace tik4net.Winbox
                     }
             }
             return false;
+        }
+
+        private static bool TryEncodeEnumElementDuration(int key, string value, WinboxJgField? jg, string? uiType,
+            List<byte[]> result)
+        {
+            // An enm with a time postfix: the map names the word ('disable-dpd' on /ip/ipsec/profile dpd-interval) and
+            // anything else is a duration, the inverse of FormatEnumMember. Below the field's unit it truncates, as the
+            // API does: 1s500ms is stored as 1s (7.25.3). A bare number stays with the generic encoder.
+            if (jg == null || value.Length == 0 || !jg.IsTimePostfix || jg.RefHandler != null
+                || !string.Equals(uiType, "enm", StringComparison.OrdinalIgnoreCase)
+                || long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+                return false;
+            int ticksPerSecond = string.Equals(jg.ElementUiType, "fixedpoint", StringComparison.OrdinalIgnoreCase)
+                ? (jg.IsMillisecondsPostfix ? 1000 : 1) * jg.ElementScale
+                : jg.TicksPerSecond;
+            if (!TryParseDuration(value, ticksPerSecond, out long units) || units < 0 || units > uint.MaxValue)
+                return false; // refused by the generic encoder
+            result.Add(EncodeU32(key, (uint)units));
+            return true;
         }
 
         private static bool TryEncodeElementClockTime(int key, string value, WinboxJgField? jg, List<byte[]> result)

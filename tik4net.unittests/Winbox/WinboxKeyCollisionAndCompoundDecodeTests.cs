@@ -173,6 +173,36 @@ namespace tik4net.unittests.Winbox
                 "a value the map DOES name is not a number, so the postfix has nothing to say about it");
         }
 
+        [DataTestMethod]
+        [DataRow("8s", 8)]
+        [DataRow("2m", 120)]
+        [DataRow("00:02:00", 120)]
+        [DataRow("1s500ms", 1)] // truncated to the field's unit, as the API does
+        [DataRow("8", 8)]
+        [DataRow("0s", 0)]
+        [DataRow("disable-dpd", 0)]
+        public void AnEnmWithASecondsPostfixTakesADuration(string value, int seconds)
+        {
+            var resolver = new WinboxFieldResolver("/ip/ipsec/profile", new[] { 85, 6 }, Parse(IpsecProfileWindow),
+                new Dictionary<string, int>(), false, null);
+
+            var written = resolver.EncodeField("dpd-interval", value);
+
+            Assert.AreEqual(1, written.Count);
+            CollectionAssert.AreEqual(M2Message.U8Sys(0x8, (byte)seconds), written[0]);
+        }
+
+        [DataTestMethod]
+        [DataRow("never")]
+        [DataRow("-5s")]
+        public void AnEnmWithASecondsPostfixRefusesWhatIsNeitherAWordNorADuration(string value)
+        {
+            var resolver = new WinboxFieldResolver("/ip/ipsec/profile", new[] { 85, 6 }, Parse(IpsecProfileWindow),
+                new Dictionary<string, int>(), false, null);
+
+            Assert.ThrowsException<WinboxFieldValueException>(() => resolver.EncodeField("dpd-interval", value));
+        }
+
         // ── address:port ───────────────────────────────────────────────────────
 
         // roteros.jg, HotSpot Server Profile: 'HTTP Proxy' (u83) sits beside 'HTTP Proxy Port' (u84) exactly

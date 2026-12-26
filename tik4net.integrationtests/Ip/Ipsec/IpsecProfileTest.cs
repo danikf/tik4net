@@ -36,6 +36,31 @@ namespace tik4net.integrationtests
         }
 
         [TestMethod]
+        public void DpdInterval_IsWrittenAndReadBack()
+        {
+            EnsureCommandAvailable("/ip/ipsec/profile");
+            var profile = SaveTracked(new IpsecProfile
+            {
+                Name = "t4n" + Guid.NewGuid().ToString("N").Substring(0, 12),
+                DpdInterval = TikDuration.Parse("8s"),
+            });
+            Assert.AreEqual(TikDuration.Parse("8s"), Connection.LoadById<IpsecProfile>(profile.Id).DpdInterval.Value, "add");
+
+            profile.DpdInterval = TikDuration.Parse("2m");
+            Connection.Save(profile);
+            Assert.AreEqual(TikDuration.Parse("2m"), Connection.LoadById<IpsecProfile>(profile.Id).DpdInterval.Value, "set 2m");
+
+            profile.DpdInterval = TikField<TikDuration?>.FromWire("disable-dpd");
+            Connection.Save(profile);
+            Assert.AreEqual("disable-dpd", Connection.LoadById<IpsecProfile>(profile.Id).DpdInterval.RawValue, "set disable-dpd");
+
+            profile.DpdInterval = TikDuration.Parse("15s");
+            Connection.Save(profile);
+            Assert.AreEqual(TikDuration.Parse("15s"), Connection.LoadById<IpsecProfile>(profile.Id).DpdInterval.Value, "set 15s");
+            Connection.Delete(profile);
+        }
+
+        [TestMethod]
         public void EveryPpkValue_IsWrittenAndReadBack()
         {
             EnsureCommandAvailable("/ip/ipsec/profile");

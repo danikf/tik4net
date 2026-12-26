@@ -123,13 +123,13 @@ namespace tik4net.Objects.Ip.Ipsec
 
         /// <summary>
         /// dpd-interval — Dead Peer Detection (DPD) probe interval.
-        /// Accepts a RouterOS time value (e.g. "8s") or the special string "disable-dpd"
-        /// to turn DPD off entirely. Kept as string because of the special token.
+        /// Up to one hour, in whole seconds. The router's word <c>disable-dpd</c> turns DPD off; it is not a duration, so it
+        /// is written with <c>TikField&lt;TikDuration?&gt;.FromWire("disable-dpd")</c> and reads as
+        /// <see cref="TikFieldState.Unparsed"/>. A duration of zero is stored as the same word.
         /// Default: "8s"
         /// When not set the mapper omits the field on add and the router uses its own default.
         /// </summary>
         [TikProperty("dpd-interval", WinboxLabel = "DPD Interval")]
-        // 'disable-dpd' is one of the words TikDuration keeps as a Token rather than flattening to zero.
         public TikField<TikDuration?> DpdInterval { get; set; }
 
         /// <summary>
