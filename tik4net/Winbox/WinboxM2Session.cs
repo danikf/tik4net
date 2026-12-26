@@ -289,15 +289,13 @@ namespace tik4net.Winbox
             // RouterOS hashes only the account name into the validator: login options after '+' (WinBox's "user+r" to a
             // RoMON agent) travel in the name sent above but not here (Docs/findings-romon.md, "Agent login").
             EcSrp5Proof proof = client.Answer(challenge, pass, EcSrp5.AccountName(user));
-            SendHandshake(proof.ClientConfirmation, "client confirmation");
+            SendProof(proof.ClientConfirmation);
 
-            byte[] srvHdr = _transport.ReadExact(2);
-            if (srvHdr[1] != WinboxChunkFraming.EncryptedTag)
-                throw new InvalidOperationException(
-                    $"WinBox EC-SRP5 handshake: server confirmation carried tag 0x{srvHdr[1]:x2}, " +
-                    $"not 0x{WinboxChunkFraming.EncryptedTag:x2}. The handshake did not complete.");
-
-            byte[] serverCc = _transport.ReadExact(srvHdr[0]);
+            byte[] serverCc;
+            try { serverCc = ReadServerConfirmation(); }
+            finally { _proofAnswered.Set(); }   // answered, refused or given up on: a close has nothing left to wait for
+            if (_closed)
+                throw new ObjectDisposedException(GetType().Name, "The WinBox session was closed during its login.");
             TraceHandshake(TikWireDir.Recv, serverCc, "server confirmation");
             // Where the confirmation digest belongs, the router may instead put a refusal in plain words.
             // Reading it beats inferring one: "invalid user name or password (6)" is the router's own
@@ -305,6 +303,35 @@ namespace tik4net.Winbox
             proof.Verify(serverCc, ConfirmationLength);
 
             _keys = WinboxStreamKeys.Derive(proof.Secret);
+        }
+
+        private byte[] ReadServerConfirmation()
+        {
+            byte[] hdr = _transport.ReadExact(2);
+            if (hdr[1] != WinboxChunkFraming.EncryptedTag)
+                throw new InvalidOperationException(
+                    $"WinBox EC-SRP5 handshake: server confirmation carried tag 0x{hdr[1]:x2}, " +
+                    $"not 0x{WinboxChunkFraming.EncryptedTag:x2}. The handshake did not complete.");
+            return _transport.ReadExact(hdr[0]);
+        }
+
+        // Orders the proof against a close from another thread: either the close is first and no proof is sent, or the
+        // close sees the proof and waits for its answer.
+        private readonly object _closeGate = new object();
+        private volatile bool _closed;
+
+        // Set except between the client's proof and the router's answer to it: the close waits for it (Dispose).
+        private readonly ManualResetEventSlim _proofAnswered = new ManualResetEventSlim(true);
+
+        private void SendProof(byte[] clientConfirmation)
+        {
+            lock (_closeGate)
+            {
+                if (_closed)
+                    throw new ObjectDisposedException(GetType().Name, "The WinBox session was closed during its login.");
+                SendHandshake(clientConfirmation, "client confirmation");
+                _proofAnswered.Reset();
+            }
         }
 
         private void SendHandshake(byte[] payload, string what)
@@ -387,6 +414,21 @@ namespace tik4net.Winbox
             catch (IOException) { }
         }
 
-        public void Dispose() => _transport.Dispose();
+        // How long a close waits for the router's answer to the login's proof. The answer takes 2-130 ms on the lab
+        // routers; the bound is for a router that never answers.
+        private const int ProofAnswerGraceMs = 3000;
+
+        /// <inheritdoc/>
+        /// <remarks>
+        /// Not while the router checks the login's proof: RouterOS finishes a login whose connection is closed then, and
+        /// the WinBox session it opens stays in <c>/user/active</c> with nothing to end it (Docs/findings-winbox.md
+        /// §13.3). The open's own thread is reading the answer meanwhile; a cancel closes the session from another one.
+        /// </remarks>
+        public void Dispose()
+        {
+            lock (_closeGate) _closed = true;
+            _proofAnswered.Wait(ProofAnswerGraceMs);   // outside the gate, and set already except in that window
+            _transport.Dispose();
+        }
     }
 }
