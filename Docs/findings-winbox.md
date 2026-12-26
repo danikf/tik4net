@@ -408,6 +408,21 @@ second later writes `Login failed, incorrect username or password` to the termin
 the retry, keyed on the public `TikConnectionLoginRefusedException` rather than a WinBox-only type. See
 [findings-mactelnet.md](findings-mactelnet.md) §8 for the MAC-Telnet side.
 
+### 13.3 A close does not cancel a login the router is still checking
+
+Between the client's proof and its own confirmation (~125 ms on 7.21.5 with a password, ~2.5 ms on 7.25.3 with an empty
+one) RouterOS does not look at the connection: closed in that window, it finishes the login all the same and opens the
+WinBox session, which `/user/active` then goes on listing (`via=winbox`) with nothing left to end it. Closed there, the
+first try left a session on both versions; closed right after the challenge, or 0 to 20 ms after the confirmation, none
+did. A cancelled open is what lands there: it closes the carrier from another thread.
+
+So `WinboxM2Session.Dispose` waits for the router's answer while the proof is unanswered, at most 3 s, and closes the
+socket then. The open that was reading the answer fails instead of going on. WinBox CLI and WinBox native share the
+session, and so does the login to the agent of a RoMON relay. Over the MAC layer the END packet has the same window and
+the same rule ([findings-mactelnet.md](findings-mactelnet.md) §9.1). With the wait, 336 cancelled opens of both transports,
+direct and relayed, 164 of them inside the window, left no session. `WinboxTcpCloseDuringLoginTests` has the order over
+loopback.
+
 ---
 
 ## 14. Writing a singleton uses `SetSingleton` (`0xFE000E`), not `Set`
