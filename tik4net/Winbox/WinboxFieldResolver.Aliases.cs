@@ -104,11 +104,18 @@ namespace tik4net.Winbox
             /// </summary>
             /// <remarks>
             /// For keys a catalog field or a system seed WOULD name: a ping reply carries its row index at
-            /// <c>0xFE0001</c> (read as <c>.id</c>) and a number at <c>0x4</c>, the key of the request's
-            /// 'Dont Fragment' (read as <c>dont-fragment=0</c>); the API's ping rows have neither (7.25).
+            /// <c>0xFE0001</c> (read as <c>.id</c>) and a bool at <c>0x10</c>, the key of RouterOS 6's request field
+            /// 'Routing Table' (read as <c>routing-table=*1</c>); the API's ping rows have neither (6.49.21, 7.25).
             /// Decode only: a write still resolves the request field.
             /// </remarks>
             public readonly ISet<int>? NotReportedKeys;
+
+            /// <summary>
+            /// Keys whose value is the one printed when a row carries several keys of one name: an ARP ping's reply has the
+            /// address pinged at <c>0x1</c> and the MAC that answered at <c>0x8</c>, and the API's <c>host</c> is the MAC
+            /// (6.49.21, 7.21.5, 7.25.3).
+            /// </summary>
+            public readonly IReadOnlyList<int>? PreferredKeys;
 
             /// <summary>
             /// API names the window decodes and the API's menu does not have, left out of the decode.
@@ -233,6 +240,7 @@ namespace tik4net.Winbox
             /// <param name="setByAction">See <see cref="SetByAction"/>.</param>
             /// <param name="extraReadFlags">See <see cref="ExtraReadFlags"/>.</param>
             /// <param name="valueWords">See <see cref="ValueWords"/>.</param>
+            /// <param name="preferredKeys">See <see cref="PreferredKeys"/>.</param>
             public FieldAliasSet(IReadOnlyDictionary<string, string>? both = null,
                 IReadOnlyDictionary<string, string>? apiToJgOnly = null, IReadOnlyDictionary<string, string>? jgToApiOnly = null,
                 IReadOnlyDictionary<int, string>? keyToApi = null, IReadOnlyDictionary<int, string>? keyUiType = null,
@@ -252,7 +260,8 @@ namespace tik4net.Winbox
                 IReadOnlyDictionary<string, string>? confirmedBy = null,
                 IReadOnlyDictionary<string, Tuple<string, string, string>>? setByAction = null,
                 IReadOnlyList<VersionedOmission>? omittedThrough = null, int extraReadFlags = 0,
-                IReadOnlyDictionary<string, IReadOnlyDictionary<long, string>>? valueWords = null)
+                IReadOnlyDictionary<string, IReadOnlyDictionary<long, string>>? valueWords = null,
+                IReadOnlyList<int>? preferredKeys = null)
             {
                 var apiToJg = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 var jgToApi = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -286,6 +295,7 @@ namespace tik4net.Winbox
                 SetByAction = setByAction;
                 ExtraReadFlags = extraReadFlags;
                 ValueWords = valueWords;
+                PreferredKeys = preferredKeys;
             }
         }
 
@@ -455,13 +465,19 @@ namespace tik4net.Winbox
             [1] = "enabled",
         };
 
+        private const int PingReplyHost6 = 0xE | WinboxM2Protocol.TypedKey.Address6;
+        private const int PingReplyStatus = 0xE | WinboxM2Protocol.TypedKey.Scalar;
+
         // /ping and /tool/ping. 'address'/'host' both ride the WinBox 'ping-to' field; the result row decodes it to the
         // API 'host'. count/size/seq/min/avg/max are likewise relabelled. The reply's responder address rides at key 0x1
         // (u32 ipaddr), which the .jg leaves unnamed — so its name and ipaddr formatting are supplied here (the value is
         // a packed-u32 IPv4). The running counts are keys the window does not name either, paired by one ping against
         // the API's rows (7.25: {0x69=2, 0x6A=2, 0x67=0} beside sent=2 received=2 packet-loss=0): 0x69 sent, 0x6A
-        // received, 0x67 the loss percentage (the statusbar's unnamed '% packet loss'). See NotReportedKeys for the two
-        // keys the reply carries that the API does not print.
+        // received, 0x67 the loss percentage (the statusbar's unnamed '% packet loss'). See NotReportedKeys for the
+        // keys the reply carries that the API does not print. 0x4 is RouterOS 6's 'Time' in milliseconds; 7.x sends the
+        // number too, times by 0x7, and has only the request's 'Dont Fragment' there.
+        // The responder is at 0x1 (IPv4), 0xE (IPv6) or 0x8 (the MAC of an ARP or MAC ping's reply). 0xE is also the key
+        // of the status text, and an unanswered IPv6 echo carries both.
         private static readonly FieldAliasSet PingAliases = new FieldAliasSet(
             both: Ci(("count", "packet-count"), ("size", "packet-size"), ("seq", "seq-#"), ("min-rtt", "min"),
                      ("avg-rtt", "avg"), ("max-rtt", "max")),
@@ -471,14 +487,22 @@ namespace tik4net.Winbox
             {
                 ["interval"] = new WinboxJgField("interval", 0x2, M2Type.U32, false, uiType: "number", postfix: "ms"),
             },
-            keyToApi: new Dictionary<int, string> { [0x1] = "host", [0x67] = "packet-loss" },
-            keyUiType: new Dictionary<int, string> { [0x1] = "ipaddr" },
+            keyToApi: new Dictionary<int, string>
+            {
+                [0x1] = "host", [0x8] = "host", [PingReplyHost6] = "host", [PingReplyStatus] = "status", [0x67] = "packet-loss",
+            },
+            keyUiType: new Dictionary<int, string>
+            {
+                [0x1] = "ipaddr", [0x8] = "macaddr", [PingReplyHost6] = "ip6addr", [PingReplyStatus] = "string",
+            },
             syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
             {
                 ["sent"] = new WinboxJgField("sent", 0x69, M2Type.U32, true, uiType: "number"),
                 ["received"] = new WinboxJgField("received", 0x6A, M2Type.U32, true, uiType: "number"),
             },
-            notReportedKeys: new[] { WinboxM2Protocol.RecordKey.Id, 0x4 });
+            notReportedKeys: new[] { WinboxM2Protocol.RecordKey.Id, 0x10 },
+            notReportedNames: new[] { "dont-fragment" },
+            preferredKeys: new[] { 0x8 });
 
         /// <summary>
         /// The generic Interface window's fields that an interface subtype's API menu does not print.

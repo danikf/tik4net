@@ -38,8 +38,8 @@ namespace tik4net.Winbox
 
         /// <summary>
         /// Encodes an address string into the sub-fields of a webfig <c>addr</c> compound, following
-        /// <c>types.addr.fromstr</c> in <c>master*.js</c>: try IPv4, then IPv6, then a DNS name, then a route
-        /// distinguisher, then a MAC — each only if <paramref name="allow"/> permits it — and append the
+        /// <c>types.addr.fromstr</c> in <c>master*.js</c>: try IPv4, then IPv6, then a MAC, then a DNS name, then a
+        /// route distinguisher — each only if <paramref name="allow"/> permits it — and append the
         /// <c>/prefix</c> suffix when present.
         /// </summary>
         /// <remarks>
@@ -69,6 +69,9 @@ namespace tik4net.Winbox
                 sub.Add(M2Message.U32Sys(AddrV4SubKey, unchecked((int)v4)));
             else if (allow.IndexOf('6') >= 0 && PackIpV6(head) is byte[] v6)
                 sub.Add(M2Message.Addr6Sys(AddrV6SubKey, v6));
+            // Before the DNS name, which would take any text: 'resolve failed' is what a MAC sent as a name gets (7.25.3).
+            else if (allow.IndexOf('m') >= 0 && TikMacText.TryParse(head, out byte[]? strictMac))
+                sub.Add(M2Message.RawSys(AddrMacSubKey, strictMac!)); // non-null: TryParse sets it before true
             else if (allow.IndexOf('D') >= 0)
             {
                 sub.Add(M2Message.StringSys(AddrDnsSubKey, value));

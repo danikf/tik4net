@@ -70,6 +70,28 @@ namespace tik4net.unittests.Winbox
             Assert.AreEqual(false, Encoded(Resolver(request).EncodeField("do-not-fragment", "no", allowReadOnly: true))[0x4].Value);
         }
 
+        [TestMethod]
+        public void AMacTargetIsSentAsAMac_NotAsAHostName()
+        {
+            var target = (M2Record)Encoded(Resolver(Ping7).EncodeField("address", "AA:BB:CC:DD:EE:FF", allowReadOnly: true))[0x16].Value;
+            Assert.IsTrue(target.ContainsKey(0xFEFF2F));
+            Assert.IsFalse(target.ContainsKey(0xFEFF26));
+
+            target = (M2Record)Encoded(Resolver(Ping7).EncodeField("address", "example.com", allowReadOnly: true))[0x16].Value;
+            Assert.AreEqual("example.com", target[0xFEFF26].Value);
+        }
+
+        [TestMethod]
+        public void OnRouterOs6EachAddressFamilyHasItsOwnKey()
+        {
+            CollectionAssert.AreEqual(new[] { 0x1 }, Keys("192.0.2.1"));
+            CollectionAssert.AreEqual(new[] { 0xE }, Keys("2001:db8::1"));
+            CollectionAssert.AreEqual(new[] { 0x8 }, Keys("AA:BB:CC:DD:EE:FF"));
+            Assert.ThrowsException<WinboxFieldValueException>(() => Keys("example.com"));
+
+            int[] Keys(string address) => Encoded(Resolver(Ping6).EncodeField("address", address, allowReadOnly: true)).Keys.ToArray();
+        }
+
         private static M2Record Encoded(IEnumerable<byte[]> fields)
             => M2Message.ParseAllFields(new[] { (byte)'M', (byte)'2' }.Concat(fields.SelectMany(f => f)).ToArray());
     }

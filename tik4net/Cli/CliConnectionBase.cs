@@ -554,6 +554,7 @@ namespace tik4net.Cli
         // The guard of SendGuardedAsync around any one exchange with the terminal.
         private async Task<T> GuardedAsync<T>(Func<Task<T>> exchange, CancellationToken callerToken)
         {
+            bool wasOpen = IsOpened;   // not yet, while the connection is being opened
             try
             {
                 return await exchange().ConfigureAwait(false);
@@ -571,6 +572,12 @@ namespace tik4net.Cli
             {
                 // An interrupted read is short by design, and a transport that vets its answers says so. The caller asked.
                 throw new OperationCanceledException(callerToken);
+            }
+            catch (TikConnectionReceiveTimeoutException ex) when (wasOpen && ClosedByCaller)
+            {
+                // Close() on another thread ended the session under this read, which reports it as the router's close.
+                // Closing again as after an abandoned read would mark the connection lost.
+                throw ClosedWhileRunning(ex);
             }
             catch (TikConnectionReceiveTimeoutException)
             {

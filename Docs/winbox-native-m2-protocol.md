@@ -247,8 +247,14 @@ aliases. Only stable text/keys are shipped — types still come live from `.jg`.
   **host = key 0x1** (u32 ipaddr, unnamed in `.jg` → resolved via `KeyToApi`+`KeyUiType`).
 - the running counts are keys the window does not name, paired against the API's rows (7.25): `0x69` sent,
   `0x6A` received, `0x67` packet-loss (the statusbar's unnamed percentage). A reply also carries its row index at
-  `0xFE0001` and a number at `0x4` (the request's 'Dont Fragment' key); the API prints neither, so neither is
-  decoded. `time` (`0x7`) and min/avg/max (`0x64`–`0x66`) are microseconds on the wire, and the API prints them as a
+  `0xFE0001`, a bool at `0x10` (the key of RouterOS 6's 'Routing Table') and a number at `0x4`; the API prints none of
+  them on 7.x, so none is decoded. On RouterOS 6 `0x4` is `Time`, in milliseconds (`time=1ms`).
+- the responder is at `0x1` (IPv4), `0xE` (IPv6, FT_ADDR6) or `0x8` (a MAC: the reply to an ARP or MAC ping). An ARP reply
+  has both `0x1`, the address pinged, and `0x8`, the MAC that answered, and the API's `host` is the MAC
+  (`FieldAliasSet.PreferredKeys`). `0xE` is also the status text, and an unanswered IPv6 echo carries **both on the one
+  key**: the parser files the second under a key qualified by its kind (`TypedKey.Address6`). Measured on 6.49.21, 7.21.5
+  and 7.25.3.
+- `time` (`0x7`) and min/avg/max (`0x64`–`0x66`) are microseconds on the wire, and the API prints them as a
   compact duration down to the microsecond: `135` is `135us`, `105488` is `105ms488us` (7.25). Min/Avg/Max are
   `fixedpoint scale:1000 postfix:'ms'`; `Time` is an `enm` (`4294967295` = `timeout`) whose element child is that
   fixedpoint, so its scale comes from the child (`WinboxJgField.ElementScale`). A timed-out echo carries no `0x7`
@@ -259,8 +265,9 @@ aliases. Only stable text/keys are shipped — types still come live from `.jg`.
   written into it as `192.0.2.1%ether1@main` (`WinboxNativeMonitor.WithQualifiedTarget`); the API takes that spelling
   too on 7.x and refuses it on 6.x. RouterOS 6's windows have an Interface and a Routing Table of their own. No
   version's Traceroute window has `do-not-fragment`, so it is refused there as an unknown parameter.
-- the address rides as the `addr` composite described in §23.1 (nested message under key `0x16`,
-  IPv4 on sub-key `0xFEFF20`). Request fields go through even for `ro:1` (`allowReadOnly`).
+- on RouterOS 7 the address rides as the `addr` composite described in §23.1 (nested message under key `0x16`,
+  IPv4 on sub-key `0xFEFF20`). RouterOS 6's target is a `union` with a key per family (`u1`, `ae`, `r8`); it takes no host
+  name, which WinBox resolves itself (`resolvaddr:1`), so a name is refused there. Request fields go through even for `ro:1` (`allowReadOnly`).
 
 **Traceroute** (`/tool/traceroute`→[26], query, the same command triple): the window's output columns reuse the ids
 of its request inputs — `Sent` is `uf` (`Count`), `Avg.` `u10` (`Max Hops`), `Last` `u3` (`Timeout`), and `Std. Dev.`
@@ -382,7 +389,9 @@ instead of holding the thread forever.
 
 ### 23.1 `addr` is a compound — each address shape has its own sub-key
 
-`master*.js` (`types.addr.fromstr`) tries the shapes in this order, gated by the `allow` mask from `.jg`:
+`master*.js` (`types.addr.fromstr`) tries the shapes in this order, gated by the `allow` mask from `.jg`. The encoder tries
+a MAC written in full before the DNS name, which would take any text: ping's mask has both (`46v%Dm`), and a MAC sent as a
+name is answered `resolve failed` (7.25.3).
 
 | shape | sub-key | wire | `allow` |
 |---|---|---|---|

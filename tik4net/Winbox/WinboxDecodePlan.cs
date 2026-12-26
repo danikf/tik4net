@@ -23,7 +23,11 @@ namespace tik4net.Winbox
             ShownOnlyWith = resolver.ShownOnlyWith;
             Respellings = resolver.Respellings;
             SharedListFields = resolver.BuildSharedListFields();
+            PreferredKeys = resolver.PreferredKeys;
         }
+
+        /// <summary>The keys whose value wins a name several keys of a row share (<see cref="WinboxFieldResolver.PreferredKeys"/>), or <c>null</c>.</summary>
+        internal IReadOnlyList<int>? PreferredKeys { get; }
 
         /// <summary>The further fields of an already named message-list key (<see cref="WinboxFieldResolver.BuildSharedListFields"/>), or <c>null</c>.</summary>
         internal IReadOnlyList<KeyValuePair<string, WinboxJgField>>? SharedListFields { get; }

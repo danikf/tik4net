@@ -51,18 +51,20 @@ namespace tik4net.integrationtests
         [TestMethod]
         public void PingLocalhostTimesAreDurations()
         {
+            bool v7 = GetMikrotikVersion().Major >= 7;
             var rows = Connection.Ping("127.0.0.1", 2).ToList();
             Assert.AreEqual(2, rows.Count);
             foreach (var row in rows)
             {
                 Assert.IsTrue(row.Time.TryGetValue(out var time) && time.HasValue, "no time on " + row);
                 Assert.AreEqual(TikValueKind.Value, time.Value.Kind, "time kept as a word: " + time.Value.Token);
-                Assert.IsTrue(time.Value.Value > TimeSpan.Zero && time.Value.Value < TimeSpan.FromSeconds(1),
+                // RouterOS 6 times a ping in whole milliseconds, so a loopback reply takes 0ms there.
+                Assert.IsTrue((v7 ? time.Value.Value > TimeSpan.Zero : time.Value.Value >= TimeSpan.Zero) && time.Value.Value < TimeSpan.FromSeconds(1),
                     "a loopback round trip of " + time.Value);
                 // The CLI's `ping … as-value` prints no round trips (nor sent/received): not this test's subject.
                 foreach (var rtt in new[] { row.MinRtt, row.AvgRtt, row.MaxRtt }.Where(r => r.State != TikFieldState.Absent))
                     Assert.IsTrue(TikDuration.TryParseTimeSpan(rtt.GetValueOrDefault(), out var span)
-                                  && span > TimeSpan.Zero && span < TimeSpan.FromSeconds(1),
+                                  && (v7 ? span > TimeSpan.Zero : span >= TimeSpan.Zero) && span < TimeSpan.FromSeconds(1),
                         "a round trip of '" + rtt.GetValueOrDefault() + "'");
             }
         }
@@ -805,6 +807,41 @@ namespace tik4net.integrationtests
             Assert.AreEqual(4, rows.Count);
             Assert.IsTrue(rows.Any(r => int.TryParse(r.Received.GetValueOrDefault(), out int received) && received > 0),
                 "nobody answered: " + string.Join("; ", rows));
+
+            // The host is the MAC that answered, and a ping of that MAC is answered by it.
+            string mac = rows.Last(r => r.Time.TryGetValue(out _)).Host.Value;
+            StringAssert.Matches(mac, new System.Text.RegularExpressions.Regex("^([0-9A-F]{2}:){5}[0-9A-F]{2}$"));
+            var replies = Connection.Ping(mac, 3);
+            Assert.AreEqual(3, replies.Count);
+            foreach (var reply in replies.Where(r => r.Time.TryGetValue(out _)))
+                Assert.AreEqual(mac, reply.Host.Value);
+        }
+
+        /// <summary>
+        /// An IPv6 echo names its host, answered or not, and an unanswered one says <c>status=timeout</c>. WinBox carries the
+        /// two on one key.
+        /// </summary>
+        [TestMethod]
+        [SafeInParallelLegs]
+        [TestCategory(TestCategories.AnyRouter)]
+        public void PingOfAnIpv6Address_HasItsHostAndStatus()
+        {
+            var answered = Ping("::1");
+            Assert.AreEqual("::1", answered.GetResponseField("host"));
+            Assert.AreEqual("echo reply", answered.GetResponseField("status"));
+            Assert.IsTrue(TikDuration.TryParse(answered.GetResponseField("time"), out _), answered.ToString());
+
+            var silent = Ping("192.0.2.9");
+            Assert.IsFalse(string.IsNullOrEmpty(silent.GetResponseField("status")), silent.ToString());
+            Assert.IsFalse(silent.Words.ContainsKey("routing-table") || silent.Words.ContainsKey("dont-fragment"), silent.ToString());
+
+            ITikReSentence Ping(string address)
+            {
+                var command = Connection.CreateCommand("/ping");
+                command.AddParameter("address", address, TikCommandParameterFormat.NameValue);
+                command.AddParameter("count", "1", TikCommandParameterFormat.NameValue);
+                return command.ExecuteList().First();
+            }
         }
 
         /// <summary>

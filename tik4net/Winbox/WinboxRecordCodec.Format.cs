@@ -206,7 +206,7 @@ namespace tik4net.Winbox
                         && string.Equals(jf.ElementUiType, "fixedpoint", StringComparison.OrdinalIgnoreCase))
                         return TikDurationText.Format(ev, (jf.IsMillisecondsPostfix ? 1000 : 1) * jf.ElementScale,
                             jf.DurationZeroUnit);
-                    if (jf.IsSecondsPostfix) return TikDurationText.Format(ev, jf.Scale);
+                    if (jf.IsTimePostfix) return TikDurationText.Format(ev, jf.TicksPerSecond, jf.DurationZeroUnit);
                     // …or a unitless fixedpoint ELEMENT: /tool/traceroute's Last is
                     // {enm,map:{4294967295:'timeout'},c:[{fixedpoint,postfix:'ms',scale:10}]}, tenths of a millisecond on
                     // the wire, which the API prints as a bare decimal (last=0.1, 7.25). Read bare, it was 1.

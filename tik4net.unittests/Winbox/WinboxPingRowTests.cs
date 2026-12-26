@@ -55,8 +55,80 @@ namespace tik4net.unittests.Winbox
             };
             if (times != null)
                 foreach (var kv in times) rec[kv.Key] = kv.Value;
-            return new WinboxRecordCodec(null, null).DecodeRecord(rec, resolver.BuildKeyToApiName(), resolver.BuildKeyToField());
+            return new WinboxRecordCodec(null, null).DecodeRecord(rec, resolver.DecodePlan());
         }
+
+        // ── the reply's keys shared with the request, per version ──
+
+        private const string HostTimeStatus = "{name:'Host',type:'tuple',sep:' - ',width:150,c:[{type:'union',opt:1,c:[{type:'ipaddr',id:'u1'},"
+            + "{type:'ip6addr',id:'ae'}]},{type:'macaddr',id:'r8',opt:1}]},{name:'Status',type:'string',id:'se',width:100},"
+            + "{name:'Seq #',type:'number',id:'uf',width:45},";
+
+        private const string Window7 = "request:[{name:'Ping To',type:'addr',id:'m16',allow:'46v%Dm',req:1},"
+            + "{name:'Src. Address',type:'union',opt:1,c:[{type:'ipaddr',id:'u9'},{type:'ip6addr',id:'af'}]},{name:'Dont Fragment',type:'bool',id:'b4'}],"
+            + "startcmd:16646159,c:[" + HostTimeStatus
+            + "{name:'Time',type:'enm',id:'u7',def:4294967295,postfix:'ms',values:{type:'static',map:{4294967295:'timeout'}},c:[{type:'fixedpoint',scale:1000}]}]";
+
+        private const string Window6 = "request:[{name:'Ping To',type:'union',resolvaddr:1,single:1,c:[{name:'Ping To IP4',type:'ipaddr',id:'u1',zeroinvalid:1},"
+            + "{name:'Ping To IP6',type:'ip6addr',id:'ae',ifaceid:'ua',zeroinvalid:1},{name:'Ping To MAC',type:'macaddr',id:'r8'}]},"
+            + "{name:'Src. Address',type:'union',opt:1,c:[{type:'ipaddr',id:'u9'},{type:'ip6addr',id:'af'}]},"
+            + "{name:'Routing Table',type:'enm',id:'u10',opt:1,values:{type:'dynamic',path:[ 20,36 ]}},{name:'Dont Fragment',type:'bool',id:'b4'}],"
+            + "startcmd:16646159,c:[" + HostTimeStatus
+            + "{name:'Time',type:'enm',id:'u4',def:4294967295,values:{type:'static',map:{4294967295:'timeout'}},c:[{type:'number',postfix:'ms'}]}]";
+
+        private static WinboxFieldResolver ResolverOf(string window)
+        {
+            var catalog = new WinboxJgCatalog();
+            Assert.IsTrue(catalog.TryParseInto("[{name:'Ping',group:'Tools',c:[{title:'Ping',type:'query',path:[22],cancelcmd:16646161," + window + "}]}]"));
+            return new WinboxFieldResolver("/ping", new[] { 22 }, catalog, new Dictionary<string, int>());
+        }
+
+        // A reply as it is on the wire, so what one key carries twice goes through the parser too.
+        private static string Row(string window, params byte[][] fields)
+            => string.Join(" ", new WinboxRecordCodec(null, null).DecodeRecord(Message(fields), ResolverOf(window).DecodePlan())
+                .OrderBy(f => f.Key, System.StringComparer.Ordinal).Select(f => f.Key + "=" + f.Value));
+
+        private static M2Record Message(IEnumerable<byte[]> fields)
+            => M2Message.ParseAllFields(new[] { (byte)'M', (byte)'2' }.Concat(fields.SelectMany(f => f)).ToArray());
+
+        private static readonly byte[] Mac = { 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF };
+        private static readonly byte[] Ip6 = System.Net.IPAddress.Parse("fe80::1234").GetAddressBytes();
+
+        [DataTestMethod]
+        [DataRow(Window7)]
+        [DataRow(Window6)]
+        public void AnArpReplysHostIsTheMacThatAnswered(string window)
+            => StringAssert.Contains(Row(window, M2Message.U32Sys(0x1, 0x0104A8C0), M2Message.RawSys(0x8, Mac)) + " ", "host=AA:BB:CC:DD:EE:FF ");
+
+        [DataTestMethod]
+        [DataRow(Window7)]
+        [DataRow(Window6)]
+        public void AnUnansweredEchosTextIsTheStatus(string window)
+            => Assert.AreEqual("host=192.168.4.1 seq=0 status=timeout",
+                Row(window, M2Message.U8Sys(0xF, 0), M2Message.U32Sys(0x1, 0x0104A8C0), M2Message.StringSys(0xE, "timeout")));
+
+        [DataTestMethod]
+        [DataRow(Window7)]
+        [DataRow(Window6)]
+        public void AnIpv6HostAndTheStatusShareAKey(string window)
+        {
+            byte[] host = M2Message.Addr6Sys(0xE, Ip6), status = M2Message.StringSys(0xE, "timeout");
+            Assert.AreEqual("host=fe80::1234 status=timeout", Row(window, host, status));
+            Assert.AreEqual("host=fe80::1234 status=timeout", Row(window, status, host));
+            Assert.AreEqual("host=fe80::1234", Row(window, host));
+        }
+
+        [TestMethod]
+        public void OnRouterOs6TheTimeIsAt4InMilliseconds_AndTheFlagAt10IsNoRoutingTable()
+        {
+            Assert.AreEqual("host=192.168.4.1 time=1ms",
+                Row(Window6, M2Message.BoolSys(0x10, true), M2Message.U8Sys(0x4, 1), M2Message.U32Sys(0x7, 1101), M2Message.U32Sys(0x1, 0x0104A8C0)));
+            Assert.AreEqual("time=0ms", Row(Window6, M2Message.U8Sys(0x4, 0)));
+        }
+
+        [TestMethod]
+        public void OnRouterOs7TheTimeIsAt7InMicroseconds()
+            => Assert.AreEqual("time=1ms101us", Row(Window7, M2Message.BoolSys(0x10, true), M2Message.U8Sys(0x4, 1), M2Message.U32Sys(0x7, 1101)));
 
         [DataTestMethod]
         [DataRow("/ping")]

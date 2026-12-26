@@ -160,6 +160,7 @@ namespace tik4net.Winbox
             // ── typed UI encodings (more specific than the wire type) ──
             if (TryEncodeByUiType(key, ref value, jg, uiType, apiName, resolveRef, resolveRefTable, ref unresolvedReference, result))
                 return result;
+            if (TryEncodeOtherFamily(value, jg, apiName, resolveRef, result)) return result;
 
             // (opt/not flags for the generic encoders below were emitted before the switch, together with every
             // typed branch's — see the "opt/not container flags" block.)
@@ -690,6 +691,31 @@ namespace tik4net.Winbox
             result.Add(EncodeU32(key, ip.Value));
             return true;
         }
+
+        // The value of a union its first family did not take, at the key of the family that does: /ping's target on
+        // RouterOS 6 is {ipaddr u1, ip6addr ae, macaddr r8}. Sent as text on the first key, the router answers as if the
+        // field had not been sent. Only a union of nothing but address families and text is decided here.
+        private bool TryEncodeOtherFamily(string value, WinboxJgField? jg, string apiName,
+            Func<WinboxHandler, string, int?>? resolveRef, List<byte[]> result)
+        {
+            if (value.Length == 0 || jg?.ExtraRegistrations == null || jg.ExtraRegistrations.Count == 0
+                || !IsAddressFamily(jg.UiType) || !jg.ExtraRegistrations.All(f => IsAddressFamily(f.UiType) || f.UiType == "string"))
+                return false;
+            foreach (var family in jg.ExtraRegistrations)
+            {
+                try
+                {
+                    result.AddRange(EncodeElementPart(new WinboxJgElementPart(family.Key, family.UiType!, family.MaskKey),
+                        value, apiName, resolveRef));
+                    return true;
+                }
+                catch (WinboxFieldValueException) { /* not this family: the next one */ }
+            }
+            throw new WinboxFieldValueException($"invalid value for argument {apiName}");
+        }
+
+        private static bool IsAddressFamily(string? uiType)
+            => uiType is "ipaddr" or "ip6addr" or "network" or "network6" or "macaddr";
 
         // A value an IPv4 field cannot hold. A union (a field with other address families, see
         // WinboxJgField.ExtraRegistrations) answers false so its other families get their turn. A field with no other

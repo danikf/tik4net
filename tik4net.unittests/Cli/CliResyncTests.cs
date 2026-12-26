@@ -26,6 +26,7 @@ namespace tik4net.unittests.Cli
             public bool TimeOutNext = true;
             public Func<string, string> AnswerFence = fence => fence;   // echo only: the router never printed it
             public Exception? DrainFails;
+            public bool CloseUnderTheRead;
             public string Reply = string.Empty;
 
             public void OpenScripted()
@@ -47,6 +48,7 @@ namespace tik4net.unittests.Cli
                 if (TimeOutNext)
                 {
                     TimeOutNext = false;
+                    if (CloseUnderTheRead) Close();
                     throw new TikConnectionReceiveTimeoutException(TimeSpan.FromSeconds(1), "Scripted: no prompt within 1000 ms", "t4n-early");
                 }
                 return Task.FromResult(CountedReadFake.Answer(cliText, Reply));
@@ -94,6 +96,25 @@ namespace tik4net.unittests.Cli
                 Assert.AreEqual(3, conn.Sent.Count(s => s.StartsWith(":put (\"t4n-sync-", StringComparison.Ordinal)));
                 Assert.IsTrue(conn.Closed, "the echo contains the fence's pieces, not the joined marker — not proof of anything");
                 Assert.IsFalse(conn.IsOpened);
+            }
+        }
+
+        /// <summary>
+        /// A read whose session ends under <c>Close()</c> says the router closed the connection, as a receive timeout. It is
+        /// the caller's close all the same: a monitor ends on it without an error (a ping over SSH, 7.25.3).
+        /// </summary>
+        [TestMethod]
+        public void AReadCutByTheCallersClose_IsTheCallersClose_NotALostConnection()
+        {
+            using (var conn = new TimingOutTerminal { CloseUnderTheRead = true })
+            {
+                conn.OpenScripted();
+
+                var ex = Assert.ThrowsException<TikConnectionNotOpenException>(() => conn.CreateCommand("/interface/print").ExecuteList());
+
+                Assert.IsInstanceOfType(ex.InnerException, typeof(TikConnectionReceiveTimeoutException));
+                Assert.IsTrue(conn.ClosedByCaller, "a running monitor ends quietly on the caller's close");
+                Assert.AreEqual(0, conn.Raw.Count, "no resync on a session the caller closed");
             }
         }
 

@@ -507,7 +507,7 @@ namespace tik4net.Winbox
                     .Union(parent.WrittenDespiteMark ?? Enumerable.Empty<string>()),
                 shownOnlyWith: child.ShownOnlyWith, renames: child.Renames, confirmedBy: child.ConfirmedBy,
                 setByAction: child.SetByAction, omittedThrough: child.OmittedThrough,
-                extraReadFlags: child.ExtraReadFlags | parent.ExtraReadFlags,
+                extraReadFlags: child.ExtraReadFlags | parent.ExtraReadFlags, preferredKeys: child.PreferredKeys,
                 valueWords: Merge(child.ValueWords, parent.ValueWords, ci));
         }
 
@@ -554,6 +554,9 @@ namespace tik4net.Winbox
         /// <c>null</c> when the set in force is an ancestor's.
         /// </summary>
         internal IReadOnlyDictionary<string, string>? ShownOnlyWith => Aliases != null && _ownAliases ? Aliases.ShownOnlyWith : null;
+
+        /// <summary>The keys whose value wins a name several keys of a row share (<see cref="FieldAliasSet.PreferredKeys"/>), or <c>null</c>.</summary>
+        internal IReadOnlyList<int>? PreferredKeys => Aliases?.PreferredKeys;
 
         /// <summary>
         /// The API names this path's decode leaves out: <see cref="FieldAliasSet.NotReportedNames"/>, every field
@@ -866,14 +869,17 @@ namespace tik4net.Winbox
             foreach (var extra in deferredFields)
                 if (!map.ContainsKey(extra.Key)) map[extra.Key] = extra;
             // Synthesize typed fields for shipped key aliases the .jg leaves unnamed (collide on empty apiName),
-            // so decode formats them correctly (e.g. ping reply 'host' @0x1 as an ipaddr u32).
+            // so decode formats them correctly (e.g. ping reply 'host' @0x1 as an ipaddr u32). A key the window has as
+            // part of a tuple is typed by the alias too: ping's 'Host' joins the address and the MAC, the API prints one.
             var aliasSet = Aliases;
             if (aliasSet != null)
                 foreach (var kv in aliasSet.KeyUiType)
-                    if (!map.ContainsKey(kv.Key))
+                    if (!map.TryGetValue(kv.Key, out var declared) || declared.UiType == WinboxJgCatalog.TupleUiType)
                     {
                         aliasSet.KeyToApi.TryGetValue(kv.Key, out var nm);
-                        map[kv.Key] = new WinboxJgField(nm ?? "", kv.Key, M2Type.U32, true, null, kv.Value);
+                        M2Type wireType = kv.Value == "ip6addr" ? M2Type.Addr6 : kv.Value == "macaddr" ? M2Type.Raw
+                            : kv.Value == "string" ? M2Type.String : M2Type.U32;
+                        map[kv.Key] = new WinboxJgField(nm ?? "", kv.Key, wireType, true, null, kv.Value);
                     }
             ApplyAddrPortPairs(map, aliasSet);
             ApplyPairedFields(map, aliasSet);

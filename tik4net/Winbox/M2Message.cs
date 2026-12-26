@@ -344,7 +344,8 @@ namespace tik4net.Winbox
             => WinboxM2Protocol.TypedKey.IsQualified(key)
                 ? "0x" + WinboxM2Protocol.TypedKey.WireKeyOf(key).ToString("X", CultureInfo.InvariantCulture)
                     + ((key & WinboxM2Protocol.TypedKey.Array) != 0 ? "~arr"
-                       : (key & WinboxM2Protocol.TypedKey.Bool) != 0 ? "~bool" : "~sca")
+                       : (key & WinboxM2Protocol.TypedKey.Bool) != 0 ? "~bool"
+                       : (key & WinboxM2Protocol.TypedKey.Address6) != 0 ? "~ip6" : "~sca")
                 : "0x" + key.ToString("X", CultureInfo.InvariantCulture);
 
         // Compact renderer for a decoded M2 value: nested record dicts → {0xKEY=…,…}, record arrays →
@@ -676,7 +677,8 @@ namespace tik4net.Winbox
                     // arrayness-qualified key and the resolver looks it up there (WinboxFieldResolver's typed
                     // registrations). A bool beside a number is the same case: the IPv4 Connections window has the
                     // 'Hw. Offload' flag on b1f and the original packet count on q1f, and one record carries both
-                    // (7.24.2). A duplicate of the SAME kind is still first-wins — that is the .jg's
+                    // (7.24.2); so is an IPv6 address beside a text (a ping reply's host ae and status se, 7.25.3).
+                    // A duplicate of the SAME kind is still first-wins — that is the .jg's
                     // own 'freq'/'CPU Frequency' kind of alias, two names for one value.
                     result[WinboxM2Protocol.TypedKey.Qualify(fullKey, ftype)] = value;
                 }

@@ -772,7 +772,15 @@ namespace tik4net.Winbox
 
         // The .jg `postfix` — the unit a numeric field's value is expressed in (see WinboxJgField.Postfix).
         private static string? PostfixOf(Dictionary<string, object> dict)
-            => dict.TryGetValue("postfix", out var pv) ? pv as string : null;
+            => dict.TryGetValue("postfix", out var pv) ? pv as string : EnumNumberPostfixOf(dict);
+
+        // An enm whose number child carries the unit: RouterOS 6's ping 'Time' is
+        // {enm,map:{4294967295:'timeout'},c:[{number,postfix:'ms'}]}. A fixedpoint child is left alone: the traceroute's
+        // 'Last' has postfix:'ms' there and the API prints it as a bare decimal.
+        private static string? EnumNumberPostfixOf(Dictionary<string, object> dict)
+            => dict.TryGetValue("type", out var tv) && tv is "enm" && ElementChild(dict, out _) is { } child
+                && child.TryGetValue("type", out var ctv) && ctv is "number" && child.TryGetValue("postfix", out var pv)
+                ? pv as string : null;
 
         // The `type` of a list field's unnamed element child — what webfig renders each element through.
         private static string? ElementUiTypeOf(Dictionary<string, object> dict)

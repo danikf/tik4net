@@ -96,6 +96,10 @@ namespace tik4net.Winbox
                 foreach (var shared in plan.SharedListFields)
                     if (!fields.ContainsKey(shared.Key) && rec.TryGetValue(shared.Value.Key, out var listValue) && listValue.Value != null)
                         fields[shared.Key] = FormatTyped(shared.Value, listValue.Type, listValue.Value, rec, null);
+            if (plan.PreferredKeys != null)
+                foreach (int key in plan.PreferredKeys)
+                    if (rec.TryGetValue(key, out var preferred) && preferred.Value != null && plan.KeyToName.TryGetValue(key, out string? name))
+                        fields[name] = FormatTyped(plan.KeyToField.TryGetValue(key, out var jf) ? jf : null, preferred.Type, preferred.Value, rec, null);
             // Last, so a field another one is derived from (/system/package's installed → available) has done its part.
             if (plan.NotReported != null)
                 foreach (string name in plan.NotReported) fields.Remove(name);
