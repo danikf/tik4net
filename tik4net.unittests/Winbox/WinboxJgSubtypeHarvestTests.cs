@@ -108,6 +108,27 @@ namespace tik4net.unittests.Winbox
                 string.Join(" ", row["status"], row["ac-name"], row["service-name"], row["mru"], row["local-address"]));
         }
 
+        /// <summary>
+        /// A window without the field (7.21.5) and one that labels value 2 'QKD (deprecated, …)' (7.25.3) both read ppk as the API
+        /// prints it: the record's key and values are the same on the two versions.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow("")]
+        [DataRow(",{name:'PPK',type:'enm',id:'uc',values:{type:'pair',c:[{type:'static',map:['No','PSK','QKD (deprecated, use Keymat Provider)','PSK IKE Initial']},{type:'dynamic',path:[85,16]}]}}")]
+        public void IpsecProfilePpk_ReadsAndWritesTheApisWords_WithAndWithoutAWindowField(string ppk)
+        {
+            var catalog = Parse("[{name:'IP',c:[{name:'IPsec',c:[{name:'IPsec Profile',title:'Profiles',type:'map',path:[85,13],c:["
+                + "{name:'Name',type:'string',id:'sfe0010'}" + ppk + "]}]}]}]");
+            var resolver = new WinboxFieldResolver("/ip/ipsec/profile", new[] { 85, 13 }, catalog, new Dictionary<string, int>(), windowKey: "/ip/ipsec/ipsec-profile");
+            var codec = new WinboxRecordCodec(null, null);
+            string Read(uint value) => codec.DecodeRecord(new M2Record { [0xC] = new M2Value(M2Type.U32, value) },
+                resolver.BuildKeyToApiName(), resolver.BuildKeyToField())["ppk"];
+
+            Assert.AreEqual("no psk qkd psk-ike-initial", string.Join(" ", Read(0), Read(1), Read(2), Read(3)));
+            foreach (var (word, wire) in new[] { ("no", 0), ("psk", 1), ("qkd", 2), ("psk-ike-initial", 3) })
+                Assert.AreEqual((byte)wire, resolver.EncodeField("ppk", word, (h, name) => null).Single().Last(), word);
+        }
+
         [TestMethod]
         public void WildcardTypevalue_IsNotHarvested()
         {

@@ -1225,7 +1225,7 @@ ShippedFieldAliases[/ip/ipsec/profile].ApiToJg = ci{'enc-algorithm'='encryption-
 ShippedFieldAliases[/ip/ipsec/profile].ConfirmedBy = null
 ShippedFieldAliases[/ip/ipsec/profile].DerivedBools = null
 ShippedFieldAliases[/ip/ipsec/profile].ExtraReadFlags = 0
-ShippedFieldAliases[/ip/ipsec/profile].FallbackFields = null
+ShippedFieldAliases[/ip/ipsec/profile].FallbackFields = ci{'ppk'=WinboxJgField{Allow=null ApiName='ppk' Condition=null Def=null DurationZeroUnit='s' ElementIsRange=false ElementNotKey=0 ElementParts=null ElementScale=1 ElementSeparator=null ElementStatusParts=null ElementUiType=null EnumMap={0='no', 1='psk', 2='qkd', 3='psk-ike-initial'} ExtraRegistrations=null FlagInverted=false FlagValue=null IsHexPostfix=false IsMillisecondsPostfix=false IsOptional=false IsRange=false IsSecondsPostfix=false IsTimePostfix=false Key=12 KindIdKey=0 MaskKey=0 Min=0 NonPublic=false NotKey=0 OffKey=0 OptInverted=false OptKey=0 PairHalves=null PaneKind=null PaneSelectorKey=0 PaneValues=null Postfix=null Prefix=null Radix=0 ReadOnly=false RefHandler=null RefHandlers=null Relative=false Scale=1 Tab=null TicksPerSecond=1 TitleApiName=null TypedFieldId=134217740 UiType='enm' WireType='u32'}}
 ShippedFieldAliases[/ip/ipsec/profile].JgToApi = ci{'encryption-algorithm'='enc-algorithm', 'hash-algorithms'='hash-algorithm', 'prf-algorithms'='prf-algorithm'}
 ShippedFieldAliases[/ip/ipsec/profile].KeyToApi = {}
 ShippedFieldAliases[/ip/ipsec/profile].KeyUiType = {}
@@ -1240,7 +1240,7 @@ ShippedFieldAliases[/ip/ipsec/profile].Renames = null
 ShippedFieldAliases[/ip/ipsec/profile].SetByAction = null
 ShippedFieldAliases[/ip/ipsec/profile].ShownOnlyWith = null
 ShippedFieldAliases[/ip/ipsec/profile].SyntheticFields = null
-ShippedFieldAliases[/ip/ipsec/profile].ValueWords = null
+ShippedFieldAliases[/ip/ipsec/profile].ValueWords = ci{'ppk'={2='qkd'}}
 ShippedFieldAliases[/ip/ipsec/profile].WrittenDespiteMark = null
 ShippedFieldAliases[/ip/ipsec/proposal].AddrPortPairs = null
 ShippedFieldAliases[/ip/ipsec/proposal].AlsoKnownAs = null
@@ -2789,7 +2789,7 @@ ShippedFieldAliases[/tool/sms].ApiToJg = ci{'allowed-number'='allowed-numbers'}
 ShippedFieldAliases[/tool/sms].ConfirmedBy = null
 ShippedFieldAliases[/tool/sms].DerivedBools = null
 ShippedFieldAliases[/tool/sms].ExtraReadFlags = 0
-ShippedFieldAliases[/tool/sms].FallbackFields = null
+ShippedFieldAliases[/tool/sms].FallbackFields = ci{'sim-pin'=WinboxJgField{Allow=null ApiName='sim-pin' Condition=null Def=null DurationZeroUnit='s' ElementIsRange=false ElementNotKey=0 ElementParts=null ElementScale=1 ElementSeparator=null ElementStatusParts=null ElementUiType=null EnumMap=null ExtraRegistrations=null FlagInverted=false FlagValue=null IsHexPostfix=false IsMillisecondsPostfix=false IsOptional=false IsRange=false IsSecondsPostfix=false IsTimePostfix=false Key=13 KindIdKey=0 MaskKey=0 Min=0 NonPublic=false NotKey=0 OffKey=0 OptInverted=false OptKey=0 PairHalves=null PaneKind=null PaneSelectorKey=0 PaneValues=null Postfix=null Prefix=null Radix=0 ReadOnly=false RefHandler=null RefHandlers=null Relative=false Scale=1 Tab=null TicksPerSecond=1 TitleApiName=null TypedFieldId=536870925 UiType='secret' WireType='string'}}
 ShippedFieldAliases[/tool/sms].JgToApi = ci{'allowed-numbers'='allowed-number'}
 ShippedFieldAliases[/tool/sms].KeyToApi = {14='port', 4='port'}
 ShippedFieldAliases[/tool/sms].KeyUiType = {}

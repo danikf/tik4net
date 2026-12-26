@@ -82,6 +82,15 @@ namespace tik4net.Winbox
             return jg != null && jg.ReadOnly && !IsWrittenDespiteMark(apiName);
         }
 
+        // FieldAliasSet.ValueWords on a write: the field gains the member the value names, so the word a read prints is taken back.
+        private WinboxJgField? WithWrittenValueWord(WinboxJgField? jg, string apiName, string value)
+        {
+            if (jg == null || Aliases?.ValueWords == null || !Aliases.ValueWords.TryGetValue(apiName, out var words)) return jg;
+            foreach (var w in words)
+                if (string.Equals(w.Value, value, StringComparison.OrdinalIgnoreCase)) return jg.WithEnumMember(unchecked((int)w.Key), w.Value);
+            return jg;
+        }
+
         /// <summary>A name this path writes although its window marks it read-only (<see cref="FieldAliasSet.WrittenDespiteMark"/>).</summary>
         internal bool IsWrittenDespiteMark(string apiName) => Aliases?.WrittenDespiteMark?.Contains(apiName) == true;
 
@@ -129,6 +138,7 @@ namespace tik4net.Winbox
 
             ThrowIfReadOnly(jg, apiName, allowReadOnly);
             value = value ?? "";
+            jg = WithWrittenValueWord(jg, apiName, value);
 
             string? uiType = jg?.UiType;
 

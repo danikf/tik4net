@@ -1239,7 +1239,15 @@ namespace tik4net.Winbox
                 ["/ip/ipsec/profile"] = new FieldAliasSet(
                     both: Ci(("hash-algorithm", "hash-algorithms"), ("enc-algorithm", "encryption-algorithm"),
                              ("prf-algorithm", "prf-algorithms")),
-                    omittedWhen: Ci(("lifebytes", "0"), ("prf-algorithm", "auto"))),
+                    omittedWhen: Ci(("lifebytes", "0"), ("prf-algorithm", "auto")),
+                    // The 7.25.3 window's label for 2 is 'QKD (deprecated, use Keymat Provider)'. The 7.21.5 window has no PPK at
+                    // all, but its record carries the same key and values: each set over the API and read back on both.
+                    valueWords: Words(("ppk", 2, "qkd")),
+                    fallbackFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["ppk"] = new WinboxJgField("ppk", 0xC, M2Type.U32, false, uiType: "enm",
+                            enumMap: new Dictionary<int, string> { [0] = "no", [1] = "psk", [2] = "qkd", [3] = "psk-ike-initial" }),
+                    }),
 
                 ["/ip/ipsec/proposal"] = new FieldAliasSet(
                     both: Ci(("enc-algorithms", "encr-algorithms"))),
@@ -1832,6 +1840,11 @@ namespace tik4net.Winbox
                         ["sms-storage"] = new WinboxJgField("sms-storage", 0x15, M2Type.U32, false,
                                                             enumMap: new Dictionary<int, string> { [0] = "modem", [1] = "sim" },
                                                             uiType: "enm"),
+                    },
+                    // The 7.21.5 window has no 'SIM PIN'; its record carries the key all the same (set over the API and read back).
+                    fallbackFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["sim-pin"] = new WinboxJgField("sim-pin", 0xD, M2Type.String, false, uiType: "secret"),
                     },
                     notReportedNames: new[] { "modem-type" }),
                 ["/routing/bgp/template"] = new FieldAliasSet(both: Ci(BgpFilterPairs),

@@ -53,6 +53,19 @@ namespace tik4net.Objects.Ip.Ipsec
             [TikEnum("sha512")] Sha512,
         }
 
+        /// <summary>Use of a Post-quantum Preshared Key (PPK) in IKEv2 (RFC 8784).</summary>
+        public enum PpkType
+        {
+            /// <summary>no — no PPK (default). Listed first so a fresh entity equals the router default and is omitted on add.</summary>
+            [TikEnum("no")] No,
+            /// <summary>psk — the peer's <c>ppk-secret</c>.</summary>
+            [TikEnum("psk")] Psk,
+            /// <summary>qkd — a key from quantum key distribution. RouterOS 7.25 marks it deprecated, in favour of a keymat provider.</summary>
+            [TikEnum("qkd")] Qkd,
+            /// <summary>psk-ike-initial — the peer's <c>ppk-secret</c>, used from the initial IKE exchange on.</summary>
+            [TikEnum("psk-ike-initial")] PskIkeInitial,
+        }
+
         /// <summary>.id — primary key of row</summary>
         [TikProperty(".id", IsReadOnly = true, IsMandatory = true)]
         public string? Id { get; private set; }
@@ -145,11 +158,13 @@ namespace tik4net.Objects.Ip.Ipsec
         public TikField<PrfAlgorithmType?> PrfAlgorithm { get; set; }
 
         /// <summary>
-        /// ppk — enable Post-quantum Preshared Key (PPK) support (IKEv2, RFC 8784).
-        /// Default: no
+        /// ppk — whether and how a Post-quantum Preshared Key (PPK) is used (IKEv2, RFC 8784). Default: no.
+        /// RouterOS 7.25 also takes the name of a <c>/system/keymat-provider</c> row: write it with <c>TikField.FromWire</c>;
+        /// read, it is the field's text.
+        /// <seealso cref="PpkType"/>
         /// </summary>
         [TikProperty("ppk", DefaultValue = "no", WinboxLabel = "PPK", MinRouterOs = "7")]
-        public TikField<bool?> Ppk { get; set; }
+        public TikField<PpkType?> Ppk { get; set; }
 
         // NOTE: /ip/ipsec/profile has no "comment" field on RouterOS (confirmed via
         // add-completion), so no Comment property is exposed here.

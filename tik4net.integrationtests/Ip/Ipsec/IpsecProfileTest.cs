@@ -34,5 +34,22 @@ namespace tik4net.integrationtests
 
             Connection.Delete(loaded);
         }
+
+        [TestMethod]
+        public void EveryPpkValue_IsWrittenAndReadBack()
+        {
+            EnsureCommandAvailable("/ip/ipsec/profile");
+            EnsureMinRouterOsVersion(7, "ppk");
+            var profile = SaveTracked(new IpsecProfile { Name = "t4n" + Guid.NewGuid().ToString("N").Substring(0, 12), Ppk = IpsecProfile.PpkType.Psk });
+            Assert.AreEqual(IpsecProfile.PpkType.Psk, Connection.LoadById<IpsecProfile>(profile.Id).Ppk.Value, "add");
+
+            foreach (var ppk in new[] { IpsecProfile.PpkType.Qkd, IpsecProfile.PpkType.PskIkeInitial, IpsecProfile.PpkType.No })
+            {
+                profile.Ppk = ppk;
+                Connection.Save(profile);
+                Assert.AreEqual(ppk, Connection.LoadById<IpsecProfile>(profile.Id).Ppk.Value, "set");
+            }
+            Connection.Delete(profile);
+        }
     }
 }

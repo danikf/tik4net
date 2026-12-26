@@ -224,6 +224,8 @@ namespace tik4net.integrationtests
         {
             EnsureMinRouterOsVersion(7, "connection port fields");
             var tcp = Connection.LoadList<FirewallConnection>(Connection.CreateParameter("protocol", "tcp"));
+            if (tcp.Count == 0 && !ConnectionTrackingIsActive())
+                Assert.Inconclusive("connection tracking is not active on this router, so it lists no connections");
             Assert.IsTrue(tcp.Count > 0, "no tcp connection through the router (the lab's BGP session is one)");
             foreach (var c in tcp)
             {
@@ -236,6 +238,15 @@ namespace tik4net.integrationtests
             // Without NAT the reply direction mirrors the original one.
             Assert.IsTrue(tcp.Any(c => c.ReplySrcPort.Value == c.DstPort.Value && c.ReplyDstPort.Value == c.SrcPort.Value),
                 string.Join(", ", tcp.Select(c => c.SrcPort.Value + ">" + c.DstPort.Value + "/" + c.ReplySrcPort.Value + ">" + c.ReplyDstPort.Value)));
+        }
+
+        // enabled=auto tracks only once a firewall rule needs it. Read over the binary API whatever the leg's transport is: it
+        // decides whether the test applies, not what it measures.
+        private static bool ConnectionTrackingIsActive()
+        {
+            using (var api = LabSetup(TikConnectionType.Api).Create(TikConnectionType.Api))
+                return api.CreateCommand("/ip/firewall/connection/tracking/print").ExecuteSingleRow()
+                    .GetResponseFieldOrDefault("active-ipv4", "true") == "true";
         }
 
         [TestMethod]

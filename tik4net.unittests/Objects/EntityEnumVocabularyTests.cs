@@ -295,6 +295,8 @@ namespace tik4net.unittests.Objects
                 "require", "unique", "use"),
             new Vocabulary("/ip/ipsec/profile", "hash-algorithm", typeof(tik4net.Objects.Ip.Ipsec.IpsecProfile.HashAlgorithmType),
                 "md5", "sha1", "sha256", "sha384", "sha512"),
+            new Vocabulary("/ip/ipsec/profile", "ppk", typeof(tik4net.Objects.Ip.Ipsec.IpsecProfile.PpkType),
+                "no", "psk", "psk-ike-initial", "qkd"),   // 7.21.5 and 7.25.3
             new Vocabulary("/ip/ipsec/profile", "prf-algorithm", typeof(tik4net.Objects.Ip.Ipsec.IpsecProfile.PrfAlgorithmType),
                 "auto", "sha1", "sha256", "sha384", "sha512"),
             new Vocabulary("/ip/ipsec/profile", "proposal-check", typeof(tik4net.Objects.Ip.Ipsec.IpsecProfile.ProposalCheckType),
