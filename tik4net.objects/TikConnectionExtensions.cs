@@ -270,7 +270,8 @@ namespace tik4net.Objects
         /// <para>
         /// Anything else is refused with <see cref="ArgumentException"/> before a word is sent: a method call such as
         /// <c>StartsWith</c> (the router cannot match a prefix or a pattern), <c>.Value</c>, two fields compared, a list
-        /// field. Load and filter those in LINQ.
+        /// field. Put those in a LINQ <c>Where</c> after the load, which runs in your program:
+        /// <c>LoadList&lt;T&gt;(x =&gt; x.List == "a").Where(x =&gt; x.Comment.Value?.StartsWith("b") == true)</c>.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="filter"/> is <c>null</c>.</exception>
