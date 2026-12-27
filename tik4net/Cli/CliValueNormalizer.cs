@@ -55,6 +55,8 @@ namespace tik4net.Cli
         /// it.</item>
         /// <item><c>mrru=1600</c> and <c>max-sessions=10</c> read back unchanged, and <c>mrru</c> cannot be
         /// SET to 0 at all (range 1500..16384), which is what makes 0 unambiguously the disabled state.</item>
+        /// <item><c>max-mtu=1480</c> and <c>max-mru=1470</c> of a PPPoE client read back unchanged, and
+        /// <c>auto</c> reads <c>0</c> (7.25.3, 7.21.5, 6.49.21).</item>
         /// </list>
         /// <para>WinBox has its own list, <see cref="Winbox.WinboxRecordCodec.ZeroSpelledAsWord"/>, and the two
         /// differ on purpose: each lists what its own wire carries as a number. The four fields only WinBox lists
@@ -65,6 +67,8 @@ namespace tik4net.Cli
             new Dictionary<string, KeyValuePair<string, string>>(StringComparer.OrdinalIgnoreCase)
             {
                 { "mtu",          new KeyValuePair<string, string>("0",   "auto") },
+                { "max-mtu",      new KeyValuePair<string, string>("0",   "auto") },
+                { "max-mru",      new KeyValuePair<string, string>("0",   "auto") },
                 { "ttl",          new KeyValuePair<string, string>("0",   "auto") },
                 { "horizon",      new KeyValuePair<string, string>("0",   "none") },
                 { "mrru",         new KeyValuePair<string, string>("0",   "disabled") },

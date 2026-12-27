@@ -1954,7 +1954,18 @@ namespace tik4net.Winbox
                              ("will-retain", "retain-will-message"))),
                 // The PPPoE Client window labels its list of interfaces 'Interfaces' (U13). Unpaired, `interface` is the inherited
                 // window's record selector (ufe0001): an add then names the row to create as ether1's and is refused as existing.
-                ["/interface/pppoe-client"] = new FieldAliasSet(both: Ci(("interface", "interfaces"), ("service-name", "service"))),
+                // Max MTU and Max MRU at 0 are `auto`, the keepalive at 0 `disabled`, on a read and a write; the state flag is
+                // the API's `invalid`, and the distance is printed only with add-default-route=yes (7.25.3, 7.21.5, 6.49.21).
+                ["/interface/pppoe-client"] = new FieldAliasSet(both: Ci(("interface", "interfaces"), ("service-name", "service")),
+                    keyToApi: new Dictionary<int, string> { [WinboxM2Protocol.RecordKey.Invalid] = "invalid" },
+                    shownOnlyWith: Ci(("default-route-distance", "add-default-route")),
+                    valueWords: Words(("max-mtu", 0, "auto"), ("max-mru", 0, "auto"), ("keepalive-timeout", 0, "disabled")),
+                    notReportedNames: GenericInterfaceCounters),
+                // By path, not RouterOS-wide: a hotspot's keepalive-timeout at 0 is `none`.
+                ["/interface/l2tp-client"] = new FieldAliasSet(valueWords: Words(("keepalive-timeout", 0, "disabled"))),
+                ["/interface/pptp-client"] = new FieldAliasSet(valueWords: Words(("keepalive-timeout", 0, "disabled"))),
+                ["/interface/sstp-client"] = new FieldAliasSet(valueWords: Words(("keepalive-timeout", 0, "disabled"))),
+                ["/interface/pppoe-server/server"] = new FieldAliasSet(valueWords: Words(("keepalive-timeout", 0, "disabled"))),
                 // Its monitor reads the same row: the session's fields are the PPP base window's (0xB0002 up) and the 'Active' ones,
                 // while the window's own 'AC Name' and 'Service' are the configured values, which the API's monitor never prints.
                 // Each compared with the API on a connected client (7.25.3 to a 7.21.5 server).

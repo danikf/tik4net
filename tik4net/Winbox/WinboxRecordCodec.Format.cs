@@ -682,6 +682,9 @@ namespace tik4net.Winbox
             new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "authentication", "dh-group",
+                // A PPP client's allow: the same four members on the same bits as authentication, printed
+                // pap,chap,mschap1,mschap2 by the PPPoE, L2TP and PPTP clients (7.25.3, 7.21.5, 6.49.21).
+                "allow",
                 // Measured the same way, on the stock rows of a 7.24 router: /ip/ipsec/profile prints its
                 // enc-algorithm as "aes-128,3des" where the window's bits run 3des,aes-128, and
                 // /ip/ipsec/proposal prints "aes-256-cbc,aes-192-cbc,aes-128-cbc" where they run the other

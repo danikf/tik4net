@@ -44,12 +44,12 @@ namespace tik4net.Objects.Interface
         [TikProperty("keepalive-timeout", DefaultValue = "10", WinboxLabel = "Keepalive Timeout")]
         public TikField<int?> KeepaliveTimeout { get; set; }
 
-        /// <summary>max-mru — Maximum Receive Unit negotiated with the server.</summary>
-        [TikProperty("max-mru", DefaultValue = "0", WinboxLabel = "Max MRU")]
+        /// <summary>max-mru — Maximum Receive Unit negotiated with the server, or <c>auto</c>.</summary>
+        [TikProperty("max-mru", DefaultValue = "auto", WinboxLabel = "Max MRU")]
         public TikField<string?> MaxMru { get; set; }
 
-        /// <summary>max-mtu — Maximum Transmit Unit negotiated with the server.</summary>
-        [TikProperty("max-mtu", DefaultValue = "0", WinboxLabel = "Max MTU")]
+        /// <summary>max-mtu — Maximum Transmit Unit negotiated with the server, or <c>auto</c>.</summary>
+        [TikProperty("max-mtu", DefaultValue = "auto", WinboxLabel = "Max MTU")]
         public TikField<string?> MaxMtu { get; set; }
 
         /// <summary>mrru — Maximum Receive Reconstructed Unit; "disabled" turns off multilink PPP.</summary>

@@ -30,6 +30,15 @@ namespace tik4net.unittests.Cli
             Assert.AreEqual("40s", N("dead-interval", "00:00:40"));
         }
 
+        /// <summary>A PPPoE client's <c>auto</c> is 0 in as-value; a set size is itself.</summary>
+        [TestMethod]
+        public void AZeroMaxMtuOrMruIsAuto()
+        {
+            Assert.AreEqual("auto", N("max-mtu", "0"));
+            Assert.AreEqual("auto", N("max-mru", "0"));
+            Assert.AreEqual("1480", N("max-mtu", "1480"));
+        }
+
         /// <summary>Days and weeks ride in front of the clock, and the API keeps them as days and weeks
         /// rather than folding them into hours.</summary>
         [TestMethod]

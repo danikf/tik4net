@@ -380,9 +380,11 @@ namespace tik4net.Winbox
         /// <c>{def:4294967295,opt:1,values:{defenum defid:0 defname:'auto',values:{dynamic [19,1]}}}</c>:
         /// with a certificate assigned the router sends its id and the API prints the certificate's NAME,
         /// while this rule read the id as unset and dropped the field.</para>
+        /// <para>Nor to a <c>number</c> or an <c>interval</c>: a member there is the word for one value
+        /// (a PPPoE client's Max MTU, 0 = <c>auto</c>), and every other number is a value too.</para>
         /// </remarks>
         internal bool IsUnmappedOptionalEnum(long value)
-            => IsOptional && EnumMap != null && RefHandler == null
+            => IsOptional && EnumMap != null && RefHandler == null && UiType != "number" && UiType != "interval"
                && !EnumMap.ContainsKey(unchecked((int)value));
 
         /// <summary>
