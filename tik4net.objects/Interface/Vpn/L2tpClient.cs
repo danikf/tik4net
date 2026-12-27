@@ -10,7 +10,7 @@ namespace tik4net.Objects.Interface.Vpn
     /// L2TP (Layer 2 Tunneling Protocol) is a tunneling protocol used to support VPNs. Each entry
     /// represents one outbound L2TP client tunnel connecting to a remote L2TP server.
     /// Supports L2TPv2 and L2TPv3 (IP or UDP encapsulation) as of RouterOS 6.40+.
-    /// Use <see cref="TikConnectionExtensions.LoadAll{T}"/> / <see cref="TikConnectionExtensions.Save{T}"/>
+    /// Use <see cref="TikConnectionExtensions.LoadAll{TEntity}(ITikConnection)"/> / <see cref="TikConnectionExtensions.Save{T}"/>
     /// for CRUD operations.
     /// </summary>
     [TikEntity("/interface/l2tp-client")]

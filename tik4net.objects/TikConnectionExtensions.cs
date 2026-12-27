@@ -19,7 +19,7 @@ namespace tik4net.Objects
     /// <para>
     /// <list type="bullet">
     /// <listheader>Load:</listheader>
-    /// <item><see cref="LoadAll"/></item>
+    /// <item><see cref="LoadAll{TEntity}(ITikConnection)"/></item>
     /// <item><see cref="LoadById"/></item>
     /// <item><see cref="LoadList{TEntity}(ITikConnection, ITikCommandParameter[])"/></item>
     /// <item><see cref="LoadWithDuration"/></item>
@@ -72,6 +72,42 @@ namespace tik4net.Objects
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
             return LoadListInternal<TEntity>(connection, Array.Empty<ITikCommandParameter>());
+        }
+
+        /// <summary>
+        /// Loads every row with only the fields <paramref name="fields"/> name:
+        /// <c>connection.LoadAll&lt;FirewallAddressList&gt;(x =&gt; x.List, x =&gt; x.Address)</c>.
+        /// </summary>
+        /// <typeparam name="TEntity">Loaded entities type.</typeparam>
+        /// <param name="connection">Tik connection used to load.</param>
+        /// <param name="fields">The fields to load, each a property of the entity itself. None loads the whole row.</param>
+        /// <returns>The loaded entities, as a list (empty when the menu has no rows).</returns>
+        /// <remarks>
+        /// <para>
+        /// A property that was not chosen is <see cref="TikFieldState.Absent"/>, the same as one the router did not print. The
+        /// <c>.id</c> is always loaded, so the row can be changed, saved and deleted: a <c>Save</c> sends the fields you
+        /// changed, chosen or not, and leaves the others as they are on the router.
+        /// </para>
+        /// <para>
+        /// The binary API and REST send the list to the router (<c>.proplist</c>), so only the chosen fields travel. The CLI
+        /// transports and WinBox native read the whole row and drop the rest; the result is the same. So does a read of an
+        /// entity without an <c>.id</c>. RouterOS 6 drops every field after the first one it does not have; the load notices
+        /// and reads the rows once more, whole.
+        /// </para>
+        /// <para>
+        /// Do not use such rows as the expected ones of a <see cref="TikListMerge{TEntity}"/> that compares a field they were
+        /// not loaded with: an absent expected value unsets the field.
+        /// </para>
+        /// </remarks>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="fields"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">One of <paramref name="fields"/> is not a mapped property of the entity
+        /// (<c>x =&gt; x.Name.Value</c>, <c>x =&gt; x</c>); nothing was sent.</exception>
+        /// <inheritdoc cref="LoadList{TEntity}(ITikConnection, ITikCommandParameter[])" path="/exception"/>
+        public static IList<TEntity> LoadAll<TEntity>(this ITikConnection connection, params Expression<Func<TEntity, object?>>[] fields)
+            where TEntity : new()
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadFieldsInternal<TEntity>(connection, Array.Empty<ITikCommandParameter>(), TikFieldSelection.Of(fields));
         }
 
         /// <summary>
@@ -243,6 +279,52 @@ namespace tik4net.Objects
         {
             Guard.ArgumentNotNull(connection, nameof(connection));
             return LoadListInternal<TEntity>(connection, TikFilterTranslator.Translate(connection, filter));
+        }
+
+        /// <summary>
+        /// Loads the rows <paramref name="filter"/> selects, filtered on the router, with only the fields <paramref name="fields"/>
+        /// name: <c>connection.LoadList&lt;FirewallAddressList&gt;(x =&gt; x.List == "blocked", x =&gt; x.Address)</c>.
+        /// </summary>
+        /// <typeparam name="TEntity">Loaded entities type.</typeparam>
+        /// <param name="connection">Tik connection used to load.</param>
+        /// <param name="filter">The rows to load, as comparisons of the row's fields with values. It may read a field that is
+        /// not among <paramref name="fields"/>.</param>
+        /// <param name="fields">The fields to load, each a property of the entity itself. None loads the whole row.</param>
+        /// <returns>The loaded entities, as a list (empty when nothing matched).</returns>
+        /// <remarks>
+        /// What a filter may say: <see cref="LoadList{TEntity}(ITikConnection, Expression{Func{TEntity, bool}})"/>. What a choice of
+        /// fields does: <see cref="LoadAll{TEntity}(ITikConnection, Expression{Func{TEntity, object}}[])"/>.
+        /// </remarks>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/>, <paramref name="filter"/> or
+        /// <paramref name="fields"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">A part of <paramref name="filter"/> has no query form on the router, or one of
+        /// <paramref name="fields"/> is not a mapped property of the entity; nothing was sent.</exception>
+        /// <inheritdoc cref="LoadList{TEntity}(ITikConnection, ITikCommandParameter[])" path="/exception"/>
+        public static IList<TEntity> LoadList<TEntity>(this ITikConnection connection, Expression<Func<TEntity, bool>> filter,
+            params Expression<Func<TEntity, object?>>[] fields)
+            where TEntity : new()
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return LoadFieldsInternal<TEntity>(connection, TikFilterTranslator.Translate(connection, filter), TikFieldSelection.Of(fields));
+        }
+
+        // A load of chosen fields. The command that carries the choice also describes the rows to the diagnostics and the
+        // change tracker when they had to be read whole (TikFieldSelection says when).
+        private static IList<TEntity> LoadFieldsInternal<TEntity>(ITikConnection connection, ITikCommandParameter[] filterParameters,
+            TikFieldSelection? selection)
+            where TEntity : new()
+        {
+            if (selection == null)
+                return LoadListInternal<TEntity>(connection, filterParameters);
+
+            var command = CreateLoadCommandWithFilter<TEntity>(connection, selection.AddTo(connection, filterParameters));
+            IEnumerable<ITikReSentence>? rows = selection.CanBeSent ? command.ExecuteList().ToList() : null;
+            if (rows == null || TikFieldSelection.IsCutShort(rows))
+                rows = selection.Trim(CreateLoadCommandWithFilter<TEntity>(connection, filterParameters).ExecuteList());
+
+            var entities = TikCommandExtensions.Materialize<TEntity>(command, rows);
+            RegisterSnapshots(connection, entities, TikEntityMetadataCache.GetMetadata<TEntity>(), command);
+            return entities;
         }
 
         /// <summary>
@@ -487,7 +569,7 @@ namespace tik4net.Objects
             // fields; WinBox native's labels): beside the words, never one of them.
             SetHints(command, metadata.ReadHints);
             //.proplist
-            if (metadata.IncludeProplist)
+            if (metadata.IncludeProplist && parameters?.Any(p => p.Name == TikSpecialProperties.Proplist) != true)
                 command.AddParameter(TikSpecialProperties.Proplist, string.Join(",", metadata.Properties
                     .SelectMany(prop => new[] { prop.FieldName }.Concat(prop.AlternateNames)).ToArray()), TikCommandParameterFormat.NameValue);
             //filter

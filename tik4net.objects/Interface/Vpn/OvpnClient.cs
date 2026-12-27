@@ -9,7 +9,7 @@ namespace tik4net.Objects.Interface.Vpn
     /// OpenVPN implements OSI layer 2 or 3 secure network extensions using the SSL/TLS protocol,
     /// supporting IPv4 and IPv6. Each entry represents one OpenVPN client tunnel connecting outbound
     /// to a remote OpenVPN server.
-    /// Use <see cref="TikConnectionExtensions.LoadAll{T}"/> / <see cref="TikConnectionExtensions.Save{T}"/>
+    /// Use <see cref="TikConnectionExtensions.LoadAll{TEntity}(ITikConnection)"/> / <see cref="TikConnectionExtensions.Save{T}"/>
     /// for CRUD operations.
     /// </summary>
     [TikEntity("/interface/ovpn-client")]

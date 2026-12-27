@@ -10,7 +10,7 @@ namespace tik4net.Objects.Ip
     /// <para>
     /// <b>RouterOS 6 only.</b> <c>/ip/accounting</c> was removed in RouterOS 7 — a v7 router answers
     /// <i>no such command or directory (accounting)</i> to any command on this path, so on a v7 device
-    /// every operation here fails and <see cref="TikConnectionExtensions.LoadAll">LoadAll</see> throws
+    /// every operation here fails and <see cref="TikConnectionExtensions.LoadAll{TEntity}(ITikConnection)">LoadAll</see> throws
     /// <see cref="TikNoSuchCommandException"/>. The entity is kept for v6 devices; its
     /// <see cref="TikEntityOperations"/> declaration is the v6 shape and is not verified by
     /// <c>EntityOperationMatrixTest</c>, which skips a menu the router does not have.

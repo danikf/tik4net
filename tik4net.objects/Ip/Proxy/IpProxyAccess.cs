@@ -6,7 +6,7 @@ namespace tik4net.Objects.Ip.Proxy
 {
     /// <summary>
     /// /ip/proxy/access: Web proxy access control list. Rules are evaluated in order; the first match
-    /// decides whether the request is allowed, denied, or redirected. Use <see cref="TikConnectionExtensions.LoadAll{T}"/>
+    /// decides whether the request is allowed, denied, or redirected. Use <see cref="TikConnectionExtensions.LoadAll{TEntity}(ITikConnection)"/>
     /// to load and <see cref="TikConnectionExtensions.Save{T}"/> / <see cref="TikConnectionExtensions.Delete{T}"/> to modify.
     /// </summary>
     [TikEntity("/ip/proxy/access", IsOrdered = true)]

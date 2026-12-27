@@ -96,11 +96,19 @@ namespace tik4net.unittests.Objects
             foreach (var verb in VerbNodes.SelectMany(Verbs).Where(m => m.Name.EndsWith("Async", StringComparison.Ordinal)))
             {
                 var parameters = verb.GetParameters();
-                var token = parameters.Single(p => p.ParameterType == typeof(CancellationToken));
+                var token = parameters.SingleOrDefault(p => p.ParameterType == typeof(CancellationToken));
+                // The token can be left out: by its default, or, where a lambda follows it, by an overload without it.
+                if (token == null)
+                {
+                    Assert.IsTrue(AsyncOverloads(verb).Any(m => WithoutToken(m) == WithoutToken(verb) && m != verb),
+                        verb.DeclaringType!.Name + "." + verb + " has no overload with a token");
+                    continue;
+                }
                 bool last = token.Position == parameters.Length - 1;
                 bool beforeParams = token.Position == parameters.Length - 2 && parameters[parameters.Length - 1].IsDefined(typeof(ParamArrayAttribute));
                 Assert.IsTrue(last || beforeParams, verb.DeclaringType!.Name + "." + verb.Name + ": the token is at " + token.Position);
-                Assert.IsTrue(token.HasDefaultValue, verb.Name + ": the token has no default");
+                Assert.IsTrue(token.HasDefaultValue || AsyncOverloads(verb).Any(m => WithoutToken(m) == WithoutToken(verb) && m != verb),
+                    verb + ": the token has no default and no overload does without it");
 
                 var twin = parameters.Where(p => p != token).ToArray();
                 string syncName = verb.Name.Substring(0, verb.Name.Length - "Async".Length);
@@ -109,6 +117,12 @@ namespace tik4net.unittests.Objects
                     verb.DeclaringType.Name + "." + verb.Name + " has no synchronous twin with the same parameters");
             }
         }
+
+        private static IEnumerable<MethodInfo> AsyncOverloads(MethodInfo verb)
+            => Verbs(verb.DeclaringType!.GetGenericTypeDefinition()).Where(m => m.Name == verb.Name);
+
+        private static string WithoutToken(MethodInfo verb)
+            => Signature(typeof(void), verb.GetParameters().Where(p => p.ParameterType != typeof(CancellationToken)).ToArray());
 
         [TestMethod]
         public void TheOnlyPublicMemberBesidesTheVerbsIsInnerConnection()

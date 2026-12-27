@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using tik4net.Helpers;
@@ -33,18 +34,50 @@ namespace tik4net.Link
         /// <summary>The connection the verbs send their commands over.</summary>
         public ITikConnection InnerConnection { get; }
 
-        /// <summary>All rows of the menu; <see cref="TikConnectionExtensions.LoadAll{TEntity}"/>.</summary>
+        /// <summary>All rows of the menu; <see cref="TikConnectionExtensions.LoadAll{TEntity}(ITikConnection)"/>.</summary>
         [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
         [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
         public IList<TEntity> LoadAll()
             => InnerConnection.LoadAll<TEntity>();
 
-        /// <summary>All rows of the menu; <see cref="TikConnectionAsyncExtensions.LoadAllAsync{TEntity}"/>.</summary>
+        /// <summary>
+        /// All rows of the menu with only the chosen fields, and the <c>.id</c>;
+        /// <see cref="TikConnectionExtensions.LoadAll{TEntity}(ITikConnection, Expression{Func{TEntity, object}}[])"/>.
+        /// </summary>
+        /// <param name="fields">The fields to load, each a property of the entity; none loads the whole row.</param>
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        public IList<TEntity> LoadAll(params Expression<Func<TEntity, object?>>[] fields)
+            => InnerConnection.LoadAll(fields);
+
+        /// <summary>All rows of the menu; <see cref="TikConnectionAsyncExtensions.LoadAllAsync{TEntity}(ITikConnection, CancellationToken)"/>.</summary>
         /// <param name="cancellationToken">Cancels the read.</param>
         [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
         [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
         public Task<IList<TEntity>> LoadAllAsync(CancellationToken cancellationToken = default(CancellationToken))
             => InnerConnection.LoadAllAsync<TEntity>(cancellationToken);
+
+        /// <summary>
+        /// All rows of the menu with only the chosen fields, and the <c>.id</c>;
+        /// <see cref="TikConnectionAsyncExtensions.LoadAllAsync{TEntity}(ITikConnection, Expression{Func{TEntity, object}}[])"/>.
+        /// </summary>
+        /// <param name="fields">The fields to load, each a property of the entity; none loads the whole row.</param>
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        [OverloadResolutionPriority(-1)]   // a literal `default` argument is the cancellation token
+        public Task<IList<TEntity>> LoadAllAsync(params Expression<Func<TEntity, object?>>[] fields)
+            => InnerConnection.LoadAllAsync(fields);
+
+        /// <summary>
+        /// All rows of the menu with only the chosen fields, and the <c>.id</c>;
+        /// <see cref="TikConnectionAsyncExtensions.LoadAllAsync{TEntity}(ITikConnection, CancellationToken, Expression{Func{TEntity, object}}[])"/>.
+        /// </summary>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        /// <param name="fields">The fields to load, each a property of the entity; none loads the whole row.</param>
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        public Task<IList<TEntity>> LoadAllAsync(CancellationToken cancellationToken, params Expression<Func<TEntity, object?>>[] fields)
+            => InnerConnection.LoadAllAsync(cancellationToken, fields);
 
         /// <summary>
         /// The rows that match <paramref name="filter"/>, filtered on the router;
@@ -55,6 +88,17 @@ namespace tik4net.Link
         [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
         public IList<TEntity> LoadList(Expression<Func<TEntity, bool>> filter)
             => InnerConnection.LoadList(filter);
+
+        /// <summary>
+        /// The rows that match <paramref name="filter"/>, with only the chosen fields and the <c>.id</c>;
+        /// <see cref="TikConnectionExtensions.LoadList{TEntity}(ITikConnection, Expression{Func{TEntity, bool}}, Expression{Func{TEntity, object}}[])"/>.
+        /// </summary>
+        /// <param name="filter">The filter, translated whole into query words; a part that cannot be translated throws.</param>
+        /// <param name="fields">The fields to load, each a property of the entity; none loads the whole row.</param>
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        public IList<TEntity> LoadList(Expression<Func<TEntity, bool>> filter, params Expression<Func<TEntity, object?>>[] fields)
+            => InnerConnection.LoadList(filter, fields);
 
         /// <summary>
         /// The rows that match the query words <paramref name="filterParameters"/>;
@@ -77,6 +121,31 @@ namespace tik4net.Link
         public Task<IList<TEntity>> LoadListAsync(Expression<Func<TEntity, bool>> filter,
             CancellationToken cancellationToken = default(CancellationToken))
             => InnerConnection.LoadListAsync(filter, cancellationToken);
+
+        /// <summary>
+        /// The rows that match <paramref name="filter"/>, with only the chosen fields and the <c>.id</c>;
+        /// <see cref="TikConnectionAsyncExtensions.LoadListAsync{TEntity}(ITikConnection, Expression{Func{TEntity, bool}}, Expression{Func{TEntity, object}}[])"/>.
+        /// </summary>
+        /// <param name="filter">The filter, translated whole into query words; a part that cannot be translated throws.</param>
+        /// <param name="fields">The fields to load, each a property of the entity; none loads the whole row.</param>
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        [OverloadResolutionPriority(-1)]   // a literal `default` argument is the cancellation token
+        public Task<IList<TEntity>> LoadListAsync(Expression<Func<TEntity, bool>> filter, params Expression<Func<TEntity, object?>>[] fields)
+            => InnerConnection.LoadListAsync(filter, fields);
+
+        /// <summary>
+        /// The rows that match <paramref name="filter"/>, with only the chosen fields and the <c>.id</c>;
+        /// <see cref="TikConnectionAsyncExtensions.LoadListAsync{TEntity}(ITikConnection, Expression{Func{TEntity, bool}}, CancellationToken, Expression{Func{TEntity, object}}[])"/>.
+        /// </summary>
+        /// <param name="filter">The filter, translated whole into query words; a part that cannot be translated throws.</param>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        /// <param name="fields">The fields to load, each a property of the entity; none loads the whole row.</param>
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        public Task<IList<TEntity>> LoadListAsync(Expression<Func<TEntity, bool>> filter, CancellationToken cancellationToken,
+            params Expression<Func<TEntity, object?>>[] fields)
+            => InnerConnection.LoadListAsync(filter, cancellationToken, fields);
 
         /// <summary>
         /// The rows that match the query words <paramref name="filterParameters"/>;

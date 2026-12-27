@@ -26,12 +26,12 @@ namespace tik4net.Connection
         }
 
         /// <summary>Keeps only the fields <paramref name="proplist"/> names, in every row.</summary>
-        internal static IList<TikRecordSentence> Trim(IList<TikRecordSentence> rows, string? proplist)
+        internal static List<TikRecordSentence> Trim(IEnumerable<ITikReSentence> rows, string? proplist)
         {
             var wanted = new HashSet<string>(
                 (proplist ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(f => f.Trim()),
                 StringComparer.OrdinalIgnoreCase);
-            var trimmed = new List<TikRecordSentence>(rows.Count);
+            var trimmed = new List<TikRecordSentence>();
             foreach (var row in rows)
             {
                 var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

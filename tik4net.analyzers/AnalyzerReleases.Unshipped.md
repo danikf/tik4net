@@ -6,3 +6,4 @@
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 TIK005 | Usage | Warning | TikFilterExpressionAnalyzer
+TIK006 | Usage | Warning | TikFieldSelectorAnalyzer

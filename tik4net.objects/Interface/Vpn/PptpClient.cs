@@ -10,7 +10,7 @@ namespace tik4net.Objects.Interface.Vpn
     /// PPTP is a tunneling protocol integrated into common operating systems and easy to configure,
     /// but it has many known security issues — consider using a more modern VPN protocol instead.
     /// Each entry represents one outbound PPTP client tunnel connecting to a remote PPTP server.
-    /// Use <see cref="TikConnectionExtensions.LoadAll{T}"/> / <see cref="TikConnectionExtensions.Save{T}"/>
+    /// Use <see cref="TikConnectionExtensions.LoadAll{TEntity}(ITikConnection)"/> / <see cref="TikConnectionExtensions.Save{T}"/>
     /// for CRUD operations.
     /// </summary>
     [TikEntity("/interface/pptp-client")]

@@ -52,8 +52,10 @@ every row.
 **The binary API's `.proplist` stops at the first unknown name.** RouterOS 7 ignores a name the menu does not have.
 6.49.13 drops every field listed after it: `/ip/route/print =.proplist=.id,connect,static` returns the origin flags,
 `=.proplist=.id,dhcp,connect,static` (6.x has no `dhcp` origin) returns `.id` alone, and any unknown name does the
-same (`t4n-nothing`). The library builds no `.proplist` of its own for an entity; a caller's is sent as written, so a
-list meant for both versions puts the names only the newer one has last.
+same (`t4n-nothing`). 6.49.21 does as well, and says nothing about it. A caller's own list is sent as written, so
+one meant for both versions puts the names only the newer one has last. A load of chosen fields
+(`LoadAll(x => x.Name, …)`) asks for `.id` last: a row that comes back without it is a list that was cut, and the rows are
+read again whole (`TikFieldSelection`).
 
 ## 3. No REST API
 
@@ -194,7 +196,7 @@ password the client offers (the SSH `none` method succeeds), on 6.49.13 and 7.24
 ## 7. `/system/resource` with `.proplist=cpu` drops the API session
 
 `/system/resource/print =.proplist=cpu` makes 6.49.13 close the API connection (`cpu-count,cpu-frequency` alone
-are answered; a plain print is answered). `SystemResource` sends no `.proplist`, so no mapped load reaches it —
+are answered; a plain print is answered). `SystemResource` has no `.id`, so even a load of chosen fields reads it whole, and no mapped load reaches it —
 only a raw command that names the field.
 
 ## 8. Monitors have no `as-value`

@@ -10,7 +10,7 @@ namespace tik4net.Objects.Interface.Vpn
     /// SSTP transports PPP traffic over HTTPS (TCP port 443 by default), making it usable
     /// through most firewalls and NAT devices. Each entry represents one SSTP client tunnel
     /// connecting outbound to a remote SSTP server.
-    /// Use <see cref="TikConnectionExtensions.LoadAll{T}"/> / <see cref="TikConnectionExtensions.Save{T}"/>
+    /// Use <see cref="TikConnectionExtensions.LoadAll{TEntity}(ITikConnection)"/> / <see cref="TikConnectionExtensions.Save{T}"/>
     /// for CRUD operations.
     /// </summary>
     [TikEntity("/interface/sstp-client")]

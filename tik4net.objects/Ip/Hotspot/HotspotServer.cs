@@ -7,7 +7,7 @@ namespace tik4net.Objects.Ip.Hotspot
     /// <summary>
     /// /ip/hotspot: HotSpot server instances. Each entry binds the HotSpot service to a specific
     /// interface and references a server profile that controls authentication, HTML pages, and
-    /// RADIUS settings. Use <see cref="TikConnectionExtensions.LoadAll{T}"/> to enumerate servers.
+    /// RADIUS settings. Use <see cref="TikConnectionExtensions.LoadAll{TEntity}(ITikConnection)"/> to enumerate servers.
     /// </summary>
     [TikEntity("/ip/hotspot")]
     public class HotspotServer

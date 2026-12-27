@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using tik4net.Objects.Tracking;
@@ -70,6 +71,61 @@ namespace tik4net.Objects
             CancellationToken cancellationToken = default(CancellationToken))
             where TEntity : new()
             => LoadListInternalAsync<TEntity>(connection, cancellationToken, Array.Empty<ITikCommandParameter>());
+
+        /// <summary>
+        /// Loads every row with only the fields <paramref name="fields"/> name. Async counterpart of
+        /// <see cref="TikConnectionExtensions.LoadAll{TEntity}(ITikConnection, Expression{Func{TEntity, object}}[])"/>, which says
+        /// what a choice of fields does.
+        /// </summary>
+        /// <typeparam name="TEntity">Loaded entities type.</typeparam>
+        /// <param name="connection">Tik connection used to load.</param>
+        /// <param name="fields">The fields to load, each a property of the entity itself. None loads the whole row.</param>
+        /// <returns>List (or empty list) of loaded entities.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="fields"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">One of <paramref name="fields"/> is not a mapped property of the entity; nothing was sent.</exception>
+        [OverloadResolutionPriority(-1)]   // a literal `default` argument is the cancellation token
+        public static Task<IList<TEntity>> LoadAllAsync<TEntity>(this ITikConnection connection,
+            params Expression<Func<TEntity, object?>>[] fields)
+            where TEntity : new()
+            => LoadFieldsInternalAsync(connection, NoFilter, CancellationToken.None, fields);
+
+        /// <param name="connection">Tik connection used to load.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <param name="fields">The fields to load, each a property of the entity itself. None loads the whole row.</param>
+        /// <inheritdoc cref="LoadAllAsync{TEntity}(ITikConnection, Expression{Func{TEntity, object}}[])"/>
+        public static Task<IList<TEntity>> LoadAllAsync<TEntity>(this ITikConnection connection, CancellationToken cancellationToken,
+            params Expression<Func<TEntity, object?>>[] fields)
+            where TEntity : new()
+            => LoadFieldsInternalAsync(connection, NoFilter, cancellationToken, fields);
+
+        private static ITikCommandParameter[] NoFilter(ITikConnection connection) => Array.Empty<ITikCommandParameter>();
+
+        // The awaited twin of TikConnectionExtensions.LoadFieldsInternal. The arguments are read inside the async body, so a
+        // bad one faults the task.
+        private static async Task<IList<TEntity>> LoadFieldsInternalAsync<TEntity>(ITikConnection connection,
+            Func<ITikConnection, ITikCommandParameter[]> filter, CancellationToken cancellationToken,
+            Expression<Func<TEntity, object?>>[] fields)
+            where TEntity : new()
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            var filterParameters = filter(connection);
+            var selection = TikFieldSelection.Of(fields);
+            if (selection == null)
+                return await LoadListInternalAsync<TEntity>(connection, cancellationToken, filterParameters).ConfigureAwait(false);
+
+            var command = TikConnectionExtensions.CreateLoadCommandWithFilter<TEntity>(connection,
+                selection.AddTo(connection, filterParameters));
+            IEnumerable<ITikReSentence>? rows = selection.CanBeSent
+                ? (await command.ExecuteListAsync(cancellationToken).ConfigureAwait(false)).ToList()
+                : null;
+            if (rows == null || TikFieldSelection.IsCutShort(rows))
+                rows = selection.Trim(await TikConnectionExtensions.CreateLoadCommandWithFilter<TEntity>(connection, filterParameters)
+                    .ExecuteListAsync(cancellationToken).ConfigureAwait(false));
+
+            var entities = TikCommandExtensions.Materialize<TEntity>(command, rows);
+            TikConnectionExtensions.RegisterSnapshots(connection, entities, TikEntityMetadataCache.GetMetadata<TEntity>(), command);
+            return entities;
+        }
 
         /// <summary>
         /// Loads an entity list, optionally filtered. Async counterpart of
@@ -213,6 +269,36 @@ namespace tik4net.Objects
             Guard.ArgumentNotNull(connection, nameof(connection));
             return LoadListInternalAsync<TEntity>(connection, cancellationToken, TikFilterTranslator.Translate(connection, filter));
         }
+
+        /// <summary>
+        /// Loads the rows <paramref name="filter"/> selects, filtered on the router, with only the fields <paramref name="fields"/>
+        /// name. Async counterpart of
+        /// <see cref="TikConnectionExtensions.LoadList{TEntity}(ITikConnection, Expression{Func{TEntity, bool}}, Expression{Func{TEntity, object}}[])"/>.
+        /// </summary>
+        /// <typeparam name="TEntity">Loaded entities type.</typeparam>
+        /// <param name="connection">Tik connection used to load.</param>
+        /// <param name="filter">The rows to load, as comparisons of the row's fields with values.</param>
+        /// <param name="fields">The fields to load, each a property of the entity itself. None loads the whole row.</param>
+        /// <returns>List (or empty list) of loaded entities.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/>, <paramref name="filter"/> or
+        /// <paramref name="fields"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">A part of <paramref name="filter"/> has no query form on the router, or one of
+        /// <paramref name="fields"/> is not a mapped property of the entity; nothing was sent.</exception>
+        [OverloadResolutionPriority(-1)]   // a literal `default` argument is the cancellation token
+        public static Task<IList<TEntity>> LoadListAsync<TEntity>(this ITikConnection connection,
+            Expression<Func<TEntity, bool>> filter, params Expression<Func<TEntity, object?>>[] fields)
+            where TEntity : new()
+            => LoadFieldsInternalAsync(connection, c => TikFilterTranslator.Translate(c, filter), CancellationToken.None, fields);
+
+        /// <param name="connection">Tik connection used to load.</param>
+        /// <param name="filter">The rows to load, as comparisons of the row's fields with values.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <param name="fields">The fields to load, each a property of the entity itself. None loads the whole row.</param>
+        /// <inheritdoc cref="LoadListAsync{TEntity}(ITikConnection, Expression{Func{TEntity, bool}}, Expression{Func{TEntity, object}}[])"/>
+        public static Task<IList<TEntity>> LoadListAsync<TEntity>(this ITikConnection connection,
+            Expression<Func<TEntity, bool>> filter, CancellationToken cancellationToken, params Expression<Func<TEntity, object?>>[] fields)
+            where TEntity : new()
+            => LoadFieldsInternalAsync(connection, c => TikFilterTranslator.Translate(c, filter), cancellationToken, fields);
 
         /// <summary>
         /// Loads the one row <paramref name="filter"/> selects, filtered on the router. Async counterpart of
