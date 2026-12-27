@@ -161,6 +161,45 @@ namespace tik4net.unittests.Winbox
             }
         }
 
+        // Measured over the API on 7.25: interface=*3,ether1,ether1 answers ether2, ether1, ether1 — a row for each target
+        // in the order named, a repeated one again — and numbers=ether1,nosuch answers "no such item" and no row.
+        private static NativeConnectionHarness TwoRows()
+        {
+            var h = new NativeConnectionHarness(Window);
+            h.Answer = request => NativeConnectionHarness.CommandOf(request) == WinboxM2Protocol.Command.GetAll
+                ? NativeConnectionHarness.RecordsReply(request, Record(1, "a"), Record(2, "b"), Record(3, "c,d"))
+                : NativeConnectionHarness.ReplyTo(request);
+            return h;
+        }
+
+        private static byte[][] Record(int id, string name)
+            => new[] { M2Message.U32Sys(WinboxM2Protocol.RecordKey.Id, id), M2Message.StringSys(0x10006, name) };
+
+        [DataTestMethod]
+        [DataRow("b", "b")]
+        [DataRow("b,a", "b;a")]
+        [DataRow("*2,a,a", "b;a;a")]
+        [DataRow("c,d", "c,d", DisplayName = "a name that holds a comma")]
+        public void ASnapshotMonitorOfSeveralRows_AnswersEachInTheOrderNamed(string targets, string expected)
+        {
+            using (var h = TwoRows())
+            {
+                var rows = h.Connection.CreateCommandAndParameters("/x/y/monitor", "numbers", targets, "once", "").ExecuteList();
+                Assert.AreEqual(expected, string.Join(";", rows.Select(r => r.GetResponseField("name"))));
+            }
+        }
+
+        [TestMethod]
+        public void ASnapshotMonitorNamingOneMissingRow_IsRefusedWhole()
+        {
+            using (var h = TwoRows())
+            {
+                var ex = Assert.ThrowsException<TikNoSuchItemException>(() => h.Connection
+                    .CreateCommandAndParameters("/x/y/monitor", "numbers", "a,nosuch", "once", "").ExecuteList());
+                Assert.AreEqual("no such item", ex.Message);
+            }
+        }
+
         [TestMethod]
         public void AnUnsetNamingNoField_IsAPlainTrap()
             => AssertRefusedBeforeSending(h => h.Connection.CreateCommandAndParameters("/x/y/unset",

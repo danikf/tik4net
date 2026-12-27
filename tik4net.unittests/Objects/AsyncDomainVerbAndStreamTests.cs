@@ -231,6 +231,56 @@ namespace tik4net.unittests.Objects
             Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(() => fake.LoadUntilDoneAsync<IpAddress>());
         }
 
+        // A command the library has no helper for: the case LoadMonitorAsync is public for.
+        [TikEntity("/tool/t4n-monitor", LoadCommand = "", LoadDefaultParameterFormat = TikCommandParameterFormat.NameValue,
+            SupportedOperations = TikEntityOperations.None)]
+        private class OwnMonitor
+        {
+            [TikProperty("signal", IsReadOnly = true)]
+            public TikField<int?> Signal { get; private set; }
+        }
+
+        [TestMethod]
+        public async Task LoadMonitorAsyncStreamsAnEntityOfTheCallersOwnWithItsParameters()
+        {
+            var fake = Answering("/tool/t4n-monitor", Row("signal", "-60"), Row("signal", "-61"));
+
+            var stream = fake.LoadMonitorAsync<OwnMonitor>(CancellationToken.None, fake.CreateParameter("numbers", "wlan1"));
+            Assert.AreEqual(0, fake.SentCommands.Count, "nothing is sent before the enumeration starts");
+            var rows = await ToListAsync(stream);
+
+            CollectionAssert.AreEqual(new int?[] { -60, -61 }, rows.Select(r => r.Signal.Value).ToList());
+            CollectionAssert.Contains(fake.SentCommands.Single().ToList(), "=numbers=wlan1");
+            Assert.AreEqual(2, (await ToListAsync(fake.LoadMonitorAsync<OwnMonitor>())).Count, "the token and the parameters are optional");
+        }
+
+        [TestMethod]
+        public async Task LoadMonitorAsyncTracksItsRowsAndStopsWhenTheLoopIsLeft()
+        {
+            var fake = TwoAddresses(streaming: true);
+            int seen = 0;
+            await foreach (var address in fake.LoadMonitorAsync<IpAddress>())
+            {
+                seen++;
+                address.Comment = "changed";
+                CollectionAssert.AreEqual(new[] { "comment" },
+                    fake.ChangeTracker().GetChanges(address, TikEntityMetadataCache.GetMetadata<IpAddress>()).Keys.ToList());
+                break;
+            }
+            Assert.AreEqual(1, seen);
+        }
+
+        [TestMethod]
+        public void LoadMonitorAsyncIsRefusedAtTheCall()
+        {
+            var fake = TwoAddresses(streaming: true);
+            fake.WithCapabilities(fake.Capabilities & ~TikConnectionCapability.Listen);
+
+            Assert.ThrowsException<TikConnectionCapabilityNotSupportedException>(() => fake.LoadMonitorAsync<IpAddress>());
+            Assert.ThrowsException<ArgumentNullException>(() => ((ITikConnection)null!).LoadMonitorAsync<IpAddress>());
+            Assert.AreEqual(0, fake.SentCommands.Count);
+        }
+
         [TestMethod]
         public async Task ACancelledStreamStopsAfterTheRowsAlreadyHandedOut()
         {

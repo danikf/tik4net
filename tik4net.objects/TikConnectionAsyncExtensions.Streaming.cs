@@ -88,12 +88,29 @@ namespace tik4net.Objects
         /// <summary>
         /// Runs the entity's command as a monitor and streams each row as the router sends it, until the command ends by
         /// itself or <paramref name="cancellationToken"/> stops it (ping without a count, torch and the monitors never end):
-        /// the typed form of <see cref="TikCommandStreamingExtensions.ExecuteMonitorAsync"/>. Each row is tracked like any
-        /// loaded entity. Behind the entity helpers' <c>…StreamAsync</c> (<c>PingStreamAsync</c>, <c>TorchStreamAsync</c>, …).
+        /// the typed form of <see cref="TikCommandStreamingExtensions.ExecuteMonitorAsync"/>, and the <c>await foreach</c> form of
+        /// <c>LoadWithCallbackAsync&lt;T&gt;</c>. Each row is tracked like any loaded entity.
+        /// <code>
+        /// await foreach (var t in connection.LoadMonitorAsync&lt;InterfaceMonitorTraffic&gt;(cancellationToken,
+        ///     connection.CreateParameter("interface", "ether1")))
+        ///     Console.WriteLine(t.RxBitsPerSecond);
+        /// </code>
         /// </summary>
-        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
-        internal static IAsyncEnumerable<TEntity> LoadMonitorAsync<TEntity>(ITikConnection connection,
-            CancellationToken cancellationToken, params ITikCommandParameter[] parameters)
+        /// <remarks>
+        /// net10.0 only. Nothing is sent until the enumeration starts, and leaving the loop or cancelling
+        /// <paramref name="cancellationToken"/> cancels the command on the router. The commands the library knows have a method of
+        /// their own with the parameters filled in (<c>PingStreamAsync</c>, <c>TorchStreamAsync</c>, <c>InterfaceMonitorTrafficStreamAsync</c>, …);
+        /// this one is for an entity without one, your own included.
+        /// </remarks>
+        /// <typeparam name="TEntity">The entity of one row; its path is the command.</typeparam>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="cancellationToken">Stops the command.</param>
+        /// <param name="parameters">The command's parameters.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <c>null</c>.</exception>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>;
+        /// thrown by the call, before anything is sent.</exception>
+        public static IAsyncEnumerable<TEntity> LoadMonitorAsync<TEntity>(this ITikConnection connection,
+            CancellationToken cancellationToken = default, params ITikCommandParameter[] parameters)
             where TEntity : new()
         {
             Guard.ArgumentNotNull(connection, nameof(connection));

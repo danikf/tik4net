@@ -2245,7 +2245,9 @@ inputs, which are display widgets in the GUI and are sent. A snapshot monitor (`
 `/interface/*/monitor`, `/user-manager/user/monitor`) reads its parent's row, so its arguments are checked against the
 list the router's grammar gives. The row is the one whose `.id` (a target starting with `*`) or `name` the target names;
 `/user-manager/user/monitor` takes only the `.id`, and the API answers `no such item` to a user name. A target that
-names no row traps `no such item`, as the API does, rather than reading as a monitor with nothing to report.
+names no row traps `no such item`, as the API does, rather than reading as a monitor with nothing to report. Several
+targets separated by commas (`ether2,*2,ether1`) answer a row each in the order named, a repeated one again, and one
+that names no row refuses the whole call, as over the API.
 
 **A window cannot say which version spells a field how.** `/ip/service` is `address` to 7.21.5 and `available-from` on
 7.25; `/tool/e-mail` is `address` on 6.49.21 and `server` from 7.21.5; one key and one label throughout. The connection

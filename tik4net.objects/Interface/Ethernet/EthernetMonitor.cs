@@ -205,6 +205,75 @@ namespace tik4net.Objects.Interface.Ethernet
                 connection.CreateParameter("numbers", interfaceName, TikCommandParameterFormat.NameValue));
         }
 
+        /// <summary>
+        /// Gets one snapshot of each of <paramref name="interfaceNames"/>, all in one command:
+        /// <c>connection.GetEthernetMonitorSnapshots("ether1", "ether2")</c>.
+        /// </summary>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="interfaceNames">The interfaces to read.</param>
+        /// <returns>A row for each interface, in the order named; its <c>Name</c> says which one it is.</returns>
+        /// <remarks>One name the router does not know fails the whole call.</remarks>
+        /// <exception cref="ArgumentException"><paramref name="interfaceNames"/> is <see langword="null"/> or empty, or one of the names
+        /// is empty or holds a comma; nothing was sent.</exception>
+        /// <exception cref="TikCommandTrapException">The router does not know one of the interfaces.</exception>
+        public static IList<EthernetMonitor> GetEthernetMonitorSnapshots(this ITikConnection connection, params string[] interfaceNames)
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return connection.LoadList<EthernetMonitor>(
+                connection.CreateParameter("numbers", InterfaceNameList.Join(interfaceNames, nameof(interfaceNames)), TikCommandParameterFormat.NameValue),
+                connection.CreateParameter("once", "", TikCommandParameterFormat.NameValue));
+        }
+
+        /// <summary>
+        /// Async counterpart of <see cref="GetEthernetMonitorSnapshots(ITikConnection, string[])"/>.
+        /// </summary>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="interfaceNames">The interfaces to read.</param>
+        /// <inheritdoc cref="GetEthernetMonitorSnapshots(ITikConnection, string[])" path="/exception"/>
+        public static Task<IList<EthernetMonitor>> GetEthernetMonitorSnapshotsAsync(this ITikConnection connection, params string[] interfaceNames)
+            => GetEthernetMonitorSnapshotsInternalAsync(connection, CancellationToken.None, interfaceNames);
+
+        /// <summary>
+        /// Async counterpart of <see cref="GetEthernetMonitorSnapshots(ITikConnection, string[])"/>. The token comes before the names.
+        /// </summary>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <param name="interfaceNames">The interfaces to read.</param>
+        /// <inheritdoc cref="GetEthernetMonitorSnapshots(ITikConnection, string[])" path="/exception"/>
+        public static Task<IList<EthernetMonitor>> GetEthernetMonitorSnapshotsAsync(this ITikConnection connection,
+            CancellationToken cancellationToken, params string[] interfaceNames)
+            => GetEthernetMonitorSnapshotsInternalAsync(connection, cancellationToken, interfaceNames);
+
+        private static Task<IList<EthernetMonitor>> GetEthernetMonitorSnapshotsInternalAsync(ITikConnection connection,
+            CancellationToken cancellationToken, string[] interfaceNames)
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return connection.LoadListAsync<EthernetMonitor>(cancellationToken,
+                connection.CreateParameter("numbers", InterfaceNameList.Join(interfaceNames, nameof(interfaceNames)), TikCommandParameterFormat.NameValue),
+                connection.CreateParameter("once", "", TikCommandParameterFormat.NameValue));
+        }
+
+        /// <summary>
+        /// Monitors <paramref name="interfaceNames"/> in one command until <paramref name="cancellationToken"/> stops it, and calls
+        /// <paramref name="onRow"/> with each sample. A sample is of one interface; its <c>Name</c> says which.
+        /// </summary>
+        /// <remarks>The callback runs on a background thread.</remarks>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="interfaceNames">The interfaces to monitor.</param>
+        /// <param name="onRow">Called for each sample.</param>
+        /// <param name="cancellationToken">Stops the monitor, on the router too.</param>
+        /// <returns>A task that ends as that of <see cref="EthernetMonitorAsync(ITikConnection, string, Action{EthernetMonitor}, CancellationToken)"/>.</returns>
+        /// <exception cref="ArgumentException"><paramref name="interfaceNames"/> is <see langword="null"/> or empty, or one of the names
+        /// is empty or holds a comma; nothing was sent.</exception>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static Task EthernetMonitorAsync(this ITikConnection connection, string[] interfaceNames,
+            Action<EthernetMonitor> onRow, CancellationToken cancellationToken)
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return TikConnectionAsyncExtensions.LoadMonitorWithCallbackAsync(connection, onRow, cancellationToken,
+                connection.CreateParameter("numbers", InterfaceNameList.Join(interfaceNames, nameof(interfaceNames)), TikCommandParameterFormat.NameValue));
+        }
+
 #if NET8_0_OR_GREATER
         /// <summary>
         /// Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the
@@ -223,6 +292,26 @@ namespace tik4net.Objects.Interface.Ethernet
             Guard.ArgumentNotNull(connection, nameof(connection));
             return TikConnectionAsyncExtensions.LoadMonitorAsync<EthernetMonitor>(connection, cancellationToken,
                 connection.CreateParameter("numbers", interfaceName, TikCommandParameterFormat.NameValue));
+        }
+
+        /// <summary>
+        /// Monitors <paramref name="interfaceNames"/> in one command until <paramref name="cancellationToken"/> stops it. A sample is of
+        /// one interface; its <c>Name</c> says which. net10.0 only; needs <see cref="TikConnectionCapability.Listen"/>.
+        /// </summary>
+        /// <remarks>Nothing is sent until the enumeration starts, and leaving the loop or cancelling
+        /// <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+        /// <param name="connection">Connection to the router.</param>
+        /// <param name="interfaceNames">The interfaces to monitor.</param>
+        /// <param name="cancellationToken">Stops the monitor.</param>
+        /// <exception cref="ArgumentException"><paramref name="interfaceNames"/> is <see langword="null"/> or empty, or one of the names
+        /// is empty or holds a comma; nothing was sent.</exception>
+        /// <exception cref="TikConnectionCapabilityNotSupportedException">The transport has no <see cref="TikConnectionCapability.Listen"/>.</exception>
+        public static IAsyncEnumerable<EthernetMonitor> EthernetMonitorStreamAsync(this ITikConnection connection, string[] interfaceNames,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            return connection.LoadMonitorAsync<EthernetMonitor>(cancellationToken,
+                connection.CreateParameter("numbers", InterfaceNameList.Join(interfaceNames, nameof(interfaceNames)), TikCommandParameterFormat.NameValue));
         }
 #endif
     }

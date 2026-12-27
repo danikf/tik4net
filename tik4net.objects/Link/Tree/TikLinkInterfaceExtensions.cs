@@ -315,7 +315,7 @@ namespace tik4net.Link
             public Task<EthernetMonitor> ExecuteAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
                 => monitor.InnerConnection.GetEthernetMonitorSnapshotAsync(interfaceName, cancellationToken);
 
-            /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, each sample to <paramref name="onRow"/> as the router sends it; <see cref="EthernetMonitorConnectionExtensions.EthernetMonitorAsync"/>.</summary>
+            /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, each sample to <paramref name="onRow"/> as the router sends it; <see cref="EthernetMonitorConnectionExtensions.EthernetMonitorAsync(ITikConnection, string, Action{EthernetMonitor}, CancellationToken)"/>.</summary>
             /// <param name="interfaceName">The interface to monitor.</param>
             /// <param name="onRow">Called for each sample, on a background thread.</param>
             /// <param name="cancellationToken">Stops the monitor; the task then ends with <see cref="OperationCanceledException"/>.</param>
@@ -323,6 +323,38 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public Task MonitorAsync(string interfaceName, Action<EthernetMonitor> onRow, CancellationToken cancellationToken)
                 => monitor.InnerConnection.EthernetMonitorAsync(interfaceName, onRow, cancellationToken);
+
+            /// <summary>One snapshot of each of <paramref name="interfaceNames"/>, in one command; <see cref="EthernetMonitorConnectionExtensions.GetEthernetMonitorSnapshots"/>.</summary>
+            /// <param name="interfaceNames">The interfaces to read; one the router does not know fails the whole call.</param>
+            /// <returns>A row for each interface, in the order named.</returns>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IList<EthernetMonitor> Execute(params string[] interfaceNames)
+                => monitor.InnerConnection.GetEthernetMonitorSnapshots(interfaceNames);
+
+            /// <summary>One snapshot of each of <paramref name="interfaceNames"/>, in one command; <see cref="EthernetMonitorConnectionExtensions.GetEthernetMonitorSnapshotsAsync(ITikConnection, string[])"/>.</summary>
+            /// <param name="interfaceNames">The interfaces to read; one the router does not know fails the whole call.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<IList<EthernetMonitor>> ExecuteAsync(params string[] interfaceNames)
+                => monitor.InnerConnection.GetEthernetMonitorSnapshotsAsync(interfaceNames);
+
+            /// <summary>One snapshot of each of <paramref name="interfaceNames"/>, in one command; <see cref="EthernetMonitorConnectionExtensions.GetEthernetMonitorSnapshotsAsync(ITikConnection, CancellationToken, string[])"/>.</summary>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            /// <param name="interfaceNames">The interfaces to read; one the router does not know fails the whole call.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<IList<EthernetMonitor>> ExecuteAsync(CancellationToken cancellationToken, params string[] interfaceNames)
+                => monitor.InnerConnection.GetEthernetMonitorSnapshotsAsync(cancellationToken, interfaceNames);
+
+            /// <summary>Monitors <paramref name="interfaceNames"/> in one command until <paramref name="cancellationToken"/> stops it, each sample, of one interface, to <paramref name="onRow"/>.</summary>
+            /// <param name="interfaceNames">The interfaces to monitor.</param>
+            /// <param name="onRow">Called for each sample, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the monitor; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(string[] interfaceNames, Action<EthernetMonitor> onRow, CancellationToken cancellationToken)
+                => monitor.InnerConnection.EthernetMonitorAsync(interfaceNames, onRow, cancellationToken);
 
 #if NET8_0_OR_GREATER
             /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the router sends it.</summary>
@@ -334,6 +366,16 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IAsyncEnumerable<EthernetMonitor> StreamAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
                 => monitor.InnerConnection.EthernetMonitorStreamAsync(interfaceName, cancellationToken);
+
+            /// <summary>Monitors <paramref name="interfaceNames"/> in one command until <paramref name="cancellationToken"/> stops it, one sample of one interface at a time.</summary>
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+            /// <param name="interfaceNames">The interfaces to monitor.</param>
+            /// <param name="cancellationToken">Stops the monitor.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<EthernetMonitor> StreamAsync(string[] interfaceNames, CancellationToken cancellationToken = default(CancellationToken))
+                => monitor.InnerConnection.EthernetMonitorStreamAsync(interfaceNames, cancellationToken);
 #endif
         }
 
@@ -356,7 +398,7 @@ namespace tik4net.Link
             public Task<InterfaceMonitorTraffic> ExecuteAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
                 => monitorTraffic.InnerConnection.GetInterfaceMonitorTrafficSnapshotAsync(interfaceName, cancellationToken);
 
-            /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, each sample to <paramref name="onRow"/> as the router sends it; <see cref="InterfaceMonitorTrafficConnectionExtensions.InterfaceMonitorTrafficAsync"/>.</summary>
+            /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, each sample to <paramref name="onRow"/> as the router sends it; <see cref="InterfaceMonitorTrafficConnectionExtensions.InterfaceMonitorTrafficAsync(ITikConnection, string, Action{InterfaceMonitorTraffic}, CancellationToken)"/>.</summary>
             /// <param name="interfaceName">The interface to monitor.</param>
             /// <param name="onRow">Called for each sample, on a background thread.</param>
             /// <param name="cancellationToken">Stops the monitor; the task then ends with <see cref="OperationCanceledException"/>.</param>
@@ -364,6 +406,38 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public Task MonitorAsync(string interfaceName, Action<InterfaceMonitorTraffic> onRow, CancellationToken cancellationToken)
                 => monitorTraffic.InnerConnection.InterfaceMonitorTrafficAsync(interfaceName, onRow, cancellationToken);
+
+            /// <summary>One snapshot of each of <paramref name="interfaceNames"/>, in one command; <see cref="InterfaceMonitorTrafficConnectionExtensions.GetInterfaceMonitorTrafficSnapshots"/>.</summary>
+            /// <param name="interfaceNames">The interfaces to read; one the router does not know fails the whole call.</param>
+            /// <returns>A row for each interface, in the order named.</returns>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IList<InterfaceMonitorTraffic> Execute(params string[] interfaceNames)
+                => monitorTraffic.InnerConnection.GetInterfaceMonitorTrafficSnapshots(interfaceNames);
+
+            /// <summary>One snapshot of each of <paramref name="interfaceNames"/>, in one command; <see cref="InterfaceMonitorTrafficConnectionExtensions.GetInterfaceMonitorTrafficSnapshotsAsync(ITikConnection, string[])"/>.</summary>
+            /// <param name="interfaceNames">The interfaces to read; one the router does not know fails the whole call.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<IList<InterfaceMonitorTraffic>> ExecuteAsync(params string[] interfaceNames)
+                => monitorTraffic.InnerConnection.GetInterfaceMonitorTrafficSnapshotsAsync(interfaceNames);
+
+            /// <summary>One snapshot of each of <paramref name="interfaceNames"/>, in one command; <see cref="InterfaceMonitorTrafficConnectionExtensions.GetInterfaceMonitorTrafficSnapshotsAsync(ITikConnection, CancellationToken, string[])"/>.</summary>
+            /// <param name="cancellationToken">Cancels the command.</param>
+            /// <param name="interfaceNames">The interfaces to read; one the router does not know fails the whole call.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task<IList<InterfaceMonitorTraffic>> ExecuteAsync(CancellationToken cancellationToken, params string[] interfaceNames)
+                => monitorTraffic.InnerConnection.GetInterfaceMonitorTrafficSnapshotsAsync(cancellationToken, interfaceNames);
+
+            /// <summary>Monitors <paramref name="interfaceNames"/> in one command until <paramref name="cancellationToken"/> stops it, each sample, of one interface, to <paramref name="onRow"/>.</summary>
+            /// <param name="interfaceNames">The interfaces to monitor.</param>
+            /// <param name="onRow">Called for each sample, on a background thread.</param>
+            /// <param name="cancellationToken">Stops the monitor; the task then ends with <see cref="OperationCanceledException"/>.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public Task MonitorAsync(string[] interfaceNames, Action<InterfaceMonitorTraffic> onRow, CancellationToken cancellationToken)
+                => monitorTraffic.InnerConnection.InterfaceMonitorTrafficAsync(interfaceNames, onRow, cancellationToken);
 
 #if NET8_0_OR_GREATER
             /// <summary>Monitors <paramref name="interfaceName"/> until <paramref name="cancellationToken"/> stops it, one sample as the router sends it.</summary>
@@ -375,6 +449,16 @@ namespace tik4net.Link
             [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
             public IAsyncEnumerable<InterfaceMonitorTraffic> StreamAsync(string interfaceName, CancellationToken cancellationToken = default(CancellationToken))
                 => monitorTraffic.InnerConnection.InterfaceMonitorTrafficStreamAsync(interfaceName, cancellationToken);
+
+            /// <summary>Monitors <paramref name="interfaceNames"/> in one command until <paramref name="cancellationToken"/> stops it, one sample of one interface at a time.</summary>
+            /// <remarks>net10.0 only. Needs <see cref="TikConnectionCapability.Listen"/>; nothing is sent until the enumeration starts,
+            /// and leaving the loop or cancelling <paramref name="cancellationToken"/> cancels the command on the router.</remarks>
+            /// <param name="interfaceNames">The interfaces to monitor.</param>
+            /// <param name="cancellationToken">Stops the monitor.</param>
+            [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+            [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+            public IAsyncEnumerable<InterfaceMonitorTraffic> StreamAsync(string[] interfaceNames, CancellationToken cancellationToken = default(CancellationToken))
+                => monitorTraffic.InnerConnection.InterfaceMonitorTrafficStreamAsync(interfaceNames, cancellationToken);
 #endif
         }
 

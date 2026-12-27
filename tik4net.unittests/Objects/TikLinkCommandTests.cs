@@ -280,6 +280,100 @@ namespace tik4net.unittests.Objects
                 (c, onRow) => c.InterfacePppoeClientMonitorAsync("pppoe-out1", onRow, none), (l, onRow) => l.Interface.PppoeClient.Monitor.MonitorAsync("pppoe-out1", onRow, none));
         }
 
+        private static TikFakeConnection TwoInterfaces(string path)
+            => Answering(path, Row("name", "ether2", "rx-bits-per-second", "2"), Row("name", "ether1", "rx-bits-per-second", "1"));
+
+        [TestMethod]
+        public async Task TheInterfaceMonitorsTakeSeveralInterfacesInOneCommand()
+        {
+            var ct = CancellationToken.None;
+            string[] two = { "ether2", "ether1" };
+            const string TrafficPath = "/interface/monitor-traffic", EthernetPath = "/interface/ethernet/monitor";
+
+            async Task Check<T>(string path, string sent, Func<TikFakeConnection, Task<IEnumerable<T>>> call, Func<T, string?> name)
+            {
+                var fake = TwoInterfaces(path);
+                var rows = await call(fake);
+                Assert.AreEqual("ether2,ether1", string.Join(",", rows.Select(name)));
+                Assert.AreEqual(path + sent, string.Join(" ", fake.SentCommands.Single()));
+            }
+
+            async Task Traffic(string sent, Func<TikFakeConnection, Task<IEnumerable<InterfaceMonitorTraffic>>> call)
+                => await Check(TrafficPath, " =interface=ether2,ether1" + sent, call, r => r.Name.Value);
+            async Task Ethernet(string sent, Func<TikFakeConnection, Task<IEnumerable<EthernetMonitor>>> call)
+                => await Check(EthernetPath, " =numbers=ether2,ether1" + sent, call, r => r.Name.Value);
+
+            const string Once = " =once=";
+            await Traffic(Once, c => Task.FromResult<IEnumerable<InterfaceMonitorTraffic>>(c.GetInterfaceMonitorTrafficSnapshots("ether2", "ether1")));
+            await Traffic(Once, async c => await c.GetInterfaceMonitorTrafficSnapshotsAsync("ether2", "ether1"));
+            await Traffic(Once, async c => await c.GetInterfaceMonitorTrafficSnapshotsAsync(ct, two));
+            await Traffic(Once, c => Task.FromResult<IEnumerable<InterfaceMonitorTraffic>>(c.Link.Interface.MonitorTraffic.Execute("ether2", "ether1")));
+            await Traffic(Once, async c => await c.Link.Interface.MonitorTraffic.ExecuteAsync("ether2", "ether1"));
+            await Traffic(Once, async c => await c.Link.Interface.MonitorTraffic.ExecuteAsync(ct, "ether2", "ether1"));
+            await Traffic("", c => Collect<InterfaceMonitorTraffic>(onRow => c.InterfaceMonitorTrafficAsync(two, onRow, ct)));
+            await Traffic("", c => Collect<InterfaceMonitorTraffic>(onRow => c.Link.Interface.MonitorTraffic.MonitorAsync(two, onRow, ct)));
+
+            await Ethernet(Once, c => Task.FromResult<IEnumerable<EthernetMonitor>>(c.GetEthernetMonitorSnapshots("ether2", "ether1")));
+            await Ethernet(Once, async c => await c.GetEthernetMonitorSnapshotsAsync("ether2", "ether1"));
+            await Ethernet(Once, async c => await c.GetEthernetMonitorSnapshotsAsync(ct, two));
+            await Ethernet(Once, c => Task.FromResult<IEnumerable<EthernetMonitor>>(c.Link.Interface.Ethernet.Monitor.Execute("ether2", "ether1")));
+            await Ethernet(Once, async c => await c.Link.Interface.Ethernet.Monitor.ExecuteAsync("ether2", "ether1"));
+            await Ethernet(Once, async c => await c.Link.Interface.Ethernet.Monitor.ExecuteAsync(ct, "ether2", "ether1"));
+            await Ethernet("", c => Collect<EthernetMonitor>(onRow => c.EthernetMonitorAsync(two, onRow, ct)));
+            await Ethernet("", c => Collect<EthernetMonitor>(onRow => c.Link.Interface.Ethernet.Monitor.MonitorAsync(two, onRow, ct)));
+
+#if NET8_0_OR_GREATER
+            await Traffic("", async c => await ToListAsync(c.InterfaceMonitorTrafficStreamAsync(two, ct)));
+            await Traffic("", async c => await ToListAsync(c.Link.Interface.MonitorTraffic.StreamAsync(two, ct)));
+            await Ethernet("", async c => await ToListAsync(c.EthernetMonitorStreamAsync(two, ct)));
+            await Ethernet("", async c => await ToListAsync(c.Link.Interface.Ethernet.Monitor.StreamAsync(two, ct)));
+#endif
+        }
+
+        private static async Task<IEnumerable<T>> Collect<T>(Func<Action<T>, Task> monitor)
+        {
+            var rows = new List<T>();
+            await monitor(row => { lock (rows) rows.Add(row); });
+            return rows;
+        }
+
+        [TestMethod]
+        public void OneInterfaceName_IsStillTheOneRowForm()
+        {
+            var fake = Answering("/interface/monitor-traffic", Row("name", "ether1"));
+            InterfaceMonitorTraffic one = fake.Link.Interface.MonitorTraffic.Execute("ether1");
+            IList<InterfaceMonitorTraffic> list = fake.Link.Interface.MonitorTraffic.Execute(new[] { "ether1" });
+
+            Assert.AreEqual(one.Name.Value, list.Single().Name.Value);
+        }
+
+        [TestMethod]
+        public void AListOfInterfacesTheRouterWouldMisread_IsRefusedBeforeSendingAnything()
+        {
+            var fake = new TikFakeConnection();
+            var ct = CancellationToken.None;
+            foreach (var names in new[] { null!, new string[0], new[] { "ether1", "" }, new[] { "ether1", null! }, new[] { "ether1,ether2" } })
+                foreach (var call in new Action[]
+                         {
+                             () => fake.GetInterfaceMonitorTrafficSnapshots(names),
+                             () => { fake.GetInterfaceMonitorTrafficSnapshotsAsync(names); },
+                             () => { fake.InterfaceMonitorTrafficAsync(names, _ => { }, ct); },
+                             () => fake.GetEthernetMonitorSnapshots(names),
+                             () => { fake.GetEthernetMonitorSnapshotsAsync(names); },
+                             () => { fake.EthernetMonitorAsync(names, _ => { }, ct); },
+#if NET8_0_OR_GREATER
+                             () => { fake.InterfaceMonitorTrafficStreamAsync(names, ct); },
+                             () => { fake.EthernetMonitorStreamAsync(names, ct); },
+#endif
+                         })
+                {
+                    try { call(); }
+                    catch (ArgumentException ex) { Assert.AreEqual("interfaceNames", ex.ParamName); continue; }
+                    Assert.Fail("accepted: " + (names == null ? "null" : string.Join("|", names)));
+                }
+            Assert.AreEqual(0, fake.SentCommands.Count);
+        }
+
         [TestMethod]
         public void AMonitorRefusesAMissingArgumentAtTheCall_BeforeSendingAnything()
         {

@@ -209,6 +209,69 @@ namespace tik4net.integrationtests
                 (onRow, ct) => link.Ethernet.Monitor.MonitorAsync(TestConstants.Interface, onRow, ct));
         }
 
+        // The router's own two first ports, the later one first so the answer's order is seen. A router with one port gets it
+        // named twice, which the router answers with two rows.
+        private string[] TwoEthernetPorts()
+        {
+            var names = Connection.LoadAll<InterfaceEthernet>().Select(e => e.Name.Value).Take(2).Reverse().ToArray();
+            return names.Length == 2 ? names : new[] { names[0], names[0] };
+        }
+
+        [TestMethod]
+        [TestCategory(TestCategories.AnyRouter)]
+        public async Task TheMonitorSnapshotsReadSeveralInterfaces_InTheOrderNamed()
+        {
+            var two = TwoEthernetPorts();
+            var traffic = Connection.Link.Interface.MonitorTraffic.Execute(two);
+            CollectionAssert.AreEqual(two, traffic.Select(r => r.Name.Value).ToArray());
+            Assert.IsTrue(traffic.All(r => r.RxBitsPerSecond != null), "the reading the command exists for");
+
+            var ethernet = Connection.Link.Interface.Ethernet.Monitor.Execute(two);
+            CollectionAssert.AreEqual(two, ethernet.Select(r => r.Name.Value).ToArray());
+            Assert.IsTrue(ethernet.All(r => !string.IsNullOrEmpty(r.Status.Value)), "the reading the command exists for");
+
+            EnsureCapability(TikConnectionCapability.AsyncCommands, "async monitor snapshots");
+            CollectionAssert.AreEqual(two, (await Connection.Link.Interface.MonitorTraffic.ExecuteAsync(two)).Select(r => r.Name.Value).ToArray());
+        }
+
+        [TestMethod]
+        [TestCategory(TestCategories.AnyRouter)]
+        public void AMonitorSnapshotNamingAnUnknownInterface_FailsWhole()
+        {
+            string known = TwoEthernetPorts()[0];
+            Assert.IsInstanceOfType(Trap(() => Connection.Link.Interface.MonitorTraffic.Execute(known, "t4n-nosuch")), typeof(TikCommandTrapException));
+            Assert.IsInstanceOfType(Trap(() => Connection.Link.Interface.Ethernet.Monitor.Execute(known, "t4n-nosuch")), typeof(TikCommandTrapException));
+            Assert.AreEqual(known, Connection.Link.Interface.MonitorTraffic.Execute(known).Name.Value, "the connection answers after the refusals");
+        }
+
+        private static Exception Trap(Action action)
+        {
+            try { action(); }
+            catch (Exception ex) { return ex; }
+            Assert.Fail("an unknown interface was accepted");
+            return null;
+        }
+
+        [TestMethod]
+        [TestCategory(TestCategories.AnyRouter)]
+        public void TheInterfaceMonitorsOfSeveralInterfacesRunUntilStopped()
+        {
+            EnsureCapability(TikConnectionCapability.Listen, "interface monitors");
+            var two = TwoEthernetPorts();
+            var link = Connection.Link.Interface;
+            var seen = new HashSet<string>();
+            bool Named(string name) { lock (seen) seen.Add(name); return two.Contains(name); }
+
+            AssertRunsUntilStopped<InterfaceMonitorTraffic>("monitor-traffic", s => Named(s.Name.Value) && s.RxBitsPerSecond != null,
+                (onRow, ct) => link.MonitorTraffic.MonitorAsync(two, onRow, ct));
+            Assert.IsTrue(seen.SetEquals(two), "monitor-traffic reported " + string.Join(", ", seen));
+
+            seen.Clear();
+            AssertRunsUntilStopped<EthernetMonitor>("ethernet monitor", s => Named(s.Name.Value),
+                (onRow, ct) => link.Ethernet.Monitor.MonitorAsync(two, onRow, ct));
+            Assert.IsTrue(seen.SetEquals(two), "ethernet monitor reported " + string.Join(", ", seen));
+        }
+
         [TestMethod]
         [TestCategory(TestCategories.AnyRouter)]
         public void ThePppoeClientMonitorRunsUntilStopped()

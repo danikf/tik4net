@@ -397,16 +397,24 @@ namespace tik4net.WinboxNative
 
             // The target is a row's name or its .id: /user-manager/user/monitor takes only the id (the router
             // answers "no such item" to a user name there), the interface monitors either.
-            string targetKey = target!.StartsWith("*", StringComparison.Ordinal) ? TikSpecialProperties.Id : "name";
-            foreach (var decoded in await _host.Codec.DecodeRowsAsync(records, plan, cancellationToken).ConfigureAwait(false))
-            {
-                if (decoded.TryGetValue(targetKey, out var key) && string.Equals(key, target, StringComparison.Ordinal))
-                    return new List<TikRecordSentence> { new TikRecordSentence(decoded) };
-            }
+            // Several targets come as one comma-separated value and answer a row each, in the order named, a repeated one again.
+            var rows = (await _host.Codec.DecodeRowsAsync(records, plan, cancellationToken).ConfigureAwait(false)).ToList();
+            var whole = FindTarget(rows, target!);
+            var found = whole != null
+                ? new List<Dictionary<string, string>?> { whole }
+                : target!.Split(',').Select(t => FindTarget(rows, t)).ToList();
 
-            // The API traps a monitor of a row that does not exist; an empty answer would read as a monitor with
-            // nothing to report.
-            throw _host.TrapFor(descriptor, "no such item");
+            // The API traps a monitor of a row that does not exist, also when the other rows named do; an empty answer
+            // would read as a monitor with nothing to report.
+            if (found.Contains(null))
+                throw new TikNoSuchItemException(_host.CommandFor(descriptor.CommandText), new TikTrapSentenceResult("no such item"));
+            return found.Select(row => new TikRecordSentence(row!)).ToList();
+        }
+
+        private static Dictionary<string, string>? FindTarget(List<Dictionary<string, string>> rows, string target)
+        {
+            string targetKey = target.StartsWith("*", StringComparison.Ordinal) ? TikSpecialProperties.Id : "name";
+            return rows.FirstOrDefault(row => row.TryGetValue(targetKey, out var key) && string.Equals(key, target, StringComparison.Ordinal));
         }
 
         // The caller's 'duration=' on a monitor, or null. A value the router would refuse is refused here too,

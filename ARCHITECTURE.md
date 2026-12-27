@@ -715,7 +715,7 @@ same parameters.
   `Tool.Ping` sends `/ping` (RouterOS 6 has no `/tool/ping`); it is the one alias, listed in `LinkTreeTests`.
 - **Command verbs** are extension methods on the closed `TikLinkCommand<T>`, in the same tree file: `Execute` /
   `ExecuteAsync` / `StreamAsync` forward to the entity's `*ConnectionExtensions` helper (`Ping`, `PingAsync`,
-  `PingStreamAsync`). A `…StreamAsync` helper (net10.0) runs the command as a monitor through the internal
+  `PingStreamAsync`). A `…StreamAsync` helper (net10.0) runs the command as a monitor through
   `TikConnectionAsyncExtensions.LoadMonitorAsync`, which needs `Listen`. A missing helper is added to the mapper first.
   Every command that streams also has `MonitorAsync` (`PingMonitorAsync`, `InterfaceMonitorTrafficAsync`), the callback form
   for both targets, over the internal `LoadMonitorWithCallbackAsync`. A command with inputs beyond
