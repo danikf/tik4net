@@ -58,6 +58,28 @@ namespace tik4net.unittests.Winbox
             Assert.AreEqual("51928", monitor["rx-bits-per-second"], "monitor-traffic reads the same record for its rates");
         }
 
+        // Two boxes labelled Status on [20,0]: the Loop Protect tab's (0x417) and the cable test's link state (0x44C). The API
+        // on 7.25: /interface/ethernet prints loop-protect-status=off and no status, its monitor prints status=link-ok.
+        [TestMethod]
+        public void TheLinkStateIsTheEthernetMonitorsStatus_NotTheLoopProtectOne()
+        {
+            const string interfaces =
+                "[{name:'Interfaces',c:[" +
+                "{name:'Ethernet',title:'Ethernet',type:'map',path:[ 20,0 ],c:[{name:'Name',type:'string',id:'s10006'}," +
+                "{name:'Loop Protect',type:'tab'}," +
+                "{name:'Status',type:'enm',id:'u417',opt:1,ro:1,values:{type:'static',map:['','off','on','disabled']}}]}," +
+                "{name:'Cable Test',type:'query',path:[ 20,0 ],c:[" +
+                "{name:'Status',type:'enm',id:'u44c',values:{type:'static',map:['unknown','link ok','no link']}}]}]}]";
+            var rec = new[] { (0x10006, M2Type.String, (object)"ether1"), (0x417, M2Type.U32, (object)1), (0x44C, M2Type.U32, (object)1) };
+
+            var print = Decode(interfaces, "/interface/ethernet", new[] { 20, 0 }, null, null, rec);
+            var monitor = Decode(interfaces, "/interface/ethernet/monitor", new[] { 20, 0 }, null, null, rec);
+
+            Assert.AreEqual("off", print["loop-protect-status"]);
+            Assert.IsFalse(print.ContainsKey("status"), "/interface/ethernet prints no link state");
+            Assert.AreEqual("link-ok", monitor["status"]);
+        }
+
         [TestMethod]
         public void AChildMenuOnAnotherHandlerInheritsNoSynthetic()
         {

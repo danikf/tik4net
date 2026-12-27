@@ -278,16 +278,16 @@ ShippedFieldAliases[/interface/eoipv6].WrittenDespiteMark = null
 ShippedFieldAliases[/interface/ethernet].AddrPortPairs = null
 ShippedFieldAliases[/interface/ethernet].AddrPortPairsThrough = null
 ShippedFieldAliases[/interface/ethernet].AlsoKnownAs = null
-ShippedFieldAliases[/interface/ethernet].ApiToJg = ci{'auto-negotiation'='autoneg', 'loop-protect-disable-time'='disable-time', 'loop-protect-send-interval'='send-interval', 'loop-protect-status'='status'}
+ShippedFieldAliases[/interface/ethernet].ApiToJg = ci{'auto-negotiation'='autoneg', 'loop-protect-disable-time'='disable-time', 'loop-protect-send-interval'='send-interval'}
 ShippedFieldAliases[/interface/ethernet].ConfirmedBy = null
 ShippedFieldAliases[/interface/ethernet].DerivedBools = null
 ShippedFieldAliases[/interface/ethernet].ExtraReadFlags = 0
 ShippedFieldAliases[/interface/ethernet].FallbackFields = null
-ShippedFieldAliases[/interface/ethernet].JgToApi = ci{'auto-negotiation'='auto-negotiation-status', 'autoneg'='auto-negotiation', 'disable-time'='loop-protect-disable-time', 'send-interval'='loop-protect-send-interval', 'status'='loop-protect-status'}
+ShippedFieldAliases[/interface/ethernet].JgToApi = ci{'auto-negotiation'='auto-negotiation-status', 'autoneg'='auto-negotiation', 'disable-time'='loop-protect-disable-time', 'send-interval'='loop-protect-send-interval'}
 ShippedFieldAliases[/interface/ethernet].KeyToApi = {}
 ShippedFieldAliases[/interface/ethernet].KeyUiType = {}
 ShippedFieldAliases[/interface/ethernet].NotReportedKeys = null
-ShippedFieldAliases[/interface/ethernet].NotReportedNames = ci{'active-queue-type', 'actual-mtu', 'answer-time', 'auto-negotiation-status', 'caps', 'default-queue-type', 'full-duplex', 'last-link-down-time', 'last-link-up-time', 'link', 'link-downs', 'pon', 'queue-type', 'rate', 'rx-byte', 'rx-drop', 'rx-error', 'rx-packet', 'sfp', 'supported', 'tx-byte', 'tx-drop', 'tx-error', 'tx-packet', 'tx-queue-drop', 'tx-too-short', 'type', 'vrf'}
+ShippedFieldAliases[/interface/ethernet].NotReportedNames = ci{'active-queue-type', 'actual-mtu', 'answer-time', 'auto-negotiation-status', 'caps', 'default-queue-type', 'full-duplex', 'last-link-down-time', 'last-link-up-time', 'link', 'link-downs', 'pon', 'queue-type', 'rate', 'rx-byte', 'rx-drop', 'rx-error', 'rx-packet', 'sfp', 'status', 'supported', 'tx-byte', 'tx-drop', 'tx-error', 'tx-packet', 'tx-queue-drop', 'tx-too-short', 'type', 'vrf'}
 ShippedFieldAliases[/interface/ethernet].NotReportedTabs = null
 ShippedFieldAliases[/interface/ethernet].NumFlagMembers = null
 ShippedFieldAliases[/interface/ethernet].OmittedThrough = null

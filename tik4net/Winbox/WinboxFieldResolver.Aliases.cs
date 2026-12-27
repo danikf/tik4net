@@ -747,7 +747,9 @@ namespace tik4net.Winbox
                 // and left 0x3F4 and ether1 alone (7.24.2). Same polarity as the API's field, writable.
                 ["/interface/ethernet"] = new FieldAliasSet(
                     writtenDespiteMark: new[] { "orig-mac-address", "mac-address" },
-                    both: Ci(("auto-negotiation", "autoneg"), ("loop-protect-status", "status"),
+                    // No alias for the Loop Protect tab's Status (0x417): the tab prefix names it. A bare 'status' on this
+                    // handler is the cable test window's 0x44C, the link state /interface/ethernet/monitor reports as `status`.
+                    both: Ci(("auto-negotiation", "autoneg"),
                              ("loop-protect-send-interval", "send-interval"),
                              ("loop-protect-disable-time", "disable-time")),
                     jgToApiOnly: Ci(("auto-negotiation", "auto-negotiation-status")),
@@ -769,7 +771,7 @@ namespace tik4net.Winbox
                     notReportedNames: GenericInterfaceCounters.Concat(new[]
                     {
                         "caps", "link", "answer-time", "actual-mtu", "last-link-down-time", "last-link-up-time",
-                        "rate", "full-duplex", "auto-negotiation-status", "supported", "sfp", "pon", "tx-too-short",
+                        "status", "rate", "full-duplex", "auto-negotiation-status", "supported", "sfp", "pon", "tx-too-short",
                     })),
 
                 // /ip/arp and /ip/neighbor: WinBox's 'IP Address' is the API's `address`. On /ip/neighbor
