@@ -46,7 +46,7 @@ namespace tik4net.unittests.Objects
             {
                 [typeof(TikLinkReadOnlyList<>)] = new[] { "LoadAll", "LoadById", "LoadByName", "LoadList", "LoadSingle", "LoadSingleOrDefault" },
                 [typeof(TikLinkDeletableList<>)] = new[] { "Delete", "DeleteById" },
-                [typeof(TikLinkList<>)] = new[] { "CreateMerge", "Save", "SaveListDifferences" },
+                [typeof(TikLinkList<>)] = new[] { "CreateMerge", "LoadOrCreate", "Save", "SaveListDifferences" },
                 [typeof(TikLinkOrderedList<>)] = new[] { "Move", "MoveToEnd" },
                 [typeof(TikLinkSettableList<>)] = new[] { "Save" },
                 [typeof(TikLinkReadOnlySingleton<>)] = new[] { "LoadSingle" },

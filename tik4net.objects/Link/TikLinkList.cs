@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
+using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using tik4net.Objects;
@@ -50,6 +51,34 @@ namespace tik4net.Link
         public Task SaveAsync(TEntity entity, IEnumerable<string>? usedFieldsFilter = null, TikSaveMode saveMode = TikSaveMode.Default,
             CancellationToken cancellationToken = default(CancellationToken))
             => InnerConnection.SaveAsync(entity, usedFieldsFilter, saveMode, cancellationToken);
+
+        /// <summary>
+        /// Loads the row <paramref name="filter"/> selects; when there is none, adds the row <paramref name="create"/> builds.
+        /// <b>Not atomic</b>: a load and then a save, so another client can add the same row between the two;
+        /// <see cref="TikConnectionExtensions.LoadOrCreate{TEntity}"/>.
+        /// </summary>
+        /// <param name="filter">The row to look for, as comparisons of the row's fields with values.</param>
+        /// <param name="create">Builds the row to add. Called only when no row matched.</param>
+        /// <returns>The row found, unchanged; or the row added, with its new <c>.id</c>.</returns>
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        public TEntity LoadOrCreate(Expression<Func<TEntity, bool>> filter, Func<TEntity> create)
+            => InnerConnection.LoadOrCreate(filter, create);
+
+        /// <summary>
+        /// Loads the row <paramref name="filter"/> selects; when there is none, adds the row <paramref name="create"/> builds.
+        /// <b>Not atomic</b>: a load and then a save, so another client can add the same row between the two;
+        /// <see cref="TikConnectionAsyncExtensions.LoadOrCreateAsync{TEntity}"/>.
+        /// </summary>
+        /// <param name="filter">The row to look for, as comparisons of the row's fields with values.</param>
+        /// <param name="create">Builds the row to add. Called only when no row matched.</param>
+        /// <param name="cancellationToken">Cancels the commands. When it fires during the add, the row may have been added.</param>
+        /// <returns>The row found, unchanged; or the row added, with its new <c>.id</c>.</returns>
+        [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
+        [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
+        public Task<TEntity> LoadOrCreateAsync(Expression<Func<TEntity, bool>> filter, Func<TEntity> create,
+            CancellationToken cancellationToken = default(CancellationToken))
+            => InnerConnection.LoadOrCreateAsync(filter, create, cancellationToken);
 
         /// <summary>
         /// Writes the difference between two states of the menu's rows: adds, updates and removes;

@@ -36,6 +36,7 @@ namespace tik4net.unittests.Objects
         [DataRow("LoadSingleOrDefault")]
         [DataRow("LoadById")]
         [DataRow("LoadByName")]
+        [DataRow("LoadOrCreate")]
         [DataRow("Save")]
         [DataRow("Delete")]
         [DataRow("DeleteById")]
@@ -54,6 +55,7 @@ namespace tik4net.unittests.Objects
                 "LoadSingleOrDefault" => () => connection.LoadSingleOrDefault<GuardRow>(),
                 "LoadById" => () => connection.LoadById<GuardRow>("*1"),
                 "LoadByName" => () => connection.LoadByName<GuardRow>("a"),
+                "LoadOrCreate" => () => connection.LoadOrCreate<GuardRow>(x => x.Name == "a", () => Row(null, "a")),
                 "Save" => () => connection.Save(Row(null, "a")),
                 "Delete" => () => connection.Delete(Row("*1", "a")),
                 "DeleteById" => () => connection.DeleteById<GuardRow>("*1"),

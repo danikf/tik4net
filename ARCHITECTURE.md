@@ -644,6 +644,9 @@ operator or conversion (`==` → `Equals`, `implicit` from `string` → `Parse`)
   thread, a token that stops the load, a `Task` that ends with it. Their 3.x names (`LoadAsync` / `LoadListenAsync`)
   and 4.x names (`LoadWithCallback` / `LoadListenWithCallback`) are `[Obsolete(error: true)]` redirects
   (`TikCallbackLoadObsoleteExtensions`).
+- Create if missing: `LoadOrCreate(filter, create)` and its async twin are `LoadSingleOrDefault` and then `Save`, two
+  commands and no transaction. A collision with another client is the router's refusal or a second row; nothing is caught
+  or retried. A menu without `add` and a `create` that returns a row with an `.id` are refused.
 - Write: `Save<T>`, `Delete<T>`, `DeleteAll<T>`, `Move<T>`, `MoveToEnd<T>`
 - Bulk: `SaveListDifferences<T>` and `CreateMerge<T>` (`TikListMerge`) — two shapes of "make the router
   match this list", and which one fits is decided by **whether you are holding the router's own rows**:

@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Text;
 using System.Threading;
 using tik4net.Objects.Tracking;
@@ -137,6 +138,70 @@ namespace tik4net.Objects
             if (update.SetCommand != null)
                 update.SetCommand.ExecuteNonQuery();
             TikChangeTracker.For(connection).ResetSnapshot(entity, metadata);
+        }
+
+        /// <summary>
+        /// Loads the row <paramref name="filter"/> selects; when there is none, adds the row <paramref name="create"/> builds.
+        /// <para>
+        /// <b>Not a transaction, and not atomic.</b> It is a load followed by a save, two separate commands: another client
+        /// can add the same row between them. Where the router keeps the row unique, the add is then refused with
+        /// <see cref="TikAlreadyHaveSuchItemException"/>; where it does not, there are <b>two rows</b>. Nothing is caught,
+        /// retried or undone.
+        /// </para>
+        /// </summary>
+        /// <typeparam name="TEntity">Entity type.</typeparam>
+        /// <param name="connection">Tik connection used to load and save.</param>
+        /// <param name="filter">The row to look for, as comparisons of the row's fields with values.</param>
+        /// <param name="create">Builds the row to add. Called only when no row matched.</param>
+        /// <returns>The row found, as loaded; or the row <paramref name="create"/> built, with its new <c>.id</c> and the
+        /// fields it was given (the values the router filled in are not read back).</returns>
+        /// <remarks>
+        /// <para>A row that is found is returned as it is: its other fields are neither compared nor updated.</para>
+        /// <para>The filter compares with what the router prints. When the router stores a value in another form than the one
+        /// added (<c>10.0.0.1</c> as <c>10.0.0.1/32</c>), a filter on the added form never matches and every call tries to
+        /// add again.</para>
+        /// <para>What a filter may say: <see cref="LoadList{TEntity}(ITikConnection, Expression{Func{TEntity, bool}})"/>.</para>
+        /// </remarks>
+        /// <exception cref="ArgumentNullException"><paramref name="connection"/>, <paramref name="filter"/> or
+        /// <paramref name="create"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">A part of <paramref name="filter"/> has no query form on the router; nothing was sent.</exception>
+        /// <exception cref="InvalidOperationException">The entity's menu has no <c>add</c>; nothing was sent. Or
+        /// <paramref name="create"/> returned <c>null</c> or a row that already has an <c>.id</c>; nothing was added.</exception>
+        /// <exception cref="TikCommandAmbiguousResultException">More than one row matches the filter; nothing was added.</exception>
+        /// <exception cref="TikAlreadyHaveSuchItemException">The router refused the add: it holds a row that collides with the new one.</exception>
+        /// <exception cref="TikAddIdNotReadException">The row was added and its <c>.id</c> did not come back.</exception>
+        public static TEntity LoadOrCreate<TEntity>(this ITikConnection connection, Expression<Func<TEntity, bool>> filter,
+            Func<TEntity> create)
+            where TEntity : new()
+        {
+            Guard.ArgumentNotNull(connection, nameof(connection));
+            Guard.ArgumentNotNull(create, nameof(create));
+            var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
+            var query = TikFilterTranslator.Translate(connection, filter);
+            EnsureSupported(metadata, TikEntityOperations.Add);
+
+            var found = LoadSingleOrDefaultInternal<TEntity>(connection, query);
+            if (found != null)
+                return found;
+
+            var row = BuildMissingRow(metadata, create);
+            SaveInternal(connection, row, null, TikSaveMode.Default);
+            return row;
+        }
+
+        /// <summary>
+        /// The row <c>LoadOrCreate</c> adds. One with an <c>.id</c> is refused: <c>Save</c> would update some other row with it.
+        /// </summary>
+        internal static TEntity BuildMissingRow<TEntity>(TikEntityMetadata metadata, Func<TEntity> create)
+        {
+            var row = create();
+            if (row == null)
+                throw new InvalidOperationException("LoadOrCreate: the create function returned null.");
+            if (!IsCreate(metadata, ResolveSaveId(row, metadata)))
+                throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture,
+                    "LoadOrCreate: the create function returned a row of '{0}' that already has an '{1}'. Return a new row.",
+                    metadata.EntityPath, TikSpecialProperties.Id));
+            return row;
         }
 
         // ── Save, split into the parts that decide and the parts that talk ─────────────────────────
