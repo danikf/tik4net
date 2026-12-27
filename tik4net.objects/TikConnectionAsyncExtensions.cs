@@ -377,6 +377,8 @@ namespace tik4net.Objects
         /// <param name="name">Entity name.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>The loaded entity.</returns>
+        /// <remarks>For a row that may not exist, <c>LoadSingleOrDefaultAsync(x =&gt; x.Name == name)</c> returns <c>null</c>
+        /// instead of throwing: <see cref="LoadSingleOrDefaultAsync{TEntity}(ITikConnection, Expression{Func{TEntity, bool}}, CancellationToken)"/>.</remarks>
         /// <exception cref="TikNoSuchItemException">No entity with that name.</exception>
         public static async Task<TEntity> LoadByNameAsync<TEntity>(this ITikConnection connection, string name,
             CancellationToken cancellationToken = default(CancellationToken))

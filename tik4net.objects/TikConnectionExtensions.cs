@@ -199,6 +199,8 @@ namespace tik4net.Objects
         /// <param name="connection">Tik connection used to load.</param>
         /// <param name="name">Entity name.</param>
         /// <returns>The loaded entity.</returns>
+        /// <remarks>For a row that may not exist, <c>LoadSingleOrDefault(x =&gt; x.Name == name)</c> returns <c>null</c>
+        /// instead of throwing: <see cref="LoadSingleOrDefault{TEntity}(ITikConnection, Expression{Func{TEntity, bool}})"/>.</remarks>
         /// <inheritdoc cref="LoadSingle{TEntity}(ITikConnection, ITikCommandParameter[])" path="/exception"/>
         public static TEntity LoadByName<TEntity>(this ITikConnection connection, string name)
             where TEntity : new()

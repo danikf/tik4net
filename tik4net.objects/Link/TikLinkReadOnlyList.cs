@@ -173,7 +173,8 @@ namespace tik4net.Link
 
         /// <summary>
         /// The row with this <c>name</c>; <see cref="TikConnectionExtensions.LoadByName{TEntity}"/>. An entity without a
-        /// <c>name</c> field is refused at run time, as by the mapper.
+        /// <c>name</c> field is refused at run time, as by the mapper. For a row that may not exist, use
+        /// <see cref="LoadSingleOrDefault(Expression{Func{TEntity, bool}})"/>.
         /// </summary>
         /// <param name="name">The row's <c>name</c>.</param>
         [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
@@ -181,7 +182,10 @@ namespace tik4net.Link
         public TEntity LoadByName(string name)
             => InnerConnection.LoadByName<TEntity>(name);
 
-        /// <summary>The row with this <c>name</c>; <see cref="TikConnectionAsyncExtensions.LoadByNameAsync{TEntity}"/>.</summary>
+        /// <summary>
+        /// The row with this <c>name</c>; <see cref="TikConnectionAsyncExtensions.LoadByNameAsync{TEntity}"/>. For a row that
+        /// may not exist, use <see cref="LoadSingleOrDefaultAsync(Expression{Func{TEntity, bool}}, CancellationToken)"/>.
+        /// </summary>
         /// <param name="name">The row's <c>name</c>.</param>
         /// <param name="cancellationToken">Cancels the read.</param>
         [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
