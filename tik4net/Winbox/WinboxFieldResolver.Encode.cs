@@ -123,6 +123,8 @@ namespace tik4net.Winbox
 
             var paired = EncodePairedHalves(apiName, value, resolveRef, allowReadOnly, resolveRefTable);
             if (paired != null) return paired;
+            var addrPort = EncodeAddrPort(apiName, value, resolveRef, allowReadOnly, resolveRefTable);
+            if (addrPort != null) return addrPort;
 
             int key = ResolveKey(apiName);
             var result = new List<byte[]>();
@@ -271,6 +273,21 @@ namespace tik4net.Winbox
                 return paired;
             }
             return null;
+        }
+
+        // "address:port" of a FieldAliasSet.AddrPortPairs field, each half by the encoder of its own box. Null for any other
+        // field, and for a value that names no port: the router then keeps the port it has, as over the API.
+        private List<byte[]>? EncodeAddrPort(string apiName, string value, Func<WinboxHandler, string, int?>? resolveRef,
+            bool allowReadOnly, Func<WinboxHandler, IReadOnlyDictionary<int, string>?>? resolveRefTable)
+        {
+            var aliasSet = Aliases;
+            if (aliasSet?.AddrPortPairs == null || string.IsNullOrEmpty(value) || !JoinsAddrPort(aliasSet)
+                || !aliasSet.AddrPortPairs.TryGetValue(AliasToJg(apiName), out string? portName)) return null;
+            int colon = value.IndexOf(':');
+            if (colon <= 0 || colon != value.LastIndexOf(':')) return null;
+            var halves = EncodeField(apiName, value.Substring(0, colon), resolveRef, allowReadOnly, resolveRefTable);
+            halves.AddRange(EncodeField(portName, value.Substring(colon + 1), resolveRef, allowReadOnly, resolveRefTable));
+            return halves;
         }
 
         private void ThrowIfReadOnly(WinboxJgField? jg, string apiName, bool allowReadOnly)

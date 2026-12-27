@@ -41,6 +41,13 @@ namespace tik4net.Winbox
             public readonly IReadOnlyDictionary<string, string>? AddrPortPairs;
 
             /// <summary>
+            /// The newest RouterOS version whose API joins <see cref="AddrPortPairs"/>; a later one prints the port as a field
+            /// of its own (an SSTP client: 6.49.21 <c>connect-to=192.0.2.1:443</c>, 7.21.5 <c>connect-to</c> and <c>port</c>).
+            /// <c>null</c> joins them on every version. With no version known the two stay apart.
+            /// </summary>
+            public readonly Version? AddrPortPairsThrough;
+
+            /// <summary>
             /// API bool field → (the decoded field it is derived from, the value that means <c>true</c>).
             /// For the case where the API reports a BOOL and WinBox reports the same wire field as an
             /// enum with more members than the API distinguishes.
@@ -223,6 +230,7 @@ namespace tik4net.Winbox
             /// <param name="keyUiType">See <see cref="KeyUiType"/>.</param>
             /// <param name="alsoKnownAs">See <see cref="AlsoKnownAs"/>.</param>
             /// <param name="addrPortPairs">See <see cref="AddrPortPairs"/>.</param>
+            /// <param name="addrPortPairsThrough">See <see cref="AddrPortPairsThrough"/>.</param>
             /// <param name="derivedBools">See <see cref="DerivedBools"/>.</param>
             /// <param name="syntheticFields">See <see cref="SyntheticFields"/>.</param>
             /// <param name="pairedFields">See <see cref="PairedFields"/>.</param>
@@ -261,7 +269,7 @@ namespace tik4net.Winbox
                 IReadOnlyDictionary<string, Tuple<string, string, string>>? setByAction = null,
                 IReadOnlyList<VersionedOmission>? omittedThrough = null, int extraReadFlags = 0,
                 IReadOnlyDictionary<string, IReadOnlyDictionary<long, string>>? valueWords = null,
-                IReadOnlyList<int>? preferredKeys = null)
+                IReadOnlyList<int>? preferredKeys = null, Version? addrPortPairsThrough = null)
             {
                 var apiToJg = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 var jgToApi = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -276,6 +284,7 @@ namespace tik4net.Winbox
                 KeyToApi = keyToApi ?? new Dictionary<int, string>();
                 KeyUiType = keyUiType ?? new Dictionary<int, string>();
                 AddrPortPairs = addrPortPairs;
+                AddrPortPairsThrough = addrPortPairsThrough;
                 PairedFields = pairedFields;
                 DerivedBools = derivedBools;
                 SyntheticFields = syntheticFields;
@@ -503,6 +512,9 @@ namespace tik4net.Winbox
             notReportedKeys: new[] { WinboxM2Protocol.RecordKey.Id, 0x10 },
             notReportedNames: new[] { "dont-fragment" },
             preferredKeys: new[] { 0x8 });
+
+        // The PPP base window's 'Hw. Crypto' flag, on a row of any PPP client.
+        private const int PppHwCryptoKey = 0xB000B;
 
         /// <summary>
         /// The generic Interface window's fields that an interface subtype's API menu does not print.
@@ -1962,9 +1974,29 @@ namespace tik4net.Winbox
                     valueWords: Words(("max-mtu", 0, "auto"), ("max-mru", 0, "auto"), ("keepalive-timeout", 0, "disabled")),
                     notReportedNames: GenericInterfaceCounters),
                 // By path, not RouterOS-wide: a hotspot's keepalive-timeout at 0 is `none`.
-                ["/interface/l2tp-client"] = new FieldAliasSet(valueWords: Words(("keepalive-timeout", 0, "disabled"))),
-                ["/interface/pptp-client"] = new FieldAliasSet(valueWords: Words(("keepalive-timeout", 0, "disabled"))),
-                ["/interface/sstp-client"] = new FieldAliasSet(valueWords: Words(("keepalive-timeout", 0, "disabled"))),
+                // src-address is left out while unset, and a circuit id cannot be empty on an L2TPv3 client, where alone it is printed.
+                ["/interface/l2tp-client"] = new FieldAliasSet(both: Ci(("l2tp-proto-version", "l2tp-protocol-version")),
+                    shownOnlyWith: Ci(("default-route-distance", "add-default-route")),
+                    omittedWhen: Ci(("src-address", "0.0.0.0"), ("l2tpv3-circuit-id", "")),
+                    valueWords: Words(("keepalive-timeout", 0, "disabled")), notReportedNames: GenericInterfaceCounters),
+                ["/interface/pptp-client"] = new FieldAliasSet(
+                    shownOnlyWith: Ci(("default-route-distance", "add-default-route")),
+                    valueWords: Words(("keepalive-timeout", 0, "disabled")), notReportedNames: GenericInterfaceCounters),
+                // No window field for Max MRU: 0xE moved with the API's max-mru on 7.25.3, 7.21.5 and 6.49.21. hw-crypto is the
+                // PPP base window's 'Hw. Crypto' flag, which the API prints on an SSTP and an OVPN client only, and never takes.
+                ["/interface/sstp-client"] = new FieldAliasSet(both: Ci(("authentication", "allow"), ("http-proxy", "proxy")),
+                    keyToApi: new Dictionary<int, string> { [PppHwCryptoKey] = "hw-crypto" },
+                    syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["max-mru"] = new WinboxJgField("max-mru", 0xE, M2Type.U32, false, uiType: "number"),
+                    },
+                    addrPortPairs: Ci(("connect-to", "port"), ("proxy", "proxy-port")), addrPortPairsThrough: new Version(6, 49, 21),
+                    shownOnlyWith: Ci(("default-route-distance", "add-default-route")),
+                    valueWords: Words(("keepalive-timeout", 0, "disabled")), notReportedNames: GenericInterfaceCounters),
+                ["/interface/ovpn-client"] = new FieldAliasSet(
+                    both: Ci(("route-nopull", "dont-add-pushed-routes-(route-nopull)")),
+                    keyToApi: new Dictionary<int, string> { [PppHwCryptoKey] = "hw-crypto" },
+                    valueWords: Words(("tls-version", 2, "only-1.2")), notReportedNames: GenericInterfaceCounters),
                 ["/interface/pppoe-server/server"] = new FieldAliasSet(valueWords: Words(("keepalive-timeout", 0, "disabled"))),
                 // Its monitor reads the same row: the session's fields are the PPP base window's (0xB0002 up) and the 'Active' ones,
                 // while the window's own 'AC Name' and 'Service' are the configured values, which the API's monitor never prints.

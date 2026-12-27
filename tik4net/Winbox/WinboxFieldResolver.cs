@@ -492,6 +492,7 @@ namespace tik4net.Winbox
                 alsoKnownAs: Merge(child.AlsoKnownAs, parent.AlsoKnownAs, ci),
                 keyUiType: Merge(child.KeyUiType, parent.KeyUiType, null),
                 addrPortPairs: Merge(child.AddrPortPairs, parent.AddrPortPairs, ci),
+                addrPortPairsThrough: child.AddrPortPairsThrough ?? parent.AddrPortPairsThrough,
                 derivedBools: Merge(child.DerivedBools, parent.DerivedBools, ci),
                 syntheticFields: null,
                 pairedFields: Merge(child.PairedFields, parent.PairedFields, ci),
@@ -956,7 +957,7 @@ namespace tik4net.Winbox
 
         private void ApplyAddrPortPairs(Dictionary<int, WinboxJgField> map, FieldAliasSet? aliasSet)
         {
-            if (aliasSet?.AddrPortPairs == null) return;
+            if (aliasSet?.AddrPortPairs == null || !JoinsAddrPort(aliasSet)) return;
             var jg = JgFields;
             if (jg == null) return;
             foreach (var pair in aliasSet.AddrPortPairs)
@@ -965,8 +966,19 @@ namespace tik4net.Winbox
                     continue;
                 map[addr.Key] = new WinboxJgField(addr.ApiName, addr.Key, addr.WireType, addr.ReadOnly,
                     uiType: AddrPortUiType, maskKey: port.Key);
+                // A union's other forms carry the same port: an SSTP client's host name is at s13, its address at u1.
+                foreach (var form in addr.ExtraRegistrations ?? Enumerable.Empty<WinboxJgField>())
+                    if (map.TryGetValue(form.Key, out var typed) && typed.WireType == form.WireType
+                        && form.WireType is M2Type.U32 or M2Type.String)
+                        map[form.Key] = new WinboxJgField(addr.ApiName, form.Key, form.WireType, addr.ReadOnly,
+                            uiType: AddrPortUiType, maskKey: port.Key);
             }
         }
+
+        // FieldAliasSet.AddrPortPairsThrough: whether this router's API prints the address and the port as one field.
+        private bool JoinsAddrPort(FieldAliasSet aliasSet)
+            => aliasSet.AddrPortPairsThrough == null
+               || (_routerVersion != null && _routerVersion <= aliasSet.AddrPortPairsThrough);
 
         /// <summary>
         /// The upload half's key → the composite API name, for every paired field of this path.

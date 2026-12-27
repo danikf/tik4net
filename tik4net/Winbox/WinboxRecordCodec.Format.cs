@@ -302,8 +302,8 @@ namespace tik4net.Winbox
         private string FormatAddrPort(WinboxJgField jf, object value, M2Record rec)
         {
             // Two WinBox boxes, one API field (see WinboxFieldResolver.AddrPortUiType). The port
-            // rides on MaskKey and is consumed in DecodeRecord, so it appears only here.
-            string addr = WinboxValueFormat.IpFromU32(value);
+            // rides on MaskKey and is consumed in DecodeRecord, so it appears only here. A host name arrives as text.
+            string addr = value as string ?? WinboxValueFormat.IpFromU32(value);
             long port = jf.MaskKey != 0 && rec.TryGetValue(jf.MaskKey, out var pt)
                         && WinboxValueFormat.TryToInt64(pt.Value, out long p) ? p : 0;
             return addr + ":" + port.ToString(CultureInfo.InvariantCulture);

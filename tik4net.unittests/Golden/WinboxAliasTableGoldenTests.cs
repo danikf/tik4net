@@ -68,6 +68,7 @@ namespace tik4net.unittests.Golden
                 case M2Type m2: return "'" + M2Types.JgName(m2) + "'";   // the catalog's spelling, as the pin has it
                 case WinboxHandler h: return h.ToString();                 // "[20,0]", as the int[] path rendered
                 case Enum e: return e.ToString();
+                case Version version: return version.ToString();            // not IFormattable on .NET Framework
                 case IFormattable f: return f.ToString(null, CultureInfo.InvariantCulture);
                 case IDictionary d:
                 {
