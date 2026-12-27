@@ -80,7 +80,7 @@ namespace tik4net.Objects
         /// Loads the row <paramref name="filter"/> selects; when there is none, adds the row <paramref name="create"/> builds.
         /// Async counterpart of
         /// <see cref="TikConnectionExtensions.LoadOrCreate{TEntity}(ITikConnection, Expression{Func{TEntity, bool}}, Func{TEntity})"/>,
-        /// with the same rules.
+        /// with the same rules, and the same way to know whether the row was found or added.
         /// <para>
         /// <b>Not a transaction, and not atomic.</b> It is a load followed by a save, two separate commands: another client
         /// can add the same row between them. Where the router keeps the row unique, the add is then refused with

@@ -159,7 +159,11 @@ namespace tik4net.Objects
         /// <para>A row that is found is returned as it is: its other fields are neither compared nor updated.</para>
         /// <para>The filter compares with what the router prints. When the router stores a value in another form than the one
         /// added (<c>10.0.0.1</c> as <c>10.0.0.1/32</c>), a filter on the added form never matches and every call tries to
-        /// add again.</para>
+        /// add again. Text is compared with its case: a filter on <c>DEFAULT-BIG</c> does not find <c>default-big</c>, and the
+        /// row is added.</para>
+        /// <para>To know whether the row was found or added, set a variable in <paramref name="create"/>:
+        /// <c>() => { created = true; return new QueueType { … }; }</c>. It runs before the add, so read the variable after the
+        /// call: an add the router refuses throws.</para>
         /// <para>What a filter may say: <see cref="LoadList{TEntity}(ITikConnection, Expression{Func{TEntity, bool}})"/>.</para>
         /// </remarks>
         /// <exception cref="ArgumentNullException"><paramref name="connection"/>, <paramref name="filter"/> or

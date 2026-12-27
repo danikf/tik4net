@@ -33,6 +33,29 @@ namespace tik4net.integrationtests
         }
 
         [TestMethod]
+        public void TheFilterIsCaseSensitive_SoTheOtherCaseIsAddedAsARowOfItsOwn()
+        {
+            string list = "tik4net-lc-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            string upper = list.ToUpperInvariant();
+            var first = Connection.LoadOrCreate<FirewallAddressList>(x => x.List == list,
+                () => new FirewallAddressList { List = list, Address = "192.0.2.23", Disabled = true });
+            TrackForCleanup(first);
+
+            bool created = false;
+            var second = Connection.LoadOrCreate<FirewallAddressList>(x => x.List == upper, () =>
+            {
+                created = true;
+                return new FirewallAddressList { List = upper, Address = "192.0.2.23", Disabled = true };
+            });
+            TrackForCleanup(second);
+
+            Assert.IsTrue(created, "the filter ignored the case");
+            Assert.AreNotEqual(first.Id, second.Id);
+            Assert.AreEqual(first.Id, Connection.LoadList<FirewallAddressList>(x => x.List == list).Single().Id);
+            Assert.AreEqual(second.Id, Connection.LoadList<FirewallAddressList>(x => x.List == upper).Single().Id);
+        }
+
+        [TestMethod]
         public async Task TheSecondAsyncCallFindsTheRowOfTheFirst()
         {
             string list = "tik4net-lc-" + Guid.NewGuid().ToString("N").Substring(0, 8);
