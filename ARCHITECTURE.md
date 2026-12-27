@@ -638,8 +638,8 @@ operator or conversion (`==` → `Equals`, `implicit` from `string` → `Parse`)
   `Expression<Func<T, object?>>` selectors, which `TikFieldSelection` turns into a `.proplist` with `.id` **last**: RouterOS 6
   stops the list at the first name it does not know, so a row without its `.id` means a cut list, and the load reads the
   rows again whole and trims them. An entity without `.id` is always read whole. TIK006 mirrors the refusal of a selector
-  that is not a mapped property. The overloads without a token have `OverloadResolutionPriority(-1)`, so a literal `default`
-  stays the token.
+  that is not a mapped property. An async twin comes with and without the token, which stands before the fields, so a caller
+  writes it only to pass one; the price is that a literal `default` alone is ambiguous (CS0121).
 - Monitor: `LoadWithCallbackAsync<T>`, `LoadListenWithCallbackAsync<T>` (`Listen`-gated): a callback on a background
   thread, a token that stops the load, a `Task` that ends with it. Their 3.x names (`LoadAsync` / `LoadListenAsync`)
   and 4.x names (`LoadWithCallback` / `LoadListenWithCallback`) are `[Obsolete(error: true)]` redirects

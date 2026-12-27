@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.Linq.Expressions;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using tik4net.Helpers;
@@ -64,7 +63,6 @@ namespace tik4net.Link
         /// <param name="fields">The fields to load, each a property of the entity; none loads the whole row.</param>
         [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
         [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
-        [OverloadResolutionPriority(-1)]   // a literal `default` argument is the cancellation token
         public Task<IList<TEntity>> LoadAllAsync(params Expression<Func<TEntity, object?>>[] fields)
             => InnerConnection.LoadAllAsync(fields);
 
@@ -130,7 +128,6 @@ namespace tik4net.Link
         /// <param name="fields">The fields to load, each a property of the entity; none loads the whole row.</param>
         [RequiresUnreferencedCode(TikTrimming.MapperMessage)]
         [RequiresDynamicCode(TikTrimming.DynamicCodeMessage)]
-        [OverloadResolutionPriority(-1)]   // a literal `default` argument is the cancellation token
         public Task<IList<TEntity>> LoadListAsync(Expression<Func<TEntity, bool>> filter, params Expression<Func<TEntity, object?>>[] fields)
             => InnerConnection.LoadListAsync(filter, fields);
 

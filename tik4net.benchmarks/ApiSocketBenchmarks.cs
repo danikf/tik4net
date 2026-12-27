@@ -48,6 +48,6 @@ namespace tik4net.Benchmarks
 
         [Benchmark(Description = "API LoadAllAsync<FirewallFilter>")]
         public async Task<int> LoadAllAsync()
-            => (await _connection.LoadAllAsync<FirewallFilter>(default)).Count();
+            => (await _connection.LoadAllAsync<FirewallFilter>()).Count();
     }
 }

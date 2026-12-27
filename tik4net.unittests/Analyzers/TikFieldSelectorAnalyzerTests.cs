@@ -47,6 +47,7 @@ static class Snippet
         [DataRow("x.Name.IsPresent", true)]
         [DataRow("x", true)]
         [DataRow("x.ToString()", true)]
+        [DataRow("new[] { 1 }.Select(y => y + 1)", true)]
         [DataRow("other.Name", true)]
         [DataRow("\"name\"", true)]
         [DataRow("x.Unmapped", true)]
@@ -66,16 +67,16 @@ static class Snippet
         [DataRow("node.LoadAll(x => x.Name.Value);")]
         [DataRow("node.LoadList(x => x.Name == \"a\", x => x.Name.Value);")]
         [DataRow("node.LoadListAsync(x => x.Name == \"a\", ct, x => x.Name.Value);")]
+        [DataRow("connection.LoadAllAsync<" + Item + ">(fields: [x => x.Name.Value], cancellationToken: ct);")]
         [DataRow("connection.LoadAll(new Expression<Func<" + Item + ", object?>>[] { x => x.Name.Value });")]
         public void EveryLoadOfChosenFields_IsChecked(string statement)
             => Assert.AreEqual(1, Analyze(statement).Length, statement);
 
-        // The token overloads take a literal `default` still: what compiled before the fields came must compile.
         [DataTestMethod]
-        [DataRow("connection.LoadAllAsync<" + Item + ">(default);")]
-        [DataRow("connection.LoadListAsync<" + Item + ">(x => x.Name == \"a\", default);")]
-        [DataRow("node.LoadAllAsync(default);")]
-        [DataRow("node.LoadListAsync(x => x.Name == \"a\", default);")]
+        [DataRow("connection.LoadAllAsync<" + Item + ">(ct);")]
+        [DataRow("connection.LoadListAsync<" + Item + ">(x => x.Name == \"a\", ct);")]
+        [DataRow("node.LoadAllAsync(ct);")]
+        [DataRow("node.LoadListAsync(x => x.Name == \"a\", ct);")]
         [DataRow("connection.LoadAll<" + Item + ">().Select(x => x.Name.Value).ToList();")]
         public void ALoadWithoutChosenFields_CompilesAndIsSilent(string statement)
             => Assert.AreEqual(0, Analyze(statement).Length, statement);

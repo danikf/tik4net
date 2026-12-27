@@ -255,14 +255,25 @@ namespace tik4net.unittests.Objects
             CollectionAssert.AreEqual(Enumerable.Repeat(list, 5).ToArray(), Sent(fake));
         }
 
-        // Compiles on both legs only while a literal `default` is the token: OverloadResolutionPriority on the overloads without one.
         [TestMethod]
-        public void ALiteralDefault_IsTheToken()
+        public void TheFieldsAsAList_TakeTheTokenAfterThem()
         {
             var fake = Fake();
             var node = new TikLinkReadOnlyList<Item>(fake);
-            Task.WaitAll(fake.LoadAllAsync<Item>(default), node.LoadAllAsync(default),
-                fake.LoadListAsync<Item>(x => x.Name == "a", default), node.LoadListAsync(x => x.Name == "a", default));
+            var ct = CancellationToken.None;
+            Task.WaitAll(fake.LoadAllAsync<Item>(fields: [x => x.Name, x => x.Mtu], cancellationToken: ct),
+                node.LoadAllAsync(fields: [x => x.Name, x => x.Mtu], cancellationToken: ct));
+            CollectionAssert.AreEqual(Enumerable.Repeat("/test/item/print =.proplist=name,mtu,.id", 2).ToArray(), Sent(fake));
+        }
+
+        [TestMethod]
+        public void ATokenAlone_LoadsTheWholeRow()
+        {
+            var fake = Fake();
+            var node = new TikLinkReadOnlyList<Item>(fake);
+            var ct = CancellationToken.None;
+            Task.WaitAll(fake.LoadAllAsync<Item>(), fake.LoadAllAsync<Item>(ct), node.LoadAllAsync(cancellationToken: default),
+                fake.LoadListAsync<Item>(x => x.Name == "a"), node.LoadListAsync(x => x.Name == "a", ct));
             Assert.IsFalse(Sent(fake).Any(c => c.Contains(".proplist")));
         }
 

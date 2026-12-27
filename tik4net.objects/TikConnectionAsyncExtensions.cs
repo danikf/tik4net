@@ -3,7 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using tik4net.Objects.Tracking;
@@ -83,7 +82,6 @@ namespace tik4net.Objects
         /// <returns>List (or empty list) of loaded entities.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="fields"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">One of <paramref name="fields"/> is not a mapped property of the entity; nothing was sent.</exception>
-        [OverloadResolutionPriority(-1)]   // a literal `default` argument is the cancellation token
         public static Task<IList<TEntity>> LoadAllAsync<TEntity>(this ITikConnection connection,
             params Expression<Func<TEntity, object?>>[] fields)
             where TEntity : new()
@@ -284,7 +282,6 @@ namespace tik4net.Objects
         /// <paramref name="fields"/> is <c>null</c>.</exception>
         /// <exception cref="ArgumentException">A part of <paramref name="filter"/> has no query form on the router, or one of
         /// <paramref name="fields"/> is not a mapped property of the entity; nothing was sent.</exception>
-        [OverloadResolutionPriority(-1)]   // a literal `default` argument is the cancellation token
         public static Task<IList<TEntity>> LoadListAsync<TEntity>(this ITikConnection connection,
             Expression<Func<TEntity, bool>> filter, params Expression<Func<TEntity, object?>>[] fields)
             where TEntity : new()

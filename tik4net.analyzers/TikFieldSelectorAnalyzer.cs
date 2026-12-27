@@ -67,13 +67,13 @@ namespace tik4net.Analyzers
             foreach (var argument in invocation.Arguments)
             {
                 if (argument.Parameter?.Name != "fields" || !(argument.Parameter.Type is IArrayTypeSymbol array)
-                    || !Same(array.ElementType.OriginalDefinition, expression)
-                    || !(argument.Value is IArrayCreationOperation creation) || creation.Initializer == null)
+                    || !Same(array.ElementType.OriginalDefinition, expression))
                     continue;
-                foreach (var element in creation.Initializer.ElementValues)
+                // The arguments of the params, an array, or a collection expression (which Roslyn 3.8 has no type for); a
+                // lambda inside another one belongs to what that one calls.
+                foreach (var lambda in argument.Value.DescendantsAndSelf().OfType<IAnonymousFunctionOperation>())
                 {
-                    var lambda = element.DescendantsAndSelf().OfType<IAnonymousFunctionOperation>().FirstOrDefault();
-                    if (lambda == null || lambda.Symbol.Parameters.Length != 1 || lambda.Body.Operations.Length != 1
+                    if (IsInsideLambda(lambda, argument) || lambda.Symbol.Parameters.Length != 1 || lambda.Body.Operations.Length != 1
                         || !(lambda.Body.Operations[0] is IReturnOperation ret) || ret.ReturnedValue == null)
                         continue;
                     var body = ret.ReturnedValue;
@@ -82,6 +82,14 @@ namespace tik4net.Analyzers
                         context.ReportDiagnostic(Diagnostic.Create(Rule, body.Syntax.GetLocation(), body.Syntax.ToString(), why));
                 }
             }
+        }
+
+        private static bool IsInsideLambda(IOperation lambda, IOperation argument)
+        {
+            for (var parent = lambda.Parent; parent != null && parent != argument; parent = parent.Parent)
+                if (parent is IAnonymousFunctionOperation)
+                    return true;
+            return false;
         }
 
         // Why the lambda's body names no field, or null when it does.
