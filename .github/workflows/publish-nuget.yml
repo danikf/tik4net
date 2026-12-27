@@ -137,6 +137,8 @@ jobs:
             - **Typed filters** — `LoadList<T>(x => x.List == "blocked" && x.Disabled == false)`, filtered on the router; the analyzer TIK005 warns about a condition the router cannot evaluate
             - **248 entities, 76 more** — IPv6, User Manager, BGP templates, sessions and VPN, 802.1X, MACsec, VRF, SMB, TFTP, Kid Control, the IPv6 tunnels, disks, SMS and MQTT brokers
             - **Commands with no entity** — `ExecuteScript(":put …")` returns a script's output; `RunScript`, `SaveBackup`, `Reboot`, `Shutdown`
+            - **Typed options and live monitors for commands** — `ToolPingOptions`, `ToolTracerouteOptions`, `ToolTorchOptions`, monitors to a callback, several interfaces in one call
+            - **Only some fields, create if not exists** — `LoadAll<T>(x => x.List, x => x.Address)`, `LoadOrCreate(filter, create)`
             - **Connection string builder** — a desktop app, attached below, and `TikConnectionStringBuilder` in the library
 
             ### Breaking changes (from 5.0)
@@ -146,6 +148,7 @@ jobs:
             - **The modern target is `net10.0`, not `net8.0`** — a `net8.0` or `net9.0` application gets the `netstandard2.0` build, without the `IAsyncEnumerable` streaming reads; `tik4net-mcp` needs the .NET 10 runtime
             - **`Ping`, `Traceroute`, `RomonPing` and `RomonDiscover` return `IList<T>`**; `Ping`'s parameter `cnt` is `count`
             - **`ToolTorch.SrcPort` and `DstPort` are `TikServicePort`**, not `string`
+            - **`IpsecProfile.Ppk` is an enum**, `IpsecProfile.PpkType`, not `bool`
             - **JSON on netstandard2.0**: a `TikField` is written as its value, as the net8.0 build of 5.0 wrote it
             - **REST refuses a ping or traceroute monitor without a count**
             - **A transport of your own overrides `CloseInternal` / `DisposeInternal`**, not `Close` / `Dispose`
