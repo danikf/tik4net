@@ -55,6 +55,10 @@ static class Snippet
         [DataRow("x.Kind.State == TikFieldState.Unparsed", "x.Kind.State == TikFieldState.Unparsed")]
         [DataRow("x.Mtu < none", null)]
         [DataRow("x.Mtu < null", "x.Mtu < null")]
+        [DataRow("x.Name > \"a\"", "x.Name > \"a\"")]
+        [DataRow("x.Mtu > 1 && x.Name <= \"a\"", "x.Name <= \"a\"")]
+        [DataRow("x.Kind > TypedFilterTests.Item.KindType.TypeA", "x.Kind > TypedFilterTests.Item.KindType.TypeA")]
+        [DataRow("x.Disabled < true", "x.Disabled < true")]
         [DataRow("x.Name == \"a\" ? true : false", "x.Name == \"a\" ? true : false")]
         public void AFilterPart_IsReported_ExactlyWhenTheTranslatorRefusesIt(string body, string? reported)
         {
@@ -83,6 +87,17 @@ static class Snippet
             RequireCoreClrReferenceSet();
             int expected = statement.StartsWith("Expression", StringComparison.Ordinal) ? 0 : 1;
             Assert.AreEqual(expected, Analyze(statement).Length, statement);
+        }
+
+        // The router does not filter the read, so the whole filter is reported, whatever it says.
+        [DataTestMethod]
+        [DataRow("connection.LoadSingle<tik4net.Objects.TikSystem.SystemResource>(x => x.Version == \"7\");", "x.Version == \"7\"")]
+        [DataRow("connection.LoadList<tik4net.Objects.TikSystem.SystemResource>(x => true);", "true")]
+        [DataRow("connection.LoadList<tik4net.Objects.Tool.ToolPing>(x => x.Host == \"a\");", "x.Host == \"a\"")]
+        public void AFilterOnASingletonOrACommand_IsReportedWhole(string statement, string reported)
+        {
+            RequireCoreClrReferenceSet();
+            Assert.AreEqual(reported, SpanText(Analyze(statement).Single()));
         }
 
         [TestMethod]

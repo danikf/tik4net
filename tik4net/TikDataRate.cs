@@ -42,7 +42,7 @@ namespace tik4net
     /// to send a word the library does not know.
     /// </para>
     /// </remarks>
-    public readonly struct TikDataRate : IEquatable<TikDataRate>
+    public readonly struct TikDataRate : IEquatable<TikDataRate>, IComparable<TikDataRate>, IComparable
     {
         private readonly TikValueOrToken<long> _core;
 
@@ -287,5 +287,31 @@ namespace tik4net
 
         /// <summary>Inequality operator — see <see cref="Equals(TikDataRate)"/>.</summary>
         public static bool operator !=(TikDataRate left, TikDataRate right) => !left.Equals(right);
+
+        /// <summary>
+        /// Orders by the rate. A <see cref="Token"/> is above every rate, as RouterOS orders it, and two tokens
+        /// compare by their text; the type's default, which holds neither, comes first.
+        /// </summary>
+        /// <param name="other">The value to compare with.</param>
+        public int CompareTo(TikDataRate other) => _core.CompareTo(other._core);
+
+        int IComparable.CompareTo(object? obj)
+        {
+            if (obj == null) return 1;
+            if (obj is TikDataRate other) return CompareTo(other);
+            throw new ArgumentException("Object is not a " + nameof(TikDataRate) + ".", nameof(obj));
+        }
+
+        /// <summary>Ordering operator — see <see cref="CompareTo(TikDataRate)"/>.</summary>
+        public static bool operator <(TikDataRate left, TikDataRate right) => left.CompareTo(right) < 0;
+
+        /// <summary>Ordering operator — see <see cref="CompareTo(TikDataRate)"/>.</summary>
+        public static bool operator >(TikDataRate left, TikDataRate right) => left.CompareTo(right) > 0;
+
+        /// <summary>Ordering operator — see <see cref="CompareTo(TikDataRate)"/>.</summary>
+        public static bool operator <=(TikDataRate left, TikDataRate right) => left.CompareTo(right) <= 0;
+
+        /// <summary>Ordering operator — see <see cref="CompareTo(TikDataRate)"/>.</summary>
+        public static bool operator >=(TikDataRate left, TikDataRate right) => left.CompareTo(right) >= 0;
     }
 }

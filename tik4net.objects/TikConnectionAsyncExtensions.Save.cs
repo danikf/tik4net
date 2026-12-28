@@ -102,7 +102,7 @@ namespace tik4net.Objects
         /// <exception cref="TikCommandAmbiguousResultException">More than one row matches the filter; nothing was added.</exception>
         /// <exception cref="TikAlreadyHaveSuchItemException">The router refused the add: it holds a row that collides with the new one.</exception>
         /// <exception cref="TikAddIdNotReadException">The row was added and its <c>.id</c> did not come back.</exception>
-        public static async Task<TEntity> LoadOrCreateAsync<TEntity>(this ITikConnection connection,
+        public static Task<TEntity> LoadOrCreateAsync<TEntity>(this ITikConnection connection,
             Expression<Func<TEntity, bool>> filter, Func<TEntity> create,
             CancellationToken cancellationToken = default(CancellationToken))
             where TEntity : new()
@@ -112,7 +112,13 @@ namespace tik4net.Objects
             var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
             var query = TikFilterTranslator.Translate(connection, filter);
             TikConnectionExtensions.EnsureSupported(metadata, TikEntityOperations.Add);
+            return LoadOrCreateInternalAsync(connection, metadata, query, create, cancellationToken);
+        }
 
+        private static async Task<TEntity> LoadOrCreateInternalAsync<TEntity>(ITikConnection connection, TikEntityMetadata metadata,
+            ITikCommandParameter[] query, Func<TEntity> create, CancellationToken cancellationToken)
+            where TEntity : new()
+        {
             var found = await LoadSingleOrDefaultInternalAsync<TEntity>(connection, cancellationToken, query).ConfigureAwait(false);
             if (found != null)
                 return found;

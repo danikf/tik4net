@@ -1000,9 +1000,13 @@ namespace tik4net.Cli
             if (name.Length > 1 && name[0] == '-')
                 return "!(" + name.Substring(1) + "~\".\")";
 
-            // A comparison is named by the filter, as on the binary API: '?>count=100' is 'count>100'.
-            if (name.Length > 1 && (name[0] == '>' || name[0] == '<'))
-                return name.Substring(1) + name[0] + QuoteForWhere(val!);
+            // A comparison is named by the filter, as on the binary API: '?>count=100' is 'count>100'. A row without the
+            // field is on neither side of the API's comparison, but below everything in the console's ('l2mtu<9999' finds
+            // every interface that has no l2mtu; 7.25.3 and 6.49.21), so '<' asks for the field as well.
+            if (name.Length > 1 && name[0] == '>')
+                return name.Substring(1) + ">" + QuoteForWhere(val!);
+            if (name.Length > 1 && name[0] == '<')
+                return "(" + name.Substring(1) + "~\".\" && " + name.Substring(1) + "<" + QuoteForWhere(val!) + ")";
 
             // An id is '*' and hex digits. The API compares '.id' with the value as given, so '?.id=ether1' matches
             // no row; the CLI resolves a name there from 7.25 on ('find where .id=ether1' finds ether1, where 7.21.5

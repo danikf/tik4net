@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using tik4net.Connection;
 
 namespace tik4net.Cli
 {
@@ -16,16 +17,16 @@ namespace tik4net.Cli
     /// </remarks>
     internal static class CliConfirmedCommands
     {
-        private static readonly Dictionary<string, string> Answers = new Dictionary<string, string>(StringComparer.Ordinal)
+        private static readonly Dictionary<string, string> Answers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["/system/reboot"] = "y",
             ["/system/shutdown"] = "y",
         };
 
         /// <summary>The key that confirms <paramref name="apiPath"/>, or <c>null</c> when the command is not on the list.</summary>
-        /// <param name="apiPath">The command in API form, <c>/system/reboot</c>.</param>
+        /// <param name="apiPath">The command in API form, <c>/system/reboot</c>, in any spelling <see cref="TikPath.Normalize"/> reads.</param>
         internal static string? AnswerFor(string apiPath)
-            => Answers.TryGetValue(apiPath, out string? answer) ? answer : null;
+            => Answers.TryGetValue(TikPath.Normalize(apiPath), out string? answer) ? answer : null;
     }
 
     /// <summary>What became of a confirmed command at the console (<see cref="ICliTerminal.SendConfirmedCommandAsync"/>).</summary>

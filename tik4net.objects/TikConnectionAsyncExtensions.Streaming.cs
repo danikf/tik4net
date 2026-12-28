@@ -100,7 +100,9 @@ namespace tik4net.Objects
         /// net10.0 only. Nothing is sent until the enumeration starts, and leaving the loop or cancelling
         /// <paramref name="cancellationToken"/> cancels the command on the router. The commands the library knows have a method of
         /// their own with the parameters filled in (<c>PingStreamAsync</c>, <c>TorchStreamAsync</c>, <c>InterfaceMonitorTrafficStreamAsync</c>, …);
-        /// this one is for an entity without one, your own included.
+        /// this one is for an entity without one, your own included. Declare your own with <c>LoadCommand = ""</c> and
+        /// <c>LoadDefaultParameterFormat = TikCommandParameterFormat.NameValue</c>: a parameter without a format of its own
+        /// is a filter by default, which a command does not read as its argument.
         /// </remarks>
         /// <typeparam name="TEntity">The entity of one row; its path is the command.</typeparam>
         /// <param name="connection">Connection to the router.</param>

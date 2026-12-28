@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using tik4net.WireTextFormats;
 
@@ -101,13 +100,9 @@ namespace tik4net.Testing
             _query.Add((null, ops[0]));
         }
 
-        // As TikQueryStack compares: numbers by value in the invariant culture, anything else ordinally.
         private static bool Ordered(string value, string than, char op)
         {
-            int cmp = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var a)
-                && double.TryParse(than, NumberStyles.Float, CultureInfo.InvariantCulture, out var b)
-                ? a.CompareTo(b)
-                : string.CompareOrdinal(value, than);
+            int cmp = TikWireOrder.Compare(value, than);
             return op == '<' ? cmp < 0 : cmp > 0;
         }
 

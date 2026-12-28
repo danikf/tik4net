@@ -29,7 +29,19 @@ namespace tik4net.Objects
     /// </para>
     /// <para>
     /// Anything else is refused before a word is sent: a method call (the router cannot match a prefix or a pattern),
-    /// <c>.Value</c>, two fields compared with each other, a list field, a field of another object.
+    /// <c>.Value</c>, two fields compared with each other, a list field, a field of another object, an ordering of a field
+    /// that has none the router shares (<see cref="Translator.HasNoOrder"/>).
+    /// </para>
+    /// <para>
+    /// So is every filter on an entity whose read the router does not filter: a singleton and a command (<c>/ping</c>, a
+    /// monitor). The API and REST answer such a read as if the query were not there, WinBox native applies it and the CLI
+    /// traps (measured on 7.25.3), so no word would mean the same on all of them.
+    /// </para>
+    /// <para>
+    /// A date is spelled as the router prints it, not as a save writes it: RouterOS 7 compares a date in a query by its
+    /// text over the API, <c>2026-08-14 23:41:11</c>, and finds nothing for <c>aug/14/2026 23:41:11</c>, which is what
+    /// RouterOS 6 prints. An equality asks for both spellings, so it holds on either; an ordering is the RouterOS 7 one, as
+    /// RouterOS 6 orders its dates by the name of the month.
     /// </para>
     /// </remarks>
     internal static class TikFilterTranslator
@@ -47,6 +59,7 @@ namespace tik4net.Objects
             if (filter == null)
                 throw new ArgumentNullException(nameof(filter));
             var metadata = TikEntityMetadataCache.GetMetadata<TEntity>();
+            EnsureTheReadIsFiltered(metadata);
             var translator = new Translator(metadata, filter.Parameters[0]);
             Node node = translator.Translate(filter.Body);
 
@@ -63,6 +76,17 @@ namespace tik4net.Objects
                     conjunct.Emit(words);
             }
             return words.Select(w => connection.CreateParameter(w.Name, w.Value, TikCommandParameterFormat.Filter)).ToArray();
+        }
+
+        // Whatever the filter says, 'x => true' included: the refusal is about the entity, not about the value of a variable.
+        private static void EnsureTheReadIsFiltered(TikEntityMetadata metadata)
+        {
+            string? why = metadata.IsSingleton ? "it is a menu with one row. Load the row without a filter (LoadSingle) and compare it in your program."
+                : string.IsNullOrEmpty(metadata.LoadCommand) ? "it is a command, not a list of rows. Give it its parameters, and filter its rows in LINQ."
+                : null;
+            if (why != null)
+                throw new ArgumentException("The filter cannot be sent to the router: RouterOS does not filter '" + metadata.EntityPath
+                    + "' — " + why, "filter");
         }
 
         private static IEnumerable<Node> Conjuncts(Node node)
@@ -263,6 +287,13 @@ namespace tik4net.Objects
                     }
                 }
 
+                bool isOrdering = op != ExpressionType.Equal && op != ExpressionType.NotEqual;
+                if (isOrdering && HasNoOrder(accessor))
+                    throw Refuse(comparison, "'" + accessor.PropertyName + "' has no order the router shares with this program (a text, "
+                        + "a pair of rates, a word). Load and compare it in LINQ.");
+                if (value is DateTime date)
+                    return DateComparison(field, op, date);
+
                 string? word = accessor.FilterWord(value);
                 switch (op)
                 {
@@ -273,6 +304,54 @@ namespace tik4net.Objects
                     case ExpressionType.LessThanOrEqual: return MakeOr(new Word("<" + field, word), new Word(field, word));
                     default: return MakeOr(new Word(">" + field, word), new Word(field, word));
                 }
+            }
+
+            // A text (a name, an address or a number: only the router knows which it is), a pair of rates, a bool and a word of
+            // an enum: '<' compiles on every field, and the router's answer is not the one it gives in memory.
+            internal static bool HasNoOrder(TikEntityPropertyAccessor accessor)
+            {
+                if (!accessor.IsWrapped)
+                    return false;
+                Type declared = accessor.PropertyType.GetTypeInfo().GenericTypeArguments[0];
+                Type type = Nullable.GetUnderlyingType(declared) ?? declared;
+                return type == typeof(string) || type == typeof(TikRatePair) || type == typeof(bool) || type.GetTypeInfo().IsEnum;
+            }
+
+            // The router prints whole seconds, and midnight with or without its time of day, so a word names a second: '>' the
+            // longer spelling and '<' the shorter, which keeps midnight itself out of both. A value between two seconds
+            // equals no row.
+            private static Node DateComparison(string field, ExpressionType op, DateTime value)
+            {
+                var second = new DateTime(value.Ticks - value.Ticks % TimeSpan.TicksPerSecond);
+                bool whole = second.Ticks == value.Ticks;
+                DateTime ceiling = whole ? second : second.AddSeconds(1);
+
+                Node Above() => new Word(">" + field, second.ToString(TikDateTimeHelper.DateTimeFormat, CultureInfo.InvariantCulture));
+                Node Below() => new Word("<" + field, ceiling.ToString(
+                    ceiling.TimeOfDay == TimeSpan.Zero ? TikDateTimeHelper.DateFormat : TikDateTimeHelper.DateTimeFormat, CultureInfo.InvariantCulture));
+                Node Same() => whole
+                    ? DateSpellings(second).Select(text => (Node)new Word(field, text)).Aggregate(MakeOr)
+                    : Constant.False;
+
+                switch (op)
+                {
+                    case ExpressionType.Equal: return Same();
+                    case ExpressionType.NotEqual: return MakeNot(Same());
+                    case ExpressionType.LessThan: return Below();
+                    case ExpressionType.GreaterThan: return Above();
+                    case ExpressionType.LessThanOrEqual: return MakeOr(Below(), Same());
+                    default: return MakeOr(Above(), Same());
+                }
+            }
+
+            // As RouterOS 7 prints it, then as RouterOS 6 does; at midnight each also without the time of day.
+            private static IEnumerable<string> DateSpellings(DateTime value)
+            {
+                var formats = value.TimeOfDay == TimeSpan.Zero
+                    ? new[] { TikDateTimeHelper.DateTimeFormat, TikDateTimeHelper.DateFormat,
+                        TikDateTimeHelper.LegacyDateTimeFormat, TikDateTimeHelper.LegacyDateFormat }
+                    : new[] { TikDateTimeHelper.DateTimeFormat, TikDateTimeHelper.LegacyDateTimeFormat };
+                return formats.Select(f => value.ToString(f, CultureInfo.InvariantCulture).ToLowerInvariant());
             }
 
             // x.F.State == TikFieldState.Absent, or !=: the field has no value, or has one. Present and Unparsed cannot be

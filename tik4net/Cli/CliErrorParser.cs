@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using tik4net.Connection;
 
 namespace tik4net.Cli

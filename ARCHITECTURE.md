@@ -623,7 +623,8 @@ the loads and the change tracker, then `.Save`, `.ListSync`, `.Delete`, `.Move`,
 twin is split the same way (`.Save`, `.ListAndMove`, `.Streaming`). As on the command classes, no public member calls
 a public sibling. Overloads and composed verbs (`LoadAll`, `Save`'s re-read, `SaveListDifferences`, `DeleteAll`)
 forward to one internal `*Internal` / `*InternalAsync`. An async twin keeps its argument check inside the async body,
-so a bad argument faults the task. `PublicForwardsToInternalTests` holds every public type of the four shipping
+so a bad argument faults the task; a load that takes a typed filter or chosen fields reads them at the call, so a refused
+lambda throws there in every overload. `PublicForwardsToInternalTests` holds every public type of the four shipping
 assemblies to the rule, not only the mapper. It exempts what the .NET idiom wants routed through the named member: an
 operator or conversion (`==` → `Equals`, `implicit` from `string` → `Parse`), `Equals(object)` → `Equals(T)` and the other
 `object` overrides, a property read, and an `[Obsolete]` redirect.
@@ -633,7 +634,10 @@ operator or conversion (`==` → `Equals`, `implicit` from `string` → `Parse`)
 - Typed filter: `LoadList` / `LoadSingle` / `LoadSingleOrDefault` (and the async twins) take an
   `Expression<Func<T, bool>>`, which `TikFilterTranslator` turns into the same query words the parameter overloads send:
   a part that does not read the row is evaluated and folded first, anything with no query form throws
-  `ArgumentException` before a word is sent, and the analyzer TIK005 mirrors that refusal at compile time.
+  `ArgumentException` before a word is sent, and the analyzer TIK005 mirrors that refusal at compile time. Refused as well
+  is what the transports would answer differently: any filter on a singleton or a command entity (`LoadCommand = ""`), whose
+  read RouterOS does not filter, and an ordering of a text, bool, enum or rate pair. `TikWireOrder` is the router's order of two
+  printed values, for a query evaluated here (`TikQueryStack`: WinBox native) and in the fake.
 - Chosen fields: `LoadAll(params fields)` / `LoadList(filter, params fields)` (and the async twins) take
   `Expression<Func<T, object?>>` selectors, which `TikFieldSelection` turns into a `.proplist` with `.id` **last**: RouterOS 6
   stops the list at the first name it does not know, so a row without its `.id` means a cut list, and the load reads the

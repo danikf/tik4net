@@ -26,7 +26,8 @@ namespace tik4net.Objects
         /// <c>rst,!ack</c> (<c>Docs/findings-value-lists.md</c> §4).</para>
         /// <para>An update of a loaded row that would leave such a half on the router — the loaded value has members of a
         /// kind the new one has none of — is refused before anything is sent, unless the transport writes structured data
-        /// (<see cref="TikConnectionCapability.StructuredWrites"/>). A value naming both kinds, and any add, is exact.</para>
+        /// (<see cref="TikConnectionCapability.StructuredWrites"/>). A value naming both kinds, and any add, is exact. When
+        /// the row was loaded without this field, a value naming one kind is refused too: the router may hold the other.</para>
         /// <para>Not caught: <c>unset</c> hides the field but keeps both halves on the router, so after an unset the next
         /// one-kind <c>set</c> brings the old half back, and the row loads as if the field had none.</para>
         /// </remarks>

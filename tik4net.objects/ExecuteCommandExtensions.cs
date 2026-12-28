@@ -28,6 +28,11 @@ namespace tik4net.Objects
         /// the router returns it. A script that ends with <c>:error</c> is not an exception: its message is the last line of
         /// the output (<c>boom (:error; line 1)</c>), as on the console.
         /// </para>
+        /// <para>
+        /// Nothing comes back until the script has ended, so one that runs longer than the connection's receive timeout
+        /// (<see cref="TikConnectionSetup.ReceiveTimeout"/>) throws a timeout, and the script may still be running on the router.
+        /// Raise the timeout for it, or start it with <see cref="StartScript"/>, which does not wait.
+        /// </para>
         /// <para>RouterOS 7 only: RouterOS 6 has no <c>as-string</c> and refuses the command.</para>
         /// </remarks>
         /// <param name="connection">An open connection.</param>

@@ -40,7 +40,7 @@ namespace tik4net
     /// something the router would read as a different field shape.
     /// </para>
     /// </remarks>
-    public readonly struct TikDuration : IEquatable<TikDuration>
+    public readonly struct TikDuration : IEquatable<TikDuration>, IComparable<TikDuration>, IComparable
     {
         // Compact form: 1w2d3h4m5s6ms7us, in that order, any part optional — but at least one, and nothing
         // else in the string. The old uptime regex made every part optional AND was used with Match rather
@@ -409,5 +409,31 @@ namespace tik4net
 
         /// <summary>Inequality operator — see <see cref="Equals(TikDuration)"/>.</summary>
         public static bool operator !=(TikDuration left, TikDuration right) => !left.Equals(right);
+
+        /// <summary>
+        /// Orders by the length of time. A <see cref="Token"/> is above every length of time, as RouterOS orders it, and two tokens
+        /// compare by their text; the type's default, which holds neither, comes first.
+        /// </summary>
+        /// <param name="other">The value to compare with.</param>
+        public int CompareTo(TikDuration other) => _core.CompareTo(other._core);
+
+        int IComparable.CompareTo(object? obj)
+        {
+            if (obj == null) return 1;
+            if (obj is TikDuration other) return CompareTo(other);
+            throw new ArgumentException("Object is not a " + nameof(TikDuration) + ".", nameof(obj));
+        }
+
+        /// <summary>Ordering operator — see <see cref="CompareTo(TikDuration)"/>.</summary>
+        public static bool operator <(TikDuration left, TikDuration right) => left.CompareTo(right) < 0;
+
+        /// <summary>Ordering operator — see <see cref="CompareTo(TikDuration)"/>.</summary>
+        public static bool operator >(TikDuration left, TikDuration right) => left.CompareTo(right) > 0;
+
+        /// <summary>Ordering operator — see <see cref="CompareTo(TikDuration)"/>.</summary>
+        public static bool operator <=(TikDuration left, TikDuration right) => left.CompareTo(right) <= 0;
+
+        /// <summary>Ordering operator — see <see cref="CompareTo(TikDuration)"/>.</summary>
+        public static bool operator >=(TikDuration left, TikDuration right) => left.CompareTo(right) >= 0;
     }
 }

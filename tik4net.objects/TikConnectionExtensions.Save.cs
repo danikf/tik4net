@@ -356,16 +356,30 @@ namespace tik4net.Objects
         /// <summary>
         /// Refuses a text <c>set</c> of a <see cref="TikListSetBehaviour.KeepsUnnamedHalf"/> list that RouterOS would
         /// merge: the loaded value has members of a kind (plain, negated) the new value has none of, and the router keeps
-        /// the half a text <c>set</c> does not name. Without a loaded value there is nothing to compare, and the set goes.
+        /// the half a text <c>set</c> does not name. A row this connection never loaded, and one loaded without a value, have
+        /// nothing to compare, and the set goes; a row whose load left the field out (chosen fields, a <c>.proplist</c>) may
+        /// hold the other half, so there a value naming one half is refused.
         /// </summary>
         private static void EnsureTheSetIsExact<TEntity>(ITikConnection connection, TEntity entity,
             TikEntityPropertyAccessor property, string value)
         {
             var snapshot = TikChangeTracker.For(connection).GetSnapshot(entity!);
-            if (snapshot == null || !snapshot.TryGetValue(property.FieldName, out string? loaded) || loaded == null)
+            if (snapshot == null)
+                return;
+            var after = TikValueListWire.Halves(value);
+            if (!snapshot.IsTracked(property.FieldName))
+            {
+                if (after.Plain && after.Negated)
+                    return;
+                throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture,
+                    "Property '{0}({1})': RouterOS's text set replaces only the members it names, and the load of this row did not load "
+                    + "the field, so there is no telling whether setting '{2}' would keep {3} members the row holds. Load it with the "
+                    + "row (add '{0}' to the chosen fields, or load the whole row) and save again; nothing was sent.",
+                    property.PropertyName, property.FieldName, value, after.Plain ? "negated" : "plain"));
+            }
+            if (!snapshot.TryGetValue(property.FieldName, out string? loaded) || loaded == null)
                 return;
             var before = TikValueListWire.Halves(loaded);
-            var after = TikValueListWire.Halves(value);
             string? kept = before.Plain && !after.Plain ? "plain" : before.Negated && !after.Negated ? "negated" : null;
             if (kept == null)
                 return;

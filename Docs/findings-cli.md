@@ -831,6 +831,34 @@ API  ?comment=                                          → nothing
 empty". `CliCommandBuilder` distinguishes these by whether the parameter's value is `null` (→ bare
 `name`) or an empty string (→ `name=""`).
 
+### `where name<value` finds the rows without the field
+
+The console puts a missing value below every other one, whatever the field's type; the API leaves the row out of both
+`?<` and `?>`. 7.25.3 and 6.49.21, on tables where no row has the field:
+
+```
+:put [:len [/interface find (l2mtu<9999)]]                → every interface
+:put [:len [/interface find (l2mtu>1)]]                   → 0
+:put [:len [/interface find (l2mtu~"." && l2mtu<9999)]]   → 0, as the API's ?<l2mtu=9999
+```
+
+The same for a date, an address, a duration and a text. `CliCommandBuilder` writes `?<name=value` as
+`(name~"." && name<value)`; `>` needs nothing.
+
+### How the router orders the values of a query
+
+`?<` and `?>` compare by the field's type (API, 7.25.3). `TikWireOrder` follows this order where a query is evaluated in the
+library:
+
+| Values | Order |
+|---|---|
+| durations | by length; a word (`none`) is above every length |
+| prefixes | by address, then by prefix length: `0.0.0.0/0` < `30.0.0.0/8` < `192.168.4.0/16` < `192.168.4.0/24`. 6.49.21 answers `?>dst-address=30.0.0.0/8` on `/ip/route` with no row, `192.168.4.0/24` included |
+| dates | by time, when the value is spelled as 7.x prints it (`2026-10-01`, `2026-10-01 05:00:00`); the 6.x spelling matches nothing over the API and REST. 6.49.21 compares a date as text, in either spelling |
+
+The API and REST ignore a query on a singleton (`/system/resource/print`) and on a command (`/ping`,
+`/interface/monitor-traffic`) and answer every row; the console refuses it (`bad parameter where`).
+
 ---
 
 ## 4. Login sequence: prompts, the change-password nag, and refusal detection

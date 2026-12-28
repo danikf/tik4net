@@ -171,6 +171,7 @@ namespace tik4net.unittests.Cli
         [DataTestMethod]
         [DataRow("/system/reboot")]
         [DataRow("/system/shutdown")]
+        [DataRow("system/reboot")]
         public void TheQuestion_IsAnsweredWithY_AndTheSessionEndingIsSuccess(string command)
         {
             var router = new RouterConsole();

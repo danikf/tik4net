@@ -20,7 +20,9 @@ namespace tik4net.Analyzers
     /// reads it: a method call (<c>x.Name.Value.StartsWith("a")</c>), a member of a field other than <c>IsPresent</c> and
     /// <c>State</c> (<c>x.Name.Value</c>), two parts of the row compared, a field compared with another field value
     /// (<c>x.Name == other.Name</c>), a list field, a field's <c>State</c> compared with anything but
-    /// <c>TikFieldState.Absent</c>, an ordering against <c>null</c>, and any other expression (<c>?:</c>, <c>??</c>).
+    /// <c>TikFieldState.Absent</c>, an ordering against <c>null</c> or of a field with no order the router shares (a
+    /// <c>string</c>, <c>bool</c>, enum or <c>TikRatePair</c>), and any other expression (<c>?:</c>, <c>??</c>). Reported whole:
+    /// a filter on an entity whose read the router does not filter — a singleton, or a command (<c>LoadCommand = ""</c>).
     /// </para>
     /// <para>
     /// The rules are the translator's (<c>TikFilterTranslator</c>); where the analyzer cannot tell — a value it cannot see
@@ -38,6 +40,8 @@ namespace tik4net.Analyzers
         private const string ValueListMetadataName = "tik4net.Objects.TikValueList`1";
         private const string FieldStateMetadataName = "tik4net.Objects.TikFieldState";
         private const string ExpressionMetadataName = "System.Linq.Expressions.Expression`1";
+        private const string EntityAttributeMetadataName = "tik4net.Objects.TikEntityAttribute";
+        private const string RatePairMetadataName = "tik4net.TikRatePair";
         private const int AbsentState = 0;
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
@@ -71,7 +75,8 @@ namespace tik4net.Analyzers
 
         private sealed class Types
         {
-            internal INamedTypeSymbol Field = null!, NegatableField = null!, ValueList = null!, FieldState = null!, Expression = null!;
+            internal INamedTypeSymbol Field = null!, NegatableField = null!, ValueList = null!, FieldState = null!, Expression = null!,
+                EntityAttribute = null!, RatePair = null!;
 
             internal static Types? Resolve(Compilation compilation)
             {
@@ -80,9 +85,12 @@ namespace tik4net.Analyzers
                 var list = compilation.GetTypeByMetadataName(ValueListMetadataName);
                 var state = compilation.GetTypeByMetadataName(FieldStateMetadataName);
                 var expression = compilation.GetTypeByMetadataName(ExpressionMetadataName);
-                if (field == null || negatable == null || list == null || state == null || expression == null)
+                var entity = compilation.GetTypeByMetadataName(EntityAttributeMetadataName);
+                var pair = compilation.GetTypeByMetadataName(RatePairMetadataName);
+                if (field == null || negatable == null || list == null || state == null || expression == null || entity == null || pair == null)
                     return null;
-                return new Types { Field = field, NegatableField = negatable, ValueList = list, FieldState = state, Expression = expression };
+                return new Types { Field = field, NegatableField = negatable, ValueList = list, FieldState = state, Expression = expression,
+                    EntityAttribute = entity, RatePair = pair };
             }
 
             internal bool IsField(ITypeSymbol? type)
@@ -92,6 +100,37 @@ namespace tik4net.Analyzers
             {
                 var value = ((INamedTypeSymbol)fieldType).TypeArguments[0];
                 return value is INamedTypeSymbol named && Same(named.OriginalDefinition, ValueList);
+            }
+
+            // As TikFilterTranslator.HasNoOrder.
+            internal bool HasNoOrder(ITypeSymbol fieldType)
+            {
+                var value = ((INamedTypeSymbol)fieldType).TypeArguments[0];
+                if (value is INamedTypeSymbol nullable && nullable.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+                    value = nullable.TypeArguments[0];
+                return value.SpecialType == SpecialType.System_String || value.SpecialType == SpecialType.System_Boolean
+                    || value.TypeKind == TypeKind.Enum || Same(value, RatePair);
+            }
+
+            // Why the router does not filter the entity's read, or null when it does. The attribute is inherited.
+            internal string? WhyNotFiltered(ITypeSymbol entity)
+            {
+                for (ITypeSymbol? type = entity; type != null; type = type.BaseType)
+                {
+                    var attribute = type.GetAttributes().FirstOrDefault(a => Same(a.AttributeClass, EntityAttribute));
+                    if (attribute == null)
+                        continue;
+                    foreach (var argument in attribute.NamedArguments)
+                    {
+                        if (argument.Key == "IsSingleton" && argument.Value.Value is true)
+                            return "'" + entity.Name + "' is a menu with one row, which RouterOS does not filter; load the row without a "
+                                + "filter (LoadSingle) and compare it in your program";
+                        if (argument.Key == "LoadCommand" && argument.Value.Value is "")
+                            return "'" + entity.Name + "' is a command, whose rows RouterOS does not filter; filter them in LINQ";
+                    }
+                    return null;
+                }
+                return null;
             }
         }
 
@@ -114,7 +153,8 @@ namespace tik4net.Analyzers
                 var body = lambda.Body.Operations.Length == 1 && lambda.Body.Operations[0] is IReturnOperation ret ? ret.ReturnedValue : null;
                 if (body == null)
                     continue;
-                var refused = new Checker(types, row).Check(body);
+                string? notFiltered = types.WhyNotFiltered(row.Type);
+                var refused = notFiltered != null ? (body, notFiltered) : new Checker(types, row).Check(body);
                 if (refused != null)
                     context.ReportDiagnostic(Diagnostic.Create(Rule, refused.Value.Part.Syntax.GetLocation(),
                         refused.Value.Part.Syntax.ToString(), refused.Value.Why));
@@ -202,6 +242,10 @@ namespace tik4net.Analyzers
                 if (valueSide.ConstantValue.HasValue && valueSide.ConstantValue.Value == null
                     && comparison.OperatorKind != BinaryOperatorKind.Equals && comparison.OperatorKind != BinaryOperatorKind.NotEquals)
                     return (comparison, "a comparison with null is false for every row; compare with a value, or ask == null");
+                if (comparison.OperatorKind != BinaryOperatorKind.Equals && comparison.OperatorKind != BinaryOperatorKind.NotEquals
+                    && _types.HasNoOrder(field.Type))
+                    return (comparison, "'" + field.Property.Name + "' has no order the router shares with this program (a text, a pair "
+                        + "of rates, a word); load and compare it in LINQ");
                 return null;
             }
 

@@ -1,4 +1,4 @@
-﻿using tik4net.Connection;
+using tik4net.Connection;
 
 namespace tik4net.Connection
 {

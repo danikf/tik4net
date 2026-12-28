@@ -86,7 +86,9 @@ namespace tik4net.Objects
         /// <para>
         /// A property that was not chosen is <see cref="TikFieldState.Absent"/>, the same as one the router did not print. The
         /// <c>.id</c> is always loaded, so the row can be changed, saved and deleted: a <c>Save</c> sends the fields you
-        /// changed, chosen or not, and leaves the others as they are on the router.
+        /// changed, chosen or not, and leaves the others as they are on the router. Two kinds of field have to be among the
+        /// chosen ones to be saved, and are refused otherwise, as the router's <c>set</c> keeps members it is not told about:
+        /// a firewall rule's <c>tcp-flags</c> and a user group's <c>policy</c>.
         /// </para>
         /// <para>
         /// The binary API and REST send the list to the router (<c>.proplist</c>), so only the chosen fields travel. The CLI
@@ -270,8 +272,17 @@ namespace tik4net.Objects
         /// <para>
         /// Anything else is refused with <see cref="ArgumentException"/> before a word is sent: a method call such as
         /// <c>StartsWith</c> (the router cannot match a prefix or a pattern), <c>.Value</c>, two fields compared, a list
-        /// field. Put those in a LINQ <c>Where</c> after the load, which runs in your program:
+        /// field, an ordering (<c>&lt;</c>, <c>&gt;</c>, …) of a text, a bool, an enum or a <see cref="TikRatePair"/>. Put
+        /// those in a LINQ <c>Where</c> after the load, which runs in your program:
         /// <c>LoadList&lt;T&gt;(x =&gt; x.List == "a").Where(x =&gt; x.Comment.Value?.StartsWith("b") == true)</c>.
+        /// </para>
+        /// <para>
+        /// So is any filter on a menu with one row (<c>/system/resource</c>) and on a command (<c>/ping</c>, a monitor): RouterOS
+        /// does not filter those. Load the row, or run the command, and compare in your program.
+        /// </para>
+        /// <para>
+        /// Durations, rates, numbers and dates are ordered by their value. RouterOS 6 orders its dates by their text, so there
+        /// <c>&lt;</c> and <c>&gt;</c> of a date belong in a <c>Where</c> too; <c>==</c> works on both.
         /// </para>
         /// </remarks>
         /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="filter"/> is <c>null</c>.</exception>

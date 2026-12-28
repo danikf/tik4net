@@ -98,9 +98,9 @@ namespace tik4net.Objects
 
         private static ITikCommandParameter[] NoFilter(ITikConnection connection) => Array.Empty<ITikCommandParameter>();
 
-        // The awaited twin of TikConnectionExtensions.LoadFieldsInternal. The arguments are read inside the async body, so a
-        // bad one faults the task.
-        private static async Task<IList<TEntity>> LoadFieldsInternalAsync<TEntity>(ITikConnection connection,
+        // The awaited twin of TikConnectionExtensions.LoadFieldsInternal. The arguments are read here, not in the async part,
+        // so a bad one throws at the call, as in every other load that takes a filter.
+        private static Task<IList<TEntity>> LoadFieldsInternalAsync<TEntity>(ITikConnection connection,
             Func<ITikConnection, ITikCommandParameter[]> filter, CancellationToken cancellationToken,
             Expression<Func<TEntity, object?>>[] fields)
             where TEntity : new()
@@ -108,9 +108,15 @@ namespace tik4net.Objects
             Guard.ArgumentNotNull(connection, nameof(connection));
             var filterParameters = filter(connection);
             var selection = TikFieldSelection.Of(fields);
-            if (selection == null)
-                return await LoadListInternalAsync<TEntity>(connection, cancellationToken, filterParameters).ConfigureAwait(false);
+            return selection == null
+                ? LoadListInternalAsync<TEntity>(connection, cancellationToken, filterParameters)
+                : LoadSelectionAsync<TEntity>(connection, filterParameters, selection, cancellationToken);
+        }
 
+        private static async Task<IList<TEntity>> LoadSelectionAsync<TEntity>(ITikConnection connection,
+            ITikCommandParameter[] filterParameters, TikFieldSelection selection, CancellationToken cancellationToken)
+            where TEntity : new()
+        {
             var command = TikConnectionExtensions.CreateLoadCommandWithFilter<TEntity>(connection,
                 selection.AddTo(connection, filterParameters));
             IEnumerable<ITikReSentence>? rows = selection.CanBeSent

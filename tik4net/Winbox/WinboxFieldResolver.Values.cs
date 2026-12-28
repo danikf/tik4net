@@ -24,8 +24,8 @@ namespace tik4net.Winbox
         /// table, the same [20,0] every <c>type:'enm'</c> interface reference resolves against.</summary>
         internal static readonly WinboxHandler AddrIfaceRefHandler = new WinboxHandler(20, 0);
 
-        private  const int AddrVrfSubKey    = 0xFEFF23;
-        private static readonly WinboxHandler AddrVrfRefHandler = new WinboxHandler(20, 101);   // ufeff23 — '@vrf' suffix (dropdown id)
+        private  const int AddrVrfSubKey    = 0xFEFF23;   // ufeff23 — '@vrf' suffix (dropdown id)
+        private static readonly WinboxHandler AddrVrfRefHandler = new WinboxHandler(20, 101);   // the VRF list that id names
         internal const int AddrPrefixSubKey = 0xFEFF25;   // ufeff25 — '/len' prefix length, u32
         internal const int AddrDnsSubKey    = 0xFEFF26;   // sfeff26 — DNS name, string
         private  const int AddrRdSubKey     = 0xFEFF27;   // sfeff27 — route distinguisher, string

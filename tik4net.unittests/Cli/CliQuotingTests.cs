@@ -235,7 +235,8 @@ namespace tik4net.unittests.Cli
             // The API spells "greater than" '?>count=100': the operator belongs to the NAME. A value starting with
             // '>', '<' or '~' is just a value.
             Assert.AreEqual("count>100", BuildWhere(">count", "100"));
-            Assert.AreEqual("count<100", BuildWhere("<count", "100"));
+            // The console puts a row without the field below every value, where the API leaves it out.
+            Assert.AreEqual("(count~\".\" && count<100)", BuildWhere("<count", "100"));
             Assert.AreEqual("comment=\">5\"", BuildWhere("comment", ">5"));
             Assert.AreEqual("comment=\"<5\"", BuildWhere("comment", "<5"));
             Assert.AreEqual("comment=\"~eth\"", BuildWhere("comment", "~eth"));

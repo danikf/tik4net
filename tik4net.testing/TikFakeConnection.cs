@@ -146,7 +146,7 @@ namespace tik4net.Testing
         /// <remarks>
         /// <para>The read is answered as a router answers it: the query selects the rows (<c>?name=value</c> by the field's
         /// wire text, <c>?name</c> when the field has a value, <c>?-name</c> when it has none, <c>?&lt;name=</c> and
-        /// <c>?&gt;name=</c> by number or else by text, and the stack operators <c>?#|</c>, <c>?#&amp;</c>, <c>?#!</c>; what
+        /// <c>?&gt;name=</c> by the value — a number, a duration, a rate, an address, a date — or else by its text, and the stack operators <c>?#|</c>, <c>?#&amp;</c>, <c>?#!</c>; what
         /// the query leaves on the stack must all hold), so a typed filter
         /// (<see cref="tik4net.Objects.TikConnectionExtensions.LoadList{TEntity}(ITikConnection, System.Linq.Expressions.Expression{Func{TEntity, bool}})"/>)
         /// is answered too. <c>=.proplist=</c> keeps only the fields it names. A property left unassigned is not printed.</para>
