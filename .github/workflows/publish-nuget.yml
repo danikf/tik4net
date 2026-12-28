@@ -96,7 +96,7 @@ jobs:
       # login sits right before the push and no long-lived key is stored in the repository.
       - name: NuGet login (OIDC -> temporary API key)
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run == false }}
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841  # v1.2.0
         id: login
         with:
           user: danikf
@@ -121,7 +121,7 @@ jobs:
 
       - name: Create GitHub Release
         if: ${{ github.event_name == 'push' }}
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5  # v3.1.1
         with:
           name: v${{ steps.ver.outputs.VERSION }}
           prerelease: ${{ contains(steps.ver.outputs.VERSION, '-') }}
@@ -227,7 +227,7 @@ jobs:
       # The release exists: the publish job made it. Only files are given, so its name and notes stay as they are.
       - name: Add to the GitHub Release
         if: ${{ github.event_name == 'push' }}
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5  # v3.1.1
         with:
           tag_name: ${{ github.ref_name }}
           files: dist/*

@@ -1,0 +1,21 @@
+# Dependabot opens a pull request when a GitHub Action used in .github/workflows has a new version.
+#
+# The third-party actions in publish-nuget.yml are pinned to a commit: their jobs can publish to nuget.org and write to this
+# repository, and a tag can be moved to other code. A pinned action gets its fixes only through these pull requests, which
+# update the commit and the version comment beside it. Read what changed in the action before merging one.
+#
+# NuGet packages are not listed: their versions are chosen by hand, as a shipped dependency reaches every user. Security
+# updates for them do not need an entry here.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # A release that turns out to be hijacked is usually withdrawn within days.
+    cooldown:
+      default-days: 7
+    groups:
+      github-owned:
+        patterns:
+          - "actions/*"
