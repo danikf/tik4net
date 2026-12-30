@@ -661,8 +661,13 @@ operator or conversion (`==` → `Equals`, `implicit` from `string` → `Parse`)
   - `CreateMerge(expected, original)` is **declarative reconciliation**. The expected rows were built in
     code and carry no `.id`, so the pairing key is yours (`WithKey`) and the compared fields are an
     explicit subset (`Field`, plus `JustForInsertField`). It adds what the round trip has no place for:
-    `WithOperationFilter`, the DML and move log callbacks, and `Simulate` — a dry run returning the
-    insert/update/delete/move counts without touching the router.
+    `WithOperationFilter`, the DML and move log callbacks, `Simulate` — a dry run returning the
+    insert/update/delete/move counts without touching the router — and `CreatePlan`.
+
+  The merge decides and `TikMergePlan` sends: `Save`, `SaveAsync`, `Simulate` and `CreatePlan` all build the same plan,
+  and `Save` applies it at once. A plan holds the values it was made with (an insert goes out from a copy), an update
+  sends only the fields that differ, and a plan is applied once. `Apply(verifyUnchanged: true)` reads the touched rows again
+  and throws `TikMergeConflictException` before the first command when a touched row or the order differs.
 
   Neither subsumes the other: `SaveListDifferences` cannot pair rows that have no `.id` yet, and
   `CreateMerge` cannot diff a field you did not name. Both are kept.

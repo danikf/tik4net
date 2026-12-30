@@ -24,7 +24,7 @@ namespace tik4net.Objects
         internal const string PlaceBefore = "place-before";
 
         /// <summary>
-        /// A called-back action before each step is sent: the step, and the entity it places.
+        /// A called-back action around each step: the step, and the entity it places.
         /// </summary>
         internal delegate void StepCallback<TEntity>(TikListSyncStep step, TEntity entity);
 
@@ -102,9 +102,10 @@ namespace tik4net.Objects
         /// <param name="steps">The plan.</param>
         /// <param name="createFields">Field filter for a create (as <see cref="TikConnectionExtensions.Save{TEntity}"/>'s <c>usedFieldsFilter</c>).</param>
         /// <param name="beforeStep">Called before each step is sent (logging).</param>
+        /// <param name="afterStep">Called after each step; a created row has its <c>.id</c> by then.</param>
         internal static void ApplyOrder<TEntity>(ITikConnection connection, TikEntityMetadata metadata,
             IList<TEntity> desired, IReadOnlyList<TikListSyncStep> steps, IEnumerable<string>? createFields,
-            StepCallback<TEntity>? beforeStep)
+            StepCallback<TEntity>? beforeStep, StepCallback<TEntity>? afterStep = null)
         {
             foreach (var (step, entity, anchorId) in Walk(metadata, desired, steps))
             {
@@ -116,13 +117,14 @@ namespace tik4net.Objects
                 }
                 else
                     BuildMoveCommand(connection, metadata, IdOf(metadata, entity), anchorId).ExecuteNonQuery();
+                afterStep?.Invoke(step, entity);
             }
         }
 
         /// <summary>Async <see cref="ApplyOrder"/>: the same steps; cancellation is checked before each command.</summary>
         internal static async Task ApplyOrderAsync<TEntity>(ITikConnection connection, TikEntityMetadata metadata,
             IList<TEntity> desired, IReadOnlyList<TikListSyncStep> steps, IEnumerable<string>? createFields,
-            StepCallback<TEntity>? beforeStep, CancellationToken cancellationToken)
+            StepCallback<TEntity>? beforeStep, StepCallback<TEntity>? afterStep, CancellationToken cancellationToken)
         {
             foreach (var (step, entity, anchorId) in Walk(metadata, desired, steps))
             {
@@ -137,6 +139,7 @@ namespace tik4net.Objects
                 else
                     await BuildMoveCommand(connection, metadata, IdOf(metadata, entity), anchorId)
                         .ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                afterStep?.Invoke(step, entity);
             }
         }
     }

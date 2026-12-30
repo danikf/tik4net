@@ -6,7 +6,6 @@ using System.Linq.Expressions;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using tik4net.Objects.Tracking;
 using tik4net.Helpers;
 
 namespace tik4net.Objects
@@ -45,7 +44,7 @@ namespace tik4net.Objects
         private readonly IEnumerable<TEntity> _expected;
         private readonly IEnumerable<TEntity> _original;
         private readonly TikEntityMetadata _metadata;
-        // Required fluent setup: SaveInternal refuses to run until WithKey has set it.
+        // Required fluent setup: Plan refuses to run until WithKey has set it.
         private Func<TEntity, string>? _keyExtractor;
         private Action<MergeOperation, TEntity?, TEntity?>? _dmlLogCallback; //<MergeOperation, oldEntity, newEntity>
         private Action<TEntity, int, int>? _moveLogCallback; //<Entity, oldIndex, newIndex>
@@ -206,61 +205,28 @@ namespace tik4net.Objects
             return this;
         }
 
-        // What each field gets on `current` from `expected`, in the order of _fields: the expected value, or what the
+        // The fields that differ between `current` and what it gets from `expected`: the expected value, or what the
         // field's merge makes of it. Worked out once per row, so a merge callback runs once.
-        private object?[] MergedValues(TEntity current, TEntity expected)
+        private List<TikMergePlan<TEntity>.FieldValue> ChangedFields(TEntity current, TEntity expected)
         {
-            var values = new object?[_fields.Count];
-            for (int i = 0; i < values.Length; i++)
+            var changed = new List<TikMergePlan<TEntity>.FieldValue>();
+            foreach (var field in _fields)
             {
-                var field = _fields[i];
+                object? old = field.Accessor.GetRaw(current!);
                 object? value = field.Accessor.GetRaw(expected!);
-                values[i] = field.Merge != null ? field.Merge(value, field.Accessor.GetRaw(current!)) : value;
+                if (field.Merge != null)
+                    value = field.Merge(value, old);
+                if (!field.Accessor.MergeEquals(old, value))
+                    changed.Add(new TikMergePlan<TEntity>.FieldValue(field.Accessor, old, value));
             }
-            return values;
-        }
-
-        private bool HasMergedValues(TEntity row, object?[] values)
-        {
-            for (int i = 0; i < values.Length; i++)
-                if (!_fields[i].Accessor.MergeEquals(_fields[i].Accessor.GetRaw(row!), values[i]))
-                    return false;
-            return true;
-        }
-
-        private void WriteMergedValues(TEntity destination, object?[] values)
-        {
-            for (int i = 0; i < values.Length; i++)
-            {
-                var accessor = _fields[i].Accessor;
-                object? merged = values[i];
-                // The merge's rule is that an Absent expected value unsets the field, while Save leaves an Absent one
-                // alone - so it is written as the assigned null it means here. Onto a row that does not print the field
-                // it stays Absent: there is nothing to unset, and IfPrintedIn's "does not apply to this row" says so.
-                if (merged is ITikField wrapped && wrapped.State == TikFieldState.Absent
-                    && accessor.GetRaw(destination!) is ITikField current && current.State != TikFieldState.Absent)
-                    merged = accessor.AssignedNull();
-                accessor.SetRaw(destination!, merged);
-            }
-        }
-
-
-        private void LogDml(MergeOperation operation, TEntity? oldEntity, TEntity? newEntity)
-        {
-            if (_dmlLogCallback != null)
-                _dmlLogCallback(operation, oldEntity, newEntity);
-        }
-
-        private void LogMove(TEntity entity, int oldIndex, int newIndex)
-        {
-            if (_moveLogCallback != null)
-                _moveLogCallback(entity, oldIndex, newIndex);
+            return changed;
         }
 
         /// <summary>
         /// Performs update operations on mikrotik router.
         /// Items which are present in 'expected' and are not present in 'original' will be created on mikrotik router.
         /// Items which are present in both 'expected' and 'original' will be compared and updated (if are different - see <see cref="Field{TProperty}(Expression{Func{TEntity, TProperty}})"/>, <see cref="WithKey"/>).
+        /// An update sends only the fields that differ.
         /// Items which are not present in 'expected' and are present in 'original' will be deleted from mikrotik router.
         /// </summary>
         /// <returns>The rows on the router after the save, as far as this merge knows them (see the remarks).</returns>
@@ -313,34 +279,12 @@ namespace tik4net.Objects
         /// insert carries a field the router does not take. Nothing has been sent.</exception>
         /// <seealso cref="Simulate(out int, out int, out int, out int)"/>
         /// <seealso cref="SaveAsync"/>
+        /// <seealso cref="CreatePlan"/>
         public IEnumerable<TEntity> Save()
         {
             var plan = Plan();
-            Preflight(plan);
-
-            foreach (var entity in plan.Deletes)
-            {
-                LogDml(MergeOperation.Delete, entity, default(TEntity));
-                _connection.Delete(entity);
-            }
-
-            foreach (var update in plan.Updates)
-            {
-                LogDml(MergeOperation.Update, update.Row, update.Expected);
-                WriteMergedValues(update.Row, update.Values);
-                _connection.Save(update.Row, plan.MergedFieldNames);
-            }
-
-            if (plan.OrderSteps != null)
-                TikListSync.ApplyOrder(_connection, _metadata, plan.Desired, plan.OrderSteps, plan.CreateFieldNames, LogStep);
-            else
-                foreach (var entity in plan.Inserts)
-                {
-                    LogDml(MergeOperation.Insert, default(TEntity), entity);
-                    _connection.Save(entity, plan.CreateFieldNames);
-                }
-
-            return plan.Result;
+            plan.Preflight();
+            return plan.ApplyInternal(false);
         }
 
         /// <summary>
@@ -358,35 +302,64 @@ namespace tik4net.Objects
         public async Task<IEnumerable<TEntity>> SaveAsync(CancellationToken cancellationToken = default(CancellationToken))
         {
             var plan = Plan();
-            Preflight(plan);
+            await plan.PreflightAsync(cancellationToken).ConfigureAwait(false);
+            return await plan.ApplyInternalAsync(false, cancellationToken).ConfigureAwait(false);
+        }
 
-            foreach (var entity in plan.Deletes)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                LogDml(MergeOperation.Delete, entity, default(TEntity));
-                await _connection.DeleteAsync(entity, cancellationToken).ConfigureAwait(false);
-            }
+        /// <summary>
+        /// Works out what <see cref="Save"/> would do and returns it as a plan: every row to insert, update, delete or
+        /// move, with the old and new value of each field. The plan can be read, printed
+        /// (<see cref="TikMergePlan{TEntity}.ToString"/>) and then sent, exactly as it was shown, with
+        /// <see cref="TikMergePlan{TEntity}.Apply()"/>.
+        /// </summary>
+        /// <example>
+        /// <code>
+        /// var plan = connection.CreateMerge(expected, original)
+        ///     .WithKey(q => q.Name)
+        ///     .Field(q => q.MaxLimit)
+        ///     .CreatePlan();
+        /// Console.WriteLine(plan);
+        /// if (plan.DeleteCount == 0)
+        ///     plan.Apply();
+        /// </code>
+        /// </example>
+        /// <returns>The plan.</returns>
+        /// <exception cref="InvalidOperationException"><see cref="WithKey"/> has not been called, or the entity does
+        /// not offer a verb the merge needs.</exception>
+        /// <exception cref="TikUnknownFieldException">With <see cref="TikConnectionSetup.ValidateWrites"/>: an update or
+        /// insert carries a field the router does not take.</exception>
+        /// <remarks>
+        /// Sends no write. It compares the two lists the merge was given and reads nothing from the router, except that
+        /// <see cref="TikConnectionSetup.ValidateWrites"/> may read the menu's description once per connection. The
+        /// operation filter is consulted here; the log callbacks are called when the plan is applied.
+        /// </remarks>
+        /// <seealso cref="CreatePlanAsync"/>
+        public TikMergePlan<TEntity> CreatePlan()
+        {
+            var plan = Plan();
+            plan.Describe();
+            plan.Preflight();
+            return plan;
+        }
 
-            foreach (var update in plan.Updates)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                LogDml(MergeOperation.Update, update.Row, update.Expected);
-                WriteMergedValues(update.Row, update.Values);
-                await _connection.SaveAsync(update.Row, plan.MergedFieldNames, cancellationToken: cancellationToken).ConfigureAwait(false);
-            }
-
-            if (plan.OrderSteps != null)
-                await TikListSync.ApplyOrderAsync(_connection, _metadata, plan.Desired, plan.OrderSteps, plan.CreateFieldNames,
-                    LogStep, cancellationToken).ConfigureAwait(false);
-            else
-                foreach (var entity in plan.Inserts)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    LogDml(MergeOperation.Insert, default(TEntity), entity);
-                    await _connection.SaveAsync(entity, plan.CreateFieldNames, cancellationToken: cancellationToken).ConfigureAwait(false);
-                }
-
-            return plan.Result;
+        /// <summary>
+        /// Async <see cref="CreatePlan"/>: the read <see cref="TikConnectionSetup.ValidateWrites"/> may need does not hold
+        /// the caller's thread. Without that option nothing is read, and the plan is ready at once.
+        /// </summary>
+        /// <param name="cancellationToken">Cancellation token. A read that has started is finished.</param>
+        /// <returns>The plan.</returns>
+        /// <exception cref="InvalidOperationException"><see cref="WithKey"/> has not been called, or the entity does
+        /// not offer a verb the merge needs.</exception>
+        /// <exception cref="TikUnknownFieldException">With <see cref="TikConnectionSetup.ValidateWrites"/>: an update or
+        /// insert carries a field the router does not take.</exception>
+        /// <exception cref="OperationCanceledException">Cancelled before the read.</exception>
+        public async Task<TikMergePlan<TEntity>> CreatePlanAsync(CancellationToken cancellationToken = default(CancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var plan = Plan();
+            plan.Describe();
+            await plan.PreflightAsync(cancellationToken).ConfigureAwait(false);
+            return plan;
         }
 
         /// <summary>
@@ -418,16 +391,12 @@ namespace tik4net.Objects
         private List<TEntity> SimulateInternal(out int insertCnt, out int updateCnt, out int deleteCnt, out int moveCnt)
         {
             var plan = Plan();
-            Preflight(plan);
-            insertCnt = plan.Inserts.Count;
-            updateCnt = plan.Updates.Count;
-            deleteCnt = plan.Deletes.Count;
-            moveCnt = plan.OrderSteps?.Count(s => s.Kind == TikListSyncStepKind.Move) ?? 0;
-
-            var result = plan.Result.ToList();
-            foreach (var update in plan.Updates)
-                result[update.ResultIndex] = UpdatedCopy(update);
-            return result;
+            plan.Preflight();
+            insertCnt = plan.InsertCount;
+            updateCnt = plan.UpdateCount;
+            deleteCnt = plan.DeleteCount;
+            moveCnt = plan.MoveCount;
+            return plan.SimulatedResult();
         }
 
         /// <summary>
@@ -451,83 +420,18 @@ namespace tik4net.Objects
         public IEnumerable<TEntity> Simulate(out int insertCnt, out int updateCnt, out int deleteCnt)
             => SimulateInternal(out insertCnt, out updateCnt, out deleteCnt, out _);
 
-        private void LogStep(TikListSyncStep step, TEntity entity)
-        {
-            if (step.Kind == TikListSyncStepKind.Create)
-                LogDml(MergeOperation.Insert, default(TEntity), entity);
-            else
-                LogMove(entity, step.OldIndex, step.NewIndex);
-        }
-
-        /// <summary>
-        /// What <see cref="Save"/> refuses before its first command, with the rule <c>SaveListDifferences</c> uses: the
-        /// verbs this plan needs, and with <see cref="TikConnectionSetup.ValidateWrites"/> every update and insert built
-        /// and thrown away. An update is checked on a copy carrying the merged values, because the merge writes them
-        /// onto the caller's row only when it saves it, and a refusal must leave that row as it was.
-        /// </summary>
-        private void Preflight(MergePlan plan)
-        {
-            TikConnectionExtensions.EnsureListVerbs(_metadata, plan.Inserts.Count > 0, plan.Deletes.Count > 0, plan.Updates.Count > 0);
-            TikConnectionExtensions.ValidateListWrites(_connection, _metadata,
-                plan.Updates.Select(update => (UpdatedCopy(update), (IEnumerable<string>?)plan.MergedFieldNames)),
-                plan.Inserts, plan.CreateFieldNames);
-        }
-
-        // The row as the update leaves it, without touching the row itself.
-        private TEntity UpdatedCopy(MergeUpdate update)
-        {
-            var copy = update.Row.CloneEntity();
-            TikChangeTracker.For(_connection).ShareSnapshot(update.Row!, copy!);   // cleared fields and loaded values, as the row has them
-            WriteMergedValues(copy, update.Values);
-            return copy;
-        }
-
-        /// <summary>One row the merge updates.</summary>
-        private sealed class MergeUpdate
-        {
-            public MergeUpdate(TEntity row, TEntity expected, object?[] values, int resultIndex)
-            {
-                Row = row;
-                Expected = expected;
-                Values = values;
-                ResultIndex = resultIndex;
-            }
-
-            public TEntity Row { get; }
-            public TEntity Expected { get; }
-            /// <summary>What the row gets, in the order of the merged fields.</summary>
-            public object?[] Values { get; }
-            /// <summary>Where the row sits in <see cref="MergePlan.Result"/>.</summary>
-            public int ResultIndex { get; }
-        }
-
-        /// <summary>What <see cref="Save"/> sends, decided before anything is — shared by Save, SaveAsync and Simulate.</summary>
-        private sealed class MergePlan
-        {
-            public List<TEntity> Deletes { get; } = new List<TEntity>();
-            public List<MergeUpdate> Updates { get; } = new List<MergeUpdate>();
-            public List<TEntity> Inserts { get; } = new List<TEntity>();
-            /// <summary>Ordered entity: the rows the ordering pass places, in expected order (inserts included).</summary>
-            public List<TEntity> Desired { get; } = new List<TEntity>();
-            public IReadOnlyList<TikListSyncStep>? OrderSteps { get; set; }
-            /// <summary>The rows on the router once this is sent; see the remarks on <see cref="Save"/>.</summary>
-            public List<TEntity> Result { get; } = new List<TEntity>();
-            public string[] MergedFieldNames { get; set; } = new string[0];
-            public string[] CreateFieldNames { get; set; } = new string[0];
-        }
-
-        private MergePlan Plan()
+        // What Save sends, decided before anything is - shared by Save, SaveAsync, Simulate and CreatePlan.
+        private TikMergePlan<TEntity> Plan()
         {
             // The key is the only setup the merge cannot work without: it decides insert vs. update. No Field is a
             // legitimate merge (inserts and deletes only), so that is not refused.
             var keyExtractor = _keyExtractor
                 ?? throw new InvalidOperationException(
-                    "TikListMerge<" + typeof(TEntity).Name + ">: call WithKey(...) before Save or Simulate — "
+                    "TikListMerge<" + typeof(TEntity).Name + ">: call WithKey(...) before Save, Simulate or CreatePlan — "
                     + "the key decides which router row and which expected row are the same row.");
 
-            var plan = new MergePlan();
-            plan.MergedFieldNames = _fields.Select(f => f.Accessor.FieldName).ToArray();
-            plan.CreateFieldNames = plan.MergedFieldNames.Concat(_justForInsertFields.Select(f => f.FieldName)).ToArray();
+            var plan = new TikMergePlan<TEntity>(_connection, _metadata, keyExtractor, _dmlLogCallback, _moveLogCallback,
+                _fields.Select(f => f.Accessor), _justForInsertFields);
 
             // Materialized once: each is walked more than once, and a lazy source would read the router twice or hand back
             // fresh instances.
@@ -541,46 +445,31 @@ namespace tik4net.Objects
             var kept = new List<TEntity>();
             foreach (var entity in Enumerable.Reverse(original))
             {
-                if (expectedByKey.ContainsKey(keyExtractor(entity)))
+                string key = keyExtractor(entity);
+                if (expectedByKey.ContainsKey(key))
                     continue;
                 if (!TikListSync.IsDynamic(_metadata, entity) && _filterCallback(MergeOperation.Delete, entity, default(TEntity)))
-                    plan.Deletes.Add(entity);
+                    plan.AddDelete(entity, key);
                 else
                     kept.Insert(0, entity);
             }
 
             //Insert + Update, in expected order
-            var desiredKeys = new List<string?>();
             foreach (var expectedEntity in expected)
             {
                 string key = keyExtractor(expectedEntity);
                 if (originalByKey.TryGetValue(key, out var originalEntity))
                 {
-                    var values = MergedValues(originalEntity, expectedEntity);
-                    if (!HasMergedValues(originalEntity, values)
-                        && _filterCallback(MergeOperation.Update, originalEntity, expectedEntity))
-                        plan.Updates.Add(new MergeUpdate(originalEntity, expectedEntity, values, plan.Result.Count));
-
-                    plan.Result.Add(originalEntity);
-                    if (!TikListSync.IsDynamic(_metadata, originalEntity)) // the router refuses to move it, or anything in front of it
-                    {
-                        plan.Desired.Add(originalEntity);
-                        desiredKeys.Add(key);
-                    }
+                    var changed = ChangedFields(originalEntity, expectedEntity);
+                    if (changed.Count > 0 && !_filterCallback(MergeOperation.Update, originalEntity, expectedEntity))
+                        changed.Clear();
+                    plan.AddExisting(originalEntity, expectedEntity, key, changed);
                 }
                 else if (_filterCallback(MergeOperation.Insert, default(TEntity), expectedEntity))
-                {
-                    plan.Inserts.Add(expectedEntity);
-                    plan.Desired.Add(expectedEntity);
-                    desiredKeys.Add(null);
-                    plan.Result.Add(expectedEntity);
-                }
+                    plan.AddInsert(expectedEntity, key);
             }
-            plan.Result.AddRange(kept);
 
-            if (_metadata.IsOrdered)
-                plan.OrderSteps = TikListSyncPlanner.PlanOrder(desiredKeys, original.Select(keyExtractor));
-
+            plan.Complete(kept, original);
             return plan;
         }
     }

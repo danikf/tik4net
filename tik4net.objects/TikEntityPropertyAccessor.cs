@@ -559,8 +559,10 @@ namespace tik4net.Objects
         /// <returns>Property value from giuven entity</returns>
         public string? GetEntityValue(object entity)
         {
-            object? value = GetRaw(entity);
-            return IsWrapped ? FormatWrapped(value!) : (string?)value;
+            return TextOfRaw(GetRaw(entity));
         }
+
+        /// <summary>The text of a value as <see cref="GetRaw"/> returns it: what <see cref="GetEntityValue"/> gives for the entity.</summary>
+        internal string? TextOfRaw(object? raw) => IsWrapped ? FormatWrapped(raw!) : (string?)raw;
     }
 }

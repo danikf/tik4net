@@ -49,7 +49,7 @@ namespace tik4net.Objects
                 await SaveInternalAsync(connection, entity, null, TikSaveMode.Default, cancellationToken).ConfigureAwait(false);
             }
             if (plan.OrderSteps != null)
-                await TikListSync.ApplyOrderAsync(connection, plan.Metadata, plan.Desired, plan.OrderSteps, null, null,
+                await TikListSync.ApplyOrderAsync(connection, plan.Metadata, plan.Desired, plan.OrderSteps, null, null, null,
                     cancellationToken).ConfigureAwait(false);
             else
                 foreach (var entity in plan.Creates)

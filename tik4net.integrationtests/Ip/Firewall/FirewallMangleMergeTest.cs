@@ -168,6 +168,45 @@ namespace tik4net.integrationtests
         private static string Dump(IEnumerable<FirewallMangle> rules)
             => Environment.NewLine + string.Join(Environment.NewLine, rules.Select(Describe));
 
+        // ── plan ──────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// A plan applied with the check for changes made meanwhile: the check must accept the rows it was made from as the
+        /// router prints them the second time, refuse a rule somebody else changed, and leave the router as the plan said.
+        /// </summary>
+        [TestMethod]
+        public void MergePlan_Verified_AppliesWhatItSaid_AndRefusesARuleChangedMeanwhile()
+        {
+            SaveTracked(Mark(CustomerA, _prefix + "-A", upload: true));
+            SaveTracked(Mark(CustomerB, _prefix + "-B", upload: true));
+            List<FirewallMangle> Expected() => new List<FirewallMangle>
+            {
+                Mark(CustomerB, _prefix + "-B2", upload: true),   // changed and first
+                Mark(CustomerC, _prefix + "-C", upload: true),    // new
+                Mark(CustomerA, _prefix + "-A", upload: true),
+            };
+
+            var stale = Merge(Expected(), LoadOwnRules()).CreatePlan();
+            var changedMeanwhile = LoadOwnRules().Single(r => Address(r.SrcAddress) == CustomerB);
+            changedMeanwhile.NewPacketMark = _prefix + "-X";
+            Connection.Save(changedMeanwhile);
+            var conflict = Assert.ThrowsException<TikMergeConflictException>(() => stale.Apply(verifyUnchanged: true));
+            Assert.AreEqual(1, conflict.Conflicts.Count, conflict.Message);
+            StringAssert.Contains(conflict.Message, "new-packet-mark");
+            Assert.AreEqual(2, LoadOwnRules().Count, "a refused plan must send nothing");
+
+            var plan = Merge(Expected(), LoadOwnRules()).CreatePlan();
+            Assert.AreEqual("new-packet-mark", plan.Changes.Single(c => c.Kind == TikMergeChangeKind.Update).Fields.Single().FieldName, plan.ToString());
+            Assert.AreEqual(1, plan.InsertCount, plan.ToString());
+            Assert.AreEqual(0, plan.DeleteCount, plan.ToString());
+            plan.Apply(verifyUnchanged: true);
+
+            var rules = LoadOwnRules();
+            CollectionAssert.AreEqual(new[] { CustomerB, CustomerC, CustomerA }, rules.Select(r => Address(r.SrcAddress)).ToArray(), Dump(rules));
+            var again = Merge(Expected(), rules).CreatePlan();
+            Assert.IsFalse(again.HasChanges, again.ToString());
+        }
+
         // ── move ──────────────────────────────────────────────────────────────
 
         /// <summary>
