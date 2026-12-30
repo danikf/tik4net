@@ -238,7 +238,7 @@ namespace tik4net.unittests.Golden
             var ops = new WinboxNativeM2Operations(cat, 5000);
             cat.Answer = req => ReplyTo(req, M2Message.SessionIdField(19));
             lines.Add("mproxy open(OpenStatic) returns " + WinboxMproxyClient.Open(ops, "roteros.jg.gz", WinboxM2Protocol.Mproxy.OpenStatic));
-            lines.Add("mproxy open(OpenVarPkg) returns " + WinboxMproxyClient.Open(ops, "wlan6.jg", WinboxM2Protocol.Mproxy.OpenVarPkg));
+            lines.Add("mproxy open(OpenVarPkg) returns " + WinboxMproxyClient.Open(ops, "wlan6.jg", WinboxM2Protocol.Mproxy.OpenRead));
             lines.Add("mproxy open sent " + cat.Take());
             cat.Answer = req => ReplyTo(req, M2Message.U32Sys(WinboxM2Protocol.SysKey.ErrorCode, 0xFE0006));
             lines.Add("mproxy open(refused) returns " + WinboxMproxyClient.Open(ops, "missing.jg", WinboxM2Protocol.Mproxy.OpenStatic));

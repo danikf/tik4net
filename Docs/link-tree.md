@@ -6,6 +6,9 @@ Every node under `connection.Link`, with the type its property returns. The tree
 RouterOS 7; an entity only RouterOS 6 has is reached through `connection.Link.OfList<T>()` or `OfSingle<T>()`.
 A changed node type is a changed return type: regenerate this file with `TIK4NET_UPDATE_DOCS=1` and review the diff.
 
+`connection.Link` and every node here that is a `…Menu`, `TikLinkList`, `TikLinkOrderedList`, `TikLinkSettableList` or
+`TikLinkSingleton` also has `Export` and `ExportToFile`, for its own menu.
+
 ## Link.CapsMan
 
 | Router path | Property | Node |

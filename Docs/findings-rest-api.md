@@ -55,6 +55,7 @@ only, not independently verified) — a statement about evidence quality, not ab
 | **set** | `PATCH` | `/rest/<path>/{id}` | `{"field":"val",...}` | ✅ `{id}` carries the `*` (`*1`); returns the whole object |
 | **set (singleton, no `.id`)** | `POST` | `/rest/<path>/set` | `{"field":"val",...}` | ✅ for menus with no `.id` (`/system/identity`, `/ip/dns`, `/snmp`, …); `PATCH` on a singleton has no id to put in the URL and answers `400 missing or invalid resource identifier` |
 | **set (several rows)** | `POST` | `/rest/<path>/set` | `{".id":"*X,*Y","field":"val"}` | ✅ `PATCH /rest/<path>/*X,*Y` applies the change and then answers **404**, escaped comma or not |
+| **set (a `**` id)** | `POST` | `/rest/file/set` | `{".id":"**X","name":"new"}` | ✅ a file's `.id` is its name on 7.21+: `PATCH /rest/file/**X` renames it and then answers **404**, looking for the old id (7.25.3) |
 | **remove** | `DELETE` | `/rest/<path>/{id}` | — | ✅ also `*X,*Y`, with the comma as `%2C` |
 | **remove (by `numbers`)** | `POST` | `/rest/<path>/remove` | `{"numbers":"*X"}` | ✅ with neither: `400 missing =.id=` |
 | **unset (clear a field)** | `POST` | `/rest/<path>/unset` | `{".id":"*X","value-name":"field"}` | ✅ the router's own spelling, same as the binary API, `numbers` too — see §4. No `value-name`: `400 missing =value-name=` |

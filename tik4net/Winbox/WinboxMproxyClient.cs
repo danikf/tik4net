@@ -6,13 +6,16 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using tik4net.Diagnostics;
 
 namespace tik4net.Winbox
 {
     /// <summary>
-    /// The file transfer the catalog loads through: the mproxy handler <c>[2,2]</c>'s open and chunked read of a
-    /// router file (the plugin <c>list</c>, a <c>&lt;name&gt;.jg.gz</c>), over the native connection's M2 operations.
+    /// The file transfer of the mproxy handler <c>[2,2]</c> over the native connection's M2 operations: the open and
+    /// chunked read the catalog loads through (the plugin <c>list</c>, a <c>&lt;name&gt;.jg.gz</c>), and the download and
+    /// upload of the user's files (<c>/file</c>).
     /// </summary>
     internal static class WinboxMproxyClient
     {
@@ -45,7 +48,7 @@ namespace tik4net.Winbox
             byte[] msg = M2Message.BuildM2(
                 M2Message.SysToArr(WinboxM2Protocol.Mproxy.Handler), M2Message.SysFrom(),
                 M2Message.BoolSys(WinboxM2Protocol.SysKey.ReplyExpected, true), ops.NextReqIdField(),
-                M2Message.U8Sys(WinboxM2Protocol.SysKey.Command, (byte)openCmd),  // OpenStatic(7) / OpenVarPkg(3)
+                M2Message.U8Sys(WinboxM2Protocol.SysKey.Command, (byte)openCmd),  // OpenStatic(7) / OpenRead(3)
                 M2Message.StringUser(WinboxM2Protocol.Mproxy.Key.FileName, filename));
             byte[] resp = ops.SendReceive(msg);
             try { return M2Message.ParseSessionId(resp); }
@@ -72,6 +75,92 @@ namespace tik4net.Winbox
                 if (chunk.Length < MproxyChunk) break;
             }
             return all.Count > 0 ? all.ToArray() : null;
+        }
+
+        // ── The user's files (/file) ───────────────────────────────────────────
+
+        /// <summary>The router's answer to opening a file that does not exist (error <c>0xFE0006</c>).</summary>
+        internal const string NoSuchFileText = "cannot open source file";
+
+        /// <summary>Reads the file <paramref name="name"/> whole.</summary>
+        /// <exception cref="WinboxM2OperationException">The router refused the open or a read.</exception>
+        internal static async Task<byte[]> DownloadAsync(WinboxNativeM2Operations ops, string name, CancellationToken cancellationToken)
+        {
+            byte[] opened = await SendAsync(ops, "file open", WinboxM2Protocol.Mproxy.OpenRead, cancellationToken,
+                M2Message.StringUser(WinboxM2Protocol.Mproxy.Key.FileName, name)).ConfigureAwait(false);
+            int handle = M2Message.ParseSessionId(opened);
+            long size = M2Message.ParseAllFields(opened).TryGetValue(WinboxM2Protocol.Mproxy.Key.MaxChunk, out var s) && s.Value != null
+                ? Convert.ToInt64(s.Value, CultureInfo.InvariantCulture)
+                : throw new WinboxM2OperationException(0, "the reply carries no file size", "file open", WinboxM2Protocol.Mproxy.Handler);
+
+            using (var content = new MemoryStream())
+            {
+                // Never past the size: a read at the end of the file is refused, not empty.
+                while (content.Length < size)
+                {
+                    byte[] reply = await SendAsync(ops, "file read", WinboxM2Protocol.Mproxy.Read, cancellationToken,
+                        M2Message.SessionIdField(handle),
+                        M2Message.U32User(WinboxM2Protocol.Mproxy.Key.MaxChunk, MproxyChunk)).ConfigureAwait(false);
+                    byte[]? chunk = ExtractChunk(reply);
+                    if (chunk == null || chunk.Length == 0)
+                        throw new WinboxM2OperationException(0, "the file ended after " + content.Length + " of " + size + " bytes",
+                            "file read", WinboxM2Protocol.Mproxy.Handler);
+                    content.Write(chunk, 0, chunk.Length);
+                }
+                return content.ToArray();
+            }
+        }
+
+        /// <summary>
+        /// Writes <paramref name="content"/> to the file <paramref name="name"/>, replacing an existing one. An upload that
+        /// fails or is cancelled is given up on the router as well, so it leaves no <c>.tmp</c> file.
+        /// </summary>
+        /// <exception cref="WinboxM2OperationException">The router refused the open or a write.</exception>
+        internal static async Task UploadAsync(WinboxNativeM2Operations ops, string name, byte[] content, CancellationToken cancellationToken)
+        {
+            byte[] opened = await SendAsync(ops, "file create", WinboxM2Protocol.Mproxy.OpenWrite, cancellationToken,
+                M2Message.StringUser(WinboxM2Protocol.Mproxy.Key.FileName, name)).ConfigureAwait(false);
+            int handle = M2Message.ParseSessionId(opened);
+            try
+            {
+                int offset = 0;
+                bool last;
+                do   // an empty file is one empty last chunk
+                {
+                    var chunk = new byte[Math.Min(MproxyChunk, content.Length - offset)];
+                    Buffer.BlockCopy(content, offset, chunk, 0, chunk.Length);
+                    offset += chunk.Length;
+                    last = offset == content.Length;
+                    var fields = new List<byte[]>
+                    {
+                        M2Message.SessionIdField(handle),
+                        M2Message.RawUser(WinboxM2Protocol.Mproxy.Key.Data, chunk),
+                    };
+                    if (last)
+                        fields.Add(M2Message.BoolSys(WinboxM2Protocol.Mproxy.Key.LastChunk, true));
+                    await SendAsync(ops, "file write", WinboxM2Protocol.Mproxy.Write, cancellationToken, fields.ToArray()).ConfigureAwait(false);
+                }
+                while (!last);
+            }
+            catch
+            {
+                try
+                {
+                    await SendAsync(ops, "file cancel", WinboxM2Protocol.Mproxy.Cancel, CancellationToken.None,
+                        M2Message.SessionIdField(handle)).ConfigureAwait(false);
+                }
+                catch (Exception) { /* the upload's own failure is the one to report */ }
+                throw;
+            }
+        }
+
+        private static async Task<byte[]> SendAsync(WinboxNativeM2Operations ops, string operation, int command,
+            CancellationToken cancellationToken, params byte[][] fields)
+        {
+            byte[] reply = await ops.SendReceiveAsync(
+                M2Message.Request(WinboxM2Protocol.Mproxy.Handler, command, ops.NextReqIdField(), fields), cancellationToken).ConfigureAwait(false);
+            WinboxNativeM2Operations.ThrowOnStatus(reply, operation, WinboxM2Protocol.Mproxy.Handler);
+            return reply;
         }
 
         // Pull the raw/string file-content field (user namespace) out of a read response: the first non-empty one the

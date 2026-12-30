@@ -23,7 +23,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkIpMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/ip")
         {
         }
     }
@@ -35,7 +35,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkIpFirewallMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/ip/firewall")
         {
         }
     }
@@ -47,7 +47,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkIpIpsecMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/ip/ipsec")
         {
         }
     }
@@ -59,7 +59,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkIpIpsecKeyMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/ip/ipsec/key")
         {
         }
     }

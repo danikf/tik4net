@@ -19,7 +19,7 @@ one every native call uses, over TCP or the MAC layer.
 |---|---|
 | `7` | open a static file under `/home/web/webfig/` by name (user key 1); the reply carries a file handle |
 | `4` | read the next chunk of an open handle (user key 2 = maximum bytes, 32768); a short or empty chunk is the end |
-| `3` | open a file under `/var/pckg/` — refused on CHR; not used |
+| `1`, `2`, `3`, `5` | the user's own files (`/file`): create, write, open for reading, cancel — [winbox-native-m2-protocol.md](winbox-native-m2-protocol.md) §25.8 |
 
 The handle is a `SESSION_ID` (`0xFE0001`) and can exceed 255, so it must go back as u32 above that: encoded as u8 it
 is truncated, the read targets another handle and comes back empty ([findings-winbox.md](findings-winbox.md) §1).

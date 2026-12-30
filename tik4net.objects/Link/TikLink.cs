@@ -19,7 +19,7 @@ namespace tik4net.Link
     /// compiler sees <c>Link</c> as the static call <c>TikLinkExtensions.get_Link(connection)</c> and keeps the mapper's
     /// API.
     /// </remarks>
-    public sealed class TikLink
+    public sealed class TikLink : ITikLinkExportable
     {
         /// <summary>A root over <paramref name="connection"/>; usually reached as <c>connection.Link</c>.</summary>
         /// <param name="connection">The connection every node of the tree sends its commands over.</param>
@@ -32,6 +32,8 @@ namespace tik4net.Link
 
         /// <summary>The connection this root and every node under it send their commands over.</summary>
         public ITikConnection InnerConnection { get; }
+
+        string? ITikLinkExportable.ExportPath => null;
 
         /// <summary>
         /// A list node for any <c>[TikEntity]</c> that is not a singleton, at the path its attribute names — for an entity

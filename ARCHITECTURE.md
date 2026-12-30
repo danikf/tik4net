@@ -731,6 +731,9 @@ same parameters.
   its subject takes them as an options class whose constructor requires the subject (`ToolTorchOptions(interfaceName)`,
   `ToolPingOptions(address)`, `ToolTracerouteOptions(address)`; how long it runs stays an argument of the verb),
   not as a typed filter: the inputs are not the row's fields, and the router ignores a query on such a command.
+- **Export** is a verb of the menu, not a node: `Link.Ip.Firewall.ExportToFile("fw")`. The nodes whose menus have `export` on
+  the router (the root, `TikLinkMenu`, `TikLinkList<T>`, `TikLinkSettableList<T>`, `TikLinkSingleton<T>`) implement
+  `ITikLinkExportable`; a menu class passes its router path to the base constructor.
 - **Compilers.** The library builds on `netstandard2.0`. A consumer needs C# 14 for the property syntax. An older
   compiler, down to the C# 5 `csc.exe` of .NET Framework, sees a property as a static call
   (`TikLinkExtensions.get_Link(c)`) and a block's method as an ordinary extension method.

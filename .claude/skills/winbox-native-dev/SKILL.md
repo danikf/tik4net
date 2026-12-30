@@ -263,7 +263,7 @@ only the **stable text** (apiPath↔menu-label aliases, apiName↔label) is ship
   "action failed" (RouterOS reuses it for "already have"/"unsupported device type" — match the error TEXT,
   see `WinboxNativeConnection.TranslateM2Error`).
 - **`.jg` fetch:** the on-disk file is `<name>.jg.gz` (gzip), served by mproxy `[2,2] cmd=7` (static), NOT
-  cmd=3 (/var/pckg, denied on CHR). Also available over plain HTTP `GET /webfig/<name>.jg` with
+  cmd=3 (the user's own `/file` files, `Docs/winbox-native-m2-protocol.md` §25.8). Also available over plain HTTP `GET /webfig/<name>.jg` with
   `Accept-Encoding: gzip` (else HTTP 406).
 
 - **A `getall` row can be a sketch of the list columns — the window's `refreshfilter` bits fill it in.** 6.x routes

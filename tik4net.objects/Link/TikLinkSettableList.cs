@@ -17,7 +17,7 @@ namespace tik4net.Link
     /// A menu that can also remove its rows (<c>/interface/lte</c>) is a <see cref="TikLinkList{TEntity}"/>.
     /// </remarks>
     /// <typeparam name="TEntity">The entity of the menu.</typeparam>
-    public sealed class TikLinkSettableList<TEntity> : TikLinkReadOnlyList<TEntity>
+    public sealed class TikLinkSettableList<TEntity> : TikLinkReadOnlyList<TEntity>, ITikLinkExportable
         where TEntity : new()
     {
         /// <summary>A node over <paramref name="connection"/>.</summary>
@@ -27,6 +27,8 @@ namespace tik4net.Link
             : base(connection)
         {
         }
+
+        string? ITikLinkExportable.ExportPath => TikLinkExportExtensions.PathOf<TEntity>();
 
         /// <summary>Updates the row; <see cref="TikConnectionExtensions.Save{TEntity}"/>.</summary>
         /// <param name="entity">The row, identified by its <c>.id</c>.</param>

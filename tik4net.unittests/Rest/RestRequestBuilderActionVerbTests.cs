@@ -73,6 +73,13 @@ namespace tik4net.unittests.Rest
             Assert.AreEqual("PATCH", set.Method.Method);
             Assert.AreEqual("/ip/address/*1", set.RelativePath);
 
+            // A '**' id is the row's name (/file, 7.21+), which a rename changes: PATCH renames and then answers 404 (7.25.3).
+            var rename = RestRequestBuilder.Build("/file/set", Params((TikSpecialProperties.Id, "**abc"), ("name", "b.txt")),
+                RestTrailingSegment.Command);
+            Assert.AreEqual("POST", rename.Method.Method);
+            Assert.AreEqual("/file/set", rename.RelativePath);
+            StringAssert.Contains(rename.JsonBody, "\"**abc\"");
+
             var remove = RestRequestBuilder.Build("/ip/address/remove", Params((TikSpecialProperties.Id, "*1")),
                 RestTrailingSegment.Command);
             Assert.AreEqual("DELETE", remove.Method.Method);

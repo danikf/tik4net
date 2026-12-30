@@ -760,8 +760,47 @@ So the native transport reports a file's `.id` as the API does — the name id o
 `number`, a move destination) is read back to the name it carries and resolved as a row name; a `*HEX` handle still
 addresses the row.
 
+**A rename goes to another window.** On 7.21+ a `set` on `[72]` that carries a new name (`s1`) is answered with success
+and changes nothing. The window that takes it is `[72,5]` (`file2` in the catalog, used by webfig when the router
+declares `supportmsgid`), which addresses a row by a message id instead of the handle: `set` with `mfe0026` =
+`{ sfe0010: <current name> }` and `s1` = the new name. Measured on 7.25.3 and 7.21.5 (2026-12-30).
+`WinboxNativeWriter` sends a `/file/set` that carries `name` there from 7.21 on (`WinboxRecordId.FilesByName`), after
+a `get-one` for the current name. RouterOS 6 cannot rename a file at all: the console's `/file set` takes only
+`contents`, the API answers *unknown parameter*, and `[72]` answers success and changes nothing (6.49.21), so the writer
+refuses it there.
+
 **Coverage:** `WinboxFileNameIdTests` pins the encoding, the version gate, the read, a filter, a remove and an add
-router-free; `SystemBackupSaveTest` deletes its backups by `.id` on whatever transport is under test.
+router-free, `WinboxFileTransferTests` the rename; `SystemBackupSaveTest` deletes its backups by `.id` on whatever
+transport is under test, and `FileTransferTest` renames a file there.
+
+### 25.8 Downloading and uploading a file: mproxy `[2,2]`
+
+The Files window's Download and Upload are not an M2 action on `[72]`; the bytes go through the file proxy `[2,2]`, the
+handler the `.jg` catalog is fetched from ([findings-winbox-catalog.md](findings-winbox-catalog.md) §1). WinBox does it
+over its own session; webfig over HTTP. Measured on 7.25.3, 7.21.5 and 6.49.21 (2026-12-30):
+
+| Step | Command | Fields | Reply |
+|---|---|---|---|
+| open for reading | `3` | `s1` = name | `SESSION_ID`, `u2` = size |
+| read | `4` | `SESSION_ID`, `u2` = maximum bytes (32768) | `r3` = the bytes |
+| create | `1` | `s1` = name | `SESSION_ID` |
+| write | `2` | `SESSION_ID`, `r3` = the bytes; on the **last** one `b4` = true | — |
+| cancel | `5` | `SESSION_ID` | the unfinished file is deleted |
+
+- **`b4` completes the upload.** Without it RouterOS 7 leaves the file as `<name>.tmp`; 6.49 writes under the final name
+  either way. An empty file is one empty write with `b4`. An existing file is replaced.
+- The size of the open is the only end of file to go by: a chunk shorter than expected is a failure, not the end.
+- A missing file is refused with `0xFE0006` *cannot open source file*. A write whose bytes are not under key 3 is
+  refused with `0xFE0005` *cannot write - no data chunk*.
+
+`WinboxMproxyClient.DownloadAsync` / `UploadAsync` implement it, behind the internal `ITikFileTransferConnection`; the
+mapper's `DownloadFile` / `UploadFile` take that path on both native transports and a script everywhere else
+([findings-files-and-export.md](findings-files-and-export.md)). `WinboxFileTransferTests` pins the requests.
+
+### 25.9 No window exports the configuration
+
+No window or action of the 7.25.3 or 6.49.21 catalog is `/export`; in WinBox it is a terminal command. `Export` and
+`ExportToFile` throw `TikPathNotMappedException` there and send nothing.
 
 ---
 

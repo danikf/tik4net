@@ -1124,9 +1124,25 @@ namespace tik4net.MacTelnet
                     throw new ObjectDisposedException(GetType().Name, "The MAC-layer session has ended.");
                 }
                 if (type == PktEnd) _ended = true;
-                SendCore(type, payload);
+                if (type == PktData && payload != null && payload.Length > MaxDataPayload)
+                {
+                    // DATA is a byte stream, so where it is cut means nothing to the receiver; every piece has the
+                    // counter it continues at and its own place in the retransmission queue.
+                    for (int offset = 0; offset < payload.Length; offset += MaxDataPayload)
+                    {
+                        var piece = new byte[Math.Min(MaxDataPayload, payload.Length - offset)];
+                        Buffer.BlockCopy(payload, offset, piece, 0, piece.Length);
+                        SendCore(type, piece);
+                    }
+                }
+                else
+                    SendCore(type, payload);
             }
         }
+
+        // The payload of one DATA packet, so that with the 22-byte header and IP/UDP it fits a 1500-byte frame. RouterOS does
+        // not take a fragmented datagram: it never acknowledges it, and the session dies on the resends.
+        private const int MaxDataPayload = 1400;
 
         private bool _ended;   // guarded by SendGate
 

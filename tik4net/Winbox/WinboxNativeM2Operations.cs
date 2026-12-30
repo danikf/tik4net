@@ -137,7 +137,7 @@ namespace tik4net.Winbox
         /// <c>getall</c> cursor loop passes what is left of the whole read's budget instead, so a paged read
         /// stays bounded by the timeout the caller set rather than by it multiplied by the page count.
         /// </param>
-        private Task<byte[]> SendReceiveAsync(byte[] request, CancellationToken cancellationToken, int? timeoutMs = null)
+        internal Task<byte[]> SendReceiveAsync(byte[] request, CancellationToken cancellationToken, int? timeoutMs = null)
         {
             if (_mux == null)
                 return Task.FromResult(OpenPhaseSendReceive(request));
@@ -413,7 +413,7 @@ namespace tik4net.Winbox
             => Sync(GetOneAsync(handler, id, CancellationToken.None));
 
         /// <inheritdoc cref="GetOne"/>
-        private async Task<M2Record> GetOneAsync(
+        internal async Task<M2Record> GetOneAsync(
             WinboxHandler handler, int id, CancellationToken cancellationToken)
             => InterpretRecord(await SendReceiveAsync(BuildGetOne(handler, id), cancellationToken).ConfigureAwait(false));
 
@@ -477,6 +477,17 @@ namespace tik4net.Winbox
         internal async Task SetAsync(WinboxHandler handler, int id, IList<byte[]> fields, CancellationToken cancellationToken)
             => ThrowOnStatus(
                 await SendReceiveAsync(BuildSet(handler, id, fields), cancellationToken).ConfigureAwait(false),
+                "set", handler);
+
+        /// <summary>
+        /// As <see cref="SetAsync"/>, for a window that names its records by name rather than by a numeric handle
+        /// (<see cref="WinboxM2Protocol.RecordKey.NameId"/>).
+        /// </summary>
+        internal async Task SetByNameAsync(WinboxHandler handler, string name, IList<byte[]> fields, CancellationToken cancellationToken)
+            => ThrowOnStatus(
+                await SendReceiveAsync(Request(handler, WinboxM2Protocol.Command.Set,
+                    After(M2Message.MessageSys(WinboxM2Protocol.RecordKey.NameId,
+                        M2Message.StringSys(WinboxM2Protocol.RecordKey.RowName, name)), fields)), cancellationToken).ConfigureAwait(false),
                 "set", handler);
 
         private byte[] BuildSet(WinboxHandler handler, int id, IList<byte[]> fields)
@@ -756,7 +767,7 @@ namespace tik4net.Winbox
         /// <see cref="WinboxM2Protocol.Error.ObjectNonexistent"/> is the "no more rows" terminator of a getall, a
         /// get-singleton and a monitor round, not a failure; true for those.
         /// </param>
-        private static int ThrowOnStatus(byte[] resp, string op, WinboxHandler handler, bool endOfTableIsOk = false)
+        internal static int ThrowOnStatus(byte[] resp, string op, WinboxHandler handler, bool endOfTableIsOk = false)
         {
             int status = M2Message.ParseSysStatus(resp);
             if (status == WinboxM2Protocol.Error.None

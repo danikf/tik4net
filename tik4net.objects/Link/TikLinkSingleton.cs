@@ -49,7 +49,7 @@ namespace tik4net.Link
     /// The update pattern is load, set properties, <see cref="Save"/>.
     /// </summary>
     /// <typeparam name="TEntity">The entity of the menu.</typeparam>
-    public sealed class TikLinkSingleton<TEntity> : TikLinkReadOnlySingleton<TEntity>
+    public sealed class TikLinkSingleton<TEntity> : TikLinkReadOnlySingleton<TEntity>, ITikLinkExportable
         where TEntity : new()
     {
         /// <summary>A node over <paramref name="connection"/>.</summary>
@@ -59,6 +59,8 @@ namespace tik4net.Link
             : base(connection)
         {
         }
+
+        string? ITikLinkExportable.ExportPath => TikLinkExportExtensions.PathOf<TEntity>();
 
         /// <summary>Writes the row (a <c>set</c> with no <c>.id</c>); <see cref="TikConnectionExtensions.Save{TEntity}"/>.</summary>
         /// <param name="entity">The row.</param>

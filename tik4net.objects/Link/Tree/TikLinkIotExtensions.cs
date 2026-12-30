@@ -12,7 +12,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkIotMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/iot")
         {
         }
     }
@@ -24,7 +24,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkIotMqttMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/iot/mqtt")
         {
         }
     }

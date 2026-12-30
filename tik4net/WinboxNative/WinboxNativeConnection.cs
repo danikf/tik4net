@@ -59,7 +59,7 @@ namespace tik4net.WinboxNative
     /// </remarks>
     internal class WinboxNativeConnection : TikCommandConnectionBase, ITikWinboxNativeConnection,
         ITikMonitorTransport, IPollingMonitorHost, ITikMenuSchemaConnection, ITikCatalogCacheConnection,
-        ITikRomonConnection, IWinboxNativeHost, ITikWinboxLegacyLoginConnection
+        ITikRomonConnection, IWinboxNativeHost, ITikWinboxLegacyLoginConnection, ITikFileTransferConnection
     {
         // Only constructible via TikConnectionSetup/ConnectionFactory (same assembly); the MAC-layer
         // subclass constructor is internal too and calls this one.
@@ -121,6 +121,25 @@ namespace tik4net.WinboxNative
         Task IWinboxNativeHost.DispatchActionVerbAsync(string verb, string apiPath, WinboxHandler handler,
             WinboxFieldResolver resolver, TikCommandDescriptor descriptor, CancellationToken cancellationToken)
             => DispatchActionVerbAsync(verb, apiPath, handler, resolver, descriptor, cancellationToken);
+
+        async Task<byte[]> ITikFileTransferConnection.DownloadFileAsync(string name, CancellationToken cancellationToken)
+        {
+            EnsureNativeOpen();
+            try { return await WinboxMproxyClient.DownloadAsync(Ops, name, cancellationToken).ConfigureAwait(false); }
+            catch (WinboxM2OperationException ex) when (ex.ErrorText == WinboxMproxyClient.NoSuchFileText)
+            {
+                throw new TikNoSuchItemException(CommandFor("/file/read"),
+                    new TikTrapSentenceResult("no such file: '" + name + "' (" + ex.ErrorText + ")"));
+            }
+            catch (WinboxM2OperationException ex) { throw TranslateM2Error(ex, "/file/read"); }
+        }
+
+        async Task ITikFileTransferConnection.UploadFileAsync(string name, byte[] content, CancellationToken cancellationToken)
+        {
+            EnsureNativeOpen();
+            try { await WinboxMproxyClient.UploadAsync(Ops, name, content, cancellationToken).ConfigureAwait(false); }
+            catch (WinboxM2OperationException ex) { throw TranslateM2Error(ex, "/file/add"); }
+        }
 
         /// <summary>Default WinBox TCP port.</summary>
         public const int DefaultPort = 8291;

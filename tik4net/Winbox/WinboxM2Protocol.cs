@@ -86,6 +86,15 @@ namespace tik4net.Winbox
         {
             /// <summary><c>.id</c> — record handle. webfig <c>ufe0001</c> (also the mproxy/mepty SESSION_ID slot).</summary>
             internal const int Id = 0xFE0001;
+            /// <summary>
+            /// A row's name as a key of the row, beside the window's own name field. webfig <c>sfe0010</c>.
+            /// </summary>
+            internal const int RowName = 0xFE0010;
+            /// <summary>
+            /// The id of a row that is addressed by name: a message holding <see cref="RowName"/>. webfig <c>mfe0026</c>, the
+            /// id of the 7.21+ Files window <c>[72,5]</c>.
+            /// </summary>
+            internal const int NameId = 0xFE0026;
             /// <summary>Records — the message-array of returned records in a getall/get-one reply. webfig <c>Mfe0002</c>.</summary>
             internal const int Records = 0xFE0002;
             /// <summary>Continuation token — present on a getall reply while more pages remain. webfig <c>ufe0003</c>.</summary>
@@ -330,12 +339,26 @@ namespace tik4net.Winbox
 
             /// <summary>open a static file under <c>/home/web/webfig/</c> (e.g. <c>list</c>, <c>&lt;name&gt;.jg.gz</c>). cmd=7.</summary>
             internal const int OpenStatic = 7;
-            /// <summary>open a package file under <c>/var/pckg/</c> (authenticated; CHR denies this). cmd=3.</summary>
-            internal const int OpenVarPkg = 3;
+            /// <summary>
+            /// create a file of the user's (<c>/file</c>) for writing; the reply carries the handle. An existing file is
+            /// replaced. cmd=1.
+            /// </summary>
+            internal const int OpenWrite = 1;
+            /// <summary>
+            /// write the next chunk (<see cref="Key.Data"/>) to an open handle; the last one carries
+            /// <see cref="Key.LastChunk"/>. cmd=2.
+            /// </summary>
+            internal const int Write = 2;
+            /// <summary>open a file of the user's (<c>/file</c>) for reading; the reply carries the handle and the size
+            /// (<see cref="Key.MaxChunk"/>). cmd=3.</summary>
+            internal const int OpenRead = 3;
             /// <summary>read the next chunk of an open file handle. cmd=4.</summary>
             internal const int Read = 4;
             /// <summary>setup/handshake step used by the legacy MD5 login flow. cmd=5.</summary>
             internal const int Setup = 5;
+            /// <summary>give an open handle up; an unfinished upload is deleted. COLLISION: same value as
+            /// <see cref="Setup"/>. cmd=5.</summary>
+            internal const int Cancel = 5;
 
             /// <summary>Per-read chunk size (bytes); reads continue until a short/empty chunk = EOF.</summary>
             internal const int ChunkSize = 32768;
@@ -349,8 +372,15 @@ namespace tik4net.Winbox
             {
                 /// <summary>File name to open (string), user key 1.</summary>
                 internal const int FileName = 1;
-                /// <summary>Max bytes to read this chunk (u32), user key 2.</summary>
+                /// <summary>Max bytes to read this chunk (u32), user key 2. In the reply of an open: the file's size.</summary>
                 internal const int MaxChunk = 2;
+                /// <summary>The bytes of a chunk (raw), user key 3.</summary>
+                internal const int Data = 3;
+                /// <summary>
+                /// The chunk is the last one of the upload (bool), user key 4. Without it RouterOS 7 leaves the file as
+                /// <c>&lt;name&gt;.tmp</c>.
+                /// </summary>
+                internal const int LastChunk = 4;
             }
         }
 

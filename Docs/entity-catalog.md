@@ -40,7 +40,7 @@ Namespace `tik4net.Objects.TikSystem`.
 
 | RouterOS path | Class | |
 |---|---|---|
-| `/file` | `File` |  |
+| `/file` | `File` | ⁶ |
 
 ### /interface
 

@@ -54,6 +54,25 @@ namespace tik4net.unittests.Cli
             return conn;
         }
 
+        // ── A translated action that the console could not parse ───────────────
+
+        /// <summary>
+        /// The console names a wrong path by where its parse stopped (<c>/no such export</c> over Telnet, 7.25.3), which is
+        /// none of the phrases of <c>TikTrapClassifier</c>, so the command reported success. A script's own output under
+        /// <c>run</c> may end the same way and stays output.
+        /// </summary>
+        [TestMethod]
+        public void AnActionTheConsoleCannotParse_Throws_ButRunsOutputDoesNot()
+        {
+            using (var conn = OpenConnection("bad parameter such (line 1 column 9)"))
+            {
+                var ex = Assert.ThrowsException<TikCommandTrapException>(
+                    () => conn.CreateCommandAndParameters("/no/such/export", "file", "x").ExecuteNonQuery());
+                StringAssert.Contains(ex.Message, "bad parameter such");
+                conn.CreateCommandAndParameters("/system/script/run", TikSpecialProperties.Id, "*1").ExecuteNonQuery();
+            }
+        }
+
         // ── A raw command that failed says so, on every Execute shape ─────────
 
         [TestMethod]

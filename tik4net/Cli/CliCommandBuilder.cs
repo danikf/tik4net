@@ -1298,7 +1298,7 @@ namespace tik4net.Cli
         /// byte in every encoding a terminal uses, so this needs no encoding. A non-ASCII character does, and the console
         /// escapes it (<see cref="CliTerminalLine.ForTerminal"/>).
         /// </remarks>
-        private static string EscapeInsideQuotes(string value)
+        internal static string EscapeInsideQuotes(string value)
         {
             var sb = new StringBuilder(value.Length + 8);
             foreach (char c in value)

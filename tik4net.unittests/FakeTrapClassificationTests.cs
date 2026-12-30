@@ -23,6 +23,8 @@ namespace tik4net.unittests
         [DataRow("no such item", typeof(TikNoSuchItemException))]
         [DataRow("no such command", typeof(TikNoSuchCommandException))]
         [DataRow("failure: already have such address", typeof(TikAlreadyHaveSuchItemException))]
+        [DataRow("failure: file already exists", typeof(TikAlreadyHaveSuchItemException))]
+        [DataRow("Bad Request: failure: directory already exists", typeof(TikAlreadyHaveSuchItemException))]
         [DataRow("bad address", typeof(TikCommandTrapException))]
         public void ATrapThrowsTheExceptionItsTextClassifiesInto(string message, Type expected)
         {

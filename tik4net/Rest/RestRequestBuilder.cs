@@ -144,8 +144,9 @@ namespace tik4net.Rest
 
             // PATCH addresses one record. No .id is a singleton (or 'numbers') and has nothing to put in the URL: PATCH
             // answers 400 "missing or invalid resource identifier" there. A list of ids in the URL is applied and then
-            // answered with 404 (7.25). POST /set is the router's own spelling of both.
-            if (id == null || id.IndexOf(',') >= 0)
+            // answered with 404 (7.25), and so is a rename of a row whose id is its name (a '**' id: /file on 7.21+), because
+            // the id in the URL is gone by then. POST /set is the router's own spelling of all three.
+            if (id == null || id.IndexOf(',') >= 0 || id.StartsWith("**", StringComparison.Ordinal))
                 return new RestRequest(HttpMethod.Post, menu + "/set", WriteBody(BuildInputs(parameters, includeFilters: false)));
 
             var body = BuildInputs(parameters, includeFilters: false);

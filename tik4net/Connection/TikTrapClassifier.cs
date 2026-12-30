@@ -50,9 +50,11 @@ namespace tik4net.Connection
 
             // Duplicate item: API "failure: already have ... such ..."; CLI/REST "already have such item" /
             // "item with such name already exists". Word order differs between the two phrasings, so both
-            // are checked independently rather than as one substring.
+            // are checked independently rather than as one substring. /file says "file already exists" and "directory
+            // already exists", which WinBox native reports with its code for a duplicate.
             if ((lower.Contains("already have") && lower.Contains("such"))
-                || lower.Contains("item with such name already"))
+                || lower.Contains("item with such name already")
+                || lower.Contains("file already exists") || lower.Contains("directory already exists"))
                 return TikTrapKind.AlreadyHaveSuchItem;
 
             return TikTrapKind.Generic;

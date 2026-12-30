@@ -47,6 +47,13 @@ namespace tik4net.Winbox
         internal static bool IdIsTheName(string apiPath, Version? routerVersion)
             => routerVersion != null && NameIdSince.TryGetValue(apiPath, out var since) && routerVersion >= since;
 
+        /// <summary>
+        /// The window that takes a RENAME of a file on RouterOS 7.21+, addressed by the file's name
+        /// (<see cref="WinboxM2Protocol.RecordKey.NameId"/>). The numeric-handle window <c>[72]</c> answers success to a
+        /// new name there and changes nothing (7.21.5 and 7.25.3, 2026-12-30).
+        /// </summary>
+        internal static readonly WinboxHandler FilesByName = new WinboxHandler(72, 5);
+
         // The '**' id is the row's name as an M2 field — key 0xFE0010 (the Name key, sfe0010), then the string's type byte
         // and length — written as one big-endian number in base62. Type 0x21 carries a one-byte length, 0x20 a two-byte
         // little-endian one, as every M2 string does. Both measured on 7.25.3: names of 5 to 59 bytes and one of 301.

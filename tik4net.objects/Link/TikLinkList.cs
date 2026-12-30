@@ -17,7 +17,7 @@ namespace tik4net.Link
     /// (its <c>SupportedOperations</c>) is refused when called, as by the mapper.
     /// </remarks>
     /// <typeparam name="TEntity">The entity of the menu.</typeparam>
-    public class TikLinkList<TEntity> : TikLinkDeletableList<TEntity>
+    public class TikLinkList<TEntity> : TikLinkDeletableList<TEntity>, ITikLinkExportable
         where TEntity : new()
     {
         /// <summary>A node over <paramref name="connection"/>.</summary>
@@ -27,6 +27,8 @@ namespace tik4net.Link
             : base(connection)
         {
         }
+
+        string? ITikLinkExportable.ExportPath => TikLinkExportExtensions.PathOf<TEntity>();
 
         /// <summary>
         /// Adds the row (an empty <c>.id</c>) or updates it; <see cref="TikConnectionExtensions.Save{TEntity}"/>.

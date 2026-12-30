@@ -173,11 +173,39 @@ namespace tik4net.unittests.Objects
             var orphans = typeof(TikEntityAttribute).Assembly.GetTypes()
                 .Where(t => t.IsClass && t.IsPublic && t.IsAbstract && t.IsSealed)   // static
                 .Where(t => t.Name.EndsWith("CommandExtensions", StringComparison.Ordinal) && !t.Name.StartsWith("Tik", StringComparison.Ordinal))
+                // /export is a verb of the nodes, not a node: EachConfigurationMenuExportsItsOwnPath.
+                .Where(t => t != typeof(ExportCommandExtensions))
                 .Where(t => !commandChains.Contains(t.Name.Substring(0, t.Name.Length - "CommandExtensions".Length)))
                 .Select(t => t.Name)
                 .ToList();
 
             Assert.AreEqual(0, orphans.Count, "Command helpers with no node in the tree: " + string.Join(", ", orphans));
+        }
+
+        [TestMethod]
+        public void EachConfigurationMenuExportsItsOwnPath()
+        {
+            // Measured on 7.21.5 and 7.25.3: a menu, a writable list and a settings menu have `export`; a read-only list,
+            // a list with remove alone and a command do not.
+            var tree = Walk();
+            var problems = new List<string>();
+            foreach (var node in tree)
+            {
+                var definition = node.Type.IsGenericType ? node.Type.GetGenericTypeDefinition() : node.Type;
+                bool holdsConfiguration = node.Type.IsSubclassOf(typeof(TikLinkMenu)) || definition == typeof(TikLinkList<>)
+                    || definition == typeof(TikLinkOrderedList<>) || definition == typeof(TikLinkSettableList<>) || definition == typeof(TikLinkSingleton<>);
+                if (holdsConfiguration != typeof(ITikLinkExportable).IsAssignableFrom(node.Type))
+                    problems.Add("Link." + node.Chain + ": " + Display(node.Type) + (holdsConfiguration ? " cannot" : " can") + " export");
+                else if (holdsConfiguration)
+                {
+                    string want = node.Entity?.GetCustomAttribute<TikEntityAttribute>()!.EntityPath ?? RouterPath(node, tree);
+                    string? path = ((ITikLinkExportable)Build(node)).ExportPath;
+                    if (path != want)
+                        problems.Add("Link." + node.Chain + " exports " + path + ", its menu is " + want);
+                }
+            }
+
+            Assert.AreEqual(0, problems.Count, string.Join(Environment.NewLine, problems));
         }
 
         [TestMethod]
@@ -298,11 +326,8 @@ namespace tik4net.unittests.Objects
                || (!type.IsGenericType && type.Namespace == "tik4net.Link"
                    && type.Name.StartsWith("TikLink", StringComparison.Ordinal) && type.Name.EndsWith("Command", StringComparison.Ordinal));
 
-        /// <summary>
-        /// The command a node with no entity sends: its internal <c>CommandPath</c>, read from a node built down its chain
-        /// over a fake connection (each node is created by its parent's property, as a caller's would be).
-        /// </summary>
-        private static string CommandPathOf(Node node)
+        /// <summary>The node, built down its chain over a fake connection: each is created by its parent's property, as a caller's would be.</summary>
+        private static object Build(Node node)
         {
             object current = new TikLink(new tik4net.Testing.TikFakeConnection());
             var edges = Edges();
@@ -315,6 +340,13 @@ namespace tik4net.unittests.Objects
                 current = getter.Invoke(null, new[] { current })!;
             }
 
+            return current;
+        }
+
+        /// <summary>The command a node with no entity sends: its internal <c>CommandPath</c>.</summary>
+        private static string CommandPathOf(Node node)
+        {
+            object current = Build(node);
             var property = current.GetType().GetProperty("CommandPath", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
             Assert.IsNotNull(property, "Link." + node.Chain + ": " + current.GetType().Name + " has no CommandPath");
             return (string)property!.GetValue(current)!;
@@ -401,7 +433,9 @@ namespace tik4net.unittests.Objects
             sb.Append("# The TikLink menu tree\n\n");
             sb.Append("Every node under `connection.Link`, with the type its property returns. The tree mirrors the menus of the latest\n");
             sb.Append("RouterOS 7; an entity only RouterOS 6 has is reached through `connection.Link.OfList<T>()` or `OfSingle<T>()`.\n");
-            sb.Append("A changed node type is a changed return type: regenerate this file with `TIK4NET_UPDATE_DOCS=1` and review the diff.\n");
+            sb.Append("A changed node type is a changed return type: regenerate this file with `TIK4NET_UPDATE_DOCS=1` and review the diff.\n\n");
+            sb.Append("`connection.Link` and every node here that is a `…Menu`, `TikLinkList`, `TikLinkOrderedList`, `TikLinkSettableList` or\n");
+            sb.Append("`TikLinkSingleton` also has `Export` and `ExportToFile`, for its own menu.\n");
 
             foreach (var top in tree.Where(n => !n.Chain.Contains('.')).OrderBy(n => n.Chain, StringComparer.Ordinal))
             {

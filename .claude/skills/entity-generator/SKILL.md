@@ -406,7 +406,8 @@ Take the first row that matches (the same order as `LinkTreeTests.RuleType`):
   The parameter is the parent's last segment in camelCase (`interfaceMenu` where the plain name is a keyword).
 - **Missing parent menu** (no node for `/x/y` yet, and `/x/y` has no entity of its own): add, at the top of the same
   file, a `public sealed class TikLink<Chain>Menu : TikLinkMenu` — `<Chain>` is the PascalCase path joined with no dots
-  (`/ip/ipsec/key` → `TikLinkIpIpsecKeyMenu`) — with the constructor and XML docs copied from a neighbouring menu class;
+  (`/ip/ipsec/key` → `TikLinkIpIpsecKeyMenu`) — with the constructor and XML docs copied from a neighbouring menu class,
+  its own router path in `base(connection, "/x/y")`;
   hang it on *its* parent as `public TikLink<Chain>Menu Y => new(x.InnerConnection);` with
   `<summary>The <c>/x/y</c> menu.</summary>`, and open an `extension(TikLink<Chain>Menu y)` block for its children.
   A menu class must lead to at least one entity or command and appear in the tree exactly once.

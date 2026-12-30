@@ -8,7 +8,8 @@ namespace tik4net.Objects.TikSystem
     /// /file — user-space file list on the router. Displays files stored on the router's flash/disk,
     /// including uploaded files, logs, and installed packages (.npk). Package files additionally expose
     /// architecture, build time, name, and version fields. File contents can be read and written for
-    /// text files up to 60 KB; larger files require the API <c>read</c> command with offset/chunk-size.
+    /// small text files; a whole file of any kind is moved by <see cref="FileConnectionExtensions.DownloadFile"/> and
+    /// <see cref="FileConnectionExtensions.UploadFile"/>.
     /// </summary>
     [TikEntity("/file")]
     public class File
@@ -58,8 +59,8 @@ namespace tik4net.Objects.TikSystem
         public TikField<DateTime?> LastModified { get; private set; }
 
         /// <summary>
-        /// contents — the full text content of the file. Writable for text files up to 60 KB;
-        /// reading or writing larger files requires the API <c>read</c> command.
+        /// contents — the text of the file. Writable up to 60 KB; the API prints it only for a file under 4096 bytes. For a
+        /// larger or a binary file use <see cref="FileConnectionExtensions.DownloadFile"/>.
         /// <para>
         /// Marked <see cref="TikPropertyAttribute.IsFreeText"/>: a file body routinely contains <c>;</c>,
         /// <c>=</c> and newlines — the very characters RouterOS's unescaped <c>as-value</c> output uses as

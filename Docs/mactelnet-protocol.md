@@ -26,7 +26,9 @@ without requiring IP connectivity. Key use case: recovery and bootstrap of a rou
 IP address assigned.
 
 - **Transport:** UDP broadcast, port **20561** (see [UDP communication](#udp-communication--details))
-- **Max packet size:** 1500 bytes
+- **Max packet size:** 1500 bytes, headers included. The router does not take a fragmented datagram: a DATA packet beyond
+  one frame is never acknowledged (7.25.3 and 7.21.5). DATA is a byte stream, so a longer message goes out as several
+  packets, each with the counter it continues at; tik4net cuts at 1400 bytes of payload (`MacLayerTransport.Send`).
 - **Encryption:** the login is EC-SRP5 (MD5 before 6.43), so the password never travels; the console session
   after it is **in clear**. WinBox over the same layer is encrypted end to end
   ([WinBox over the MAC layer](#winbox-over-the-mac-layer)).
@@ -389,7 +391,7 @@ The authoritative list, with each constant's encoding, is `tik4net/Winbox/Winbox
 |---|---|---|
 | `[13, 4]` | system info | `7` read version/board/identity; legacy login: `4` salt, `1` login |
 | `[76]` | mepty (terminal PTY) | `0x0A0065` open a terminal, `0x0A0067` data, `0x0A0066` close |
-| `[2, 2]` | mproxy (file proxy) | `7` open a file under `/home/web/webfig/`, `4` read a chunk, `5` legacy-login setup |
+| `[2, 2]` | mproxy (file proxy) | `7` open a file under `/home/web/webfig/`, `4` read a chunk, `5` legacy-login setup; `1` create, `2` write, `3` open for reading and `5` cancel a file of `/file` |
 
 Every other handler and command — the whole configuration tree — is named by the router's own `.jg`
 catalog, which tik4net downloads at open: [jg-catalog-format.md](jg-catalog-format.md),

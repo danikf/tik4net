@@ -434,11 +434,32 @@ namespace tik4net.WinboxNative
                 _host.References.Forget();
                 return;
             }
+            bool renamesFile = WinboxNativeConnection.ApiPathOf(descriptor.CommandText) == "/file"
+                && WinboxNativeConnection.FindParam(descriptor, "name") != null;
+            // RouterOS 6 cannot rename a file: the API answers this trap, the window [72] success and no change (6.49.21).
+            if (renamesFile && _host.RouterVersion?.Major == 6)
+                throw _host.TrapFor(descriptor.CommandText, "unknown parameter 'name': RouterOS 6 cannot rename a file");
             int id = await ResolveRecordIdAsync(handler, resolver, descriptor, required: true,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             _host.References.Forget();   // a set can RENAME the row another table refers to
+            if (renamesFile && WinboxRecordId.IdIsTheName("/file", _host.RouterVersion))
+            {
+                await RenameByNameAsync(handler, id, await encodeFields().ConfigureAwait(false), descriptor, cancellationToken)
+                    .ConfigureAwait(false);
+                return;
+            }
             await _host.Ops.SetAsync(handler, id, await encodeFields().ConfigureAwait(false), cancellationToken)
                 .ConfigureAwait(false);
+        }
+
+        // A file on RouterOS 7.21+ is renamed in the window that knows it by name (see WinboxRecordId.FilesByName).
+        private async Task RenameByNameAsync(WinboxHandler handler, int id, List<byte[]> fields, TikCommandDescriptor descriptor,
+            CancellationToken cancellationToken)
+        {
+            M2Record row = await _host.Ops.GetOneAsync(handler, id, cancellationToken).ConfigureAwait(false);
+            if (!row.TryGetValue(WinboxM2Protocol.RecordKey.RowName, out var name) || !(name.Value is string current))
+                throw _host.TrapFor(descriptor.CommandText, "the router's record of this row carries no name, so it cannot be renamed.");
+            await _host.Ops.SetByNameAsync(WinboxRecordId.FilesByName, current, fields, cancellationToken).ConfigureAwait(false);
         }
 
         // The optional .id of a singleton write. Only the literal "*HEX" handle is honored — the hidden

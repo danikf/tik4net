@@ -1024,6 +1024,9 @@ namespace tik4net.Cli
             // by phrase, or it is reported to the caller as success.
             CliErrorParser.ThrowIfError(output, CommandFor(descriptor),
                 silentOnSuccess: CliErrorParser.IsSilentOnSuccessVerb(verb));
+            // A wrong path or argument of any other verb is one parse error; 'run' answers what the script printed.
+            if (verb != "run")
+                CliErrorParser.ThrowIfSyntaxError(output, CommandFor(descriptor));
             if (descriptor.Parameters.Any(p => p.Name == TikSpecialProperties.Id))
                 CliErrorParser.ThrowIfRowsRefused(output, CommandFor(descriptor));
         }

@@ -16,7 +16,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkSystemMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/system")
         {
         }
     }
@@ -28,7 +28,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkSystemNtpMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/system/ntp")
         {
         }
     }
@@ -40,7 +40,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkSystemBackupMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/system/backup")
         {
         }
     }

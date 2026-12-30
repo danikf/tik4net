@@ -18,7 +18,8 @@ namespace tik4net.Objects.TikSystem
         /// encrypted with <paramref name="password"/> when one is given.
         /// </summary>
         /// <remarks>
-        /// The method returns once the file is written. Without a password the file is not encrypted (RouterOS 6.43 and
+        /// The method returns once the command has ended. RouterOS 7.21 lists the file a moment later;
+        /// <see cref="FileConnectionExtensions.DownloadFile"/> waits for it. Without a password the file is not encrypted (RouterOS 6.43 and
         /// later). An existing file of the same name is replaced. On WinBox native the command is the Files window's
         /// <i>Backup</i>.
         /// </remarks>

@@ -16,7 +16,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkRoutingMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/routing")
         {
         }
     }
@@ -28,7 +28,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkRoutingBgpMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/routing/bgp")
         {
         }
     }
@@ -40,7 +40,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkRoutingFilterMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/routing/filter")
         {
         }
     }
@@ -52,7 +52,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkRoutingOspfMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/routing/ospf")
         {
         }
     }
@@ -64,7 +64,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkRoutingStatsMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/routing/stats")
         {
         }
     }

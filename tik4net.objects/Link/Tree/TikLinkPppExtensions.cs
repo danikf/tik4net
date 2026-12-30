@@ -12,7 +12,7 @@ namespace tik4net.Link
         /// <param name="connection">The connection the menu's children send their commands over.</param>
         /// <exception cref="System.ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
         public TikLinkPppMenu(ITikConnection connection)
-            : base(connection)
+            : base(connection, "/ppp")
         {
         }
     }

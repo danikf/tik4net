@@ -62,6 +62,33 @@ namespace tik4net.unittests.MacTelnet
             Assert.AreEqual(0xAA, resent.payload[0]);
         }
 
+        /// <summary>
+        /// A payload over one Ethernet frame goes out as several DATA packets that continue each other's counter. As one
+        /// datagram it was never acknowledged: RouterOS does not take a fragmented one (7.25.3 and 7.21.5, 2026-12-30).
+        /// </summary>
+        [TestMethod]
+        public void ALongPayload_IsSplitIntoPacketsThatContinueTheStream()
+        {
+            var payload = new byte[4000];
+            for (int i = 0; i < payload.Length; i++) payload[i] = (byte)(i % 251);
+            _client.SendData(payload);
+
+            var received = new System.Collections.Generic.List<byte>();
+            while (received.Count < payload.Length)
+            {
+                var packet = ReceiveFromRouter();
+                Assert.AreEqual((uint)received.Count, packet.counter);
+                Assert.IsTrue(packet.payload.Length + 22 + 28 <= 1500, "a packet of " + packet.payload.Length + " bytes does not fit a frame");
+                received.AddRange(packet.payload);
+            }
+            CollectionAssert.AreEqual(payload, received);
+
+            _client.Ack(1400);   // the second packet was lost
+            LetTheHeadAge();
+            Assert.IsTrue(_client.Retransmit());
+            Assert.AreEqual(1400u, ReceiveFromRouter().counter);
+        }
+
         /// <summary>A cumulative ACK past both packets retires both — there is nothing left to resend.</summary>
         [TestMethod]
         public void CumulativeAck_RetiresEveryPacketBelowIt()
