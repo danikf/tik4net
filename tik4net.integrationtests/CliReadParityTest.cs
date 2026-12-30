@@ -135,6 +135,11 @@ namespace tik4net.integrationtests
         [TestCategory(TestCategories.AnyRouter)]
         public void AWholeLogIsRead()
         {
+            // An upload over a terminal logs its content, about 1 kB a row: 100 such rows are past the 69 kB a MAC-layer
+            // answer survives a lost datagram with (Docs/findings-mactelnet.md 9.6), and the read is refused.
+            if (Connection is ITikMacLayerConnection && Connection is ITikCliPagedReadConnection paged)
+                paged.CliReadPageSize = 50;
+
             var rows = Connection.CreateCommand("/log/print").ExecuteList().ToList();
             int apiCount;
             using (var api = LabSetup(TikConnectionType.Api).Create(TikConnectionType.Api))

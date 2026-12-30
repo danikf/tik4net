@@ -1088,6 +1088,14 @@ settles as before. Console log lines after the count line are skipped,
 here and by `CleanOutput`'s trailing-prompt loop — left in, the prompts above such a line stayed after the count and
 the count read as missing.
 
+**A deprecation notice comes at the idle prompt, after the command that caused it** (7.25.3, Telnet and SSH). A line that
+used a deprecated word (`/ip ipsec profile set … ppk=psk`) is answered at once; about 0.7 s later RouterOS writes
+`Deprecation warning:`, the words indented by two spaces and `Preceding keywords will be removed in future versions,
+please update your syntax`, and repaints the prompt. While another command runs it is held back until that command's
+prompt, or not written at all, so it never splits an answer but can follow the next command's. It carries no time stamp
+and is not a log line. `CliOutputCleaner.DeprecationNoticeStart` takes it off only behind a prompt line; the same text
+without a prompt in front of it is data.
+
 **The fix: the command's own echo is the anchor.** RouterOS echoes the command before it answers it, so
 the response carries its own identity.
 

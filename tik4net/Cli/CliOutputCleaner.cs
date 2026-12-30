@@ -94,7 +94,10 @@ namespace tik4net.Cli
                 // "prompt, log line, prompt": the log line is skipped like a prompt, or it ends this loop with the
                 // prompts above it still inside the data — after the count line of a counted read, which then
                 // reads as missing (measured over SSH under load, a WinBox login failure from another session).
-                if (CliPromptText.IsPromptLine(lines[end]) || IsRouterLogLine(lines[end]))
+                int notice = DeprecationNoticeStart(lines, end);
+                if (notice >= start)
+                    end = notice - 1;
+                else if (CliPromptText.IsPromptLine(lines[end]) || IsRouterLogLine(lines[end]))
                     end--;
                 else
                     break;
@@ -253,6 +256,32 @@ namespace tik4net.Cli
         {
             s = (s ?? string.Empty).Replace("\r", "\\r").Replace("\n", "\\n").Trim();
             return s.Length > 80 ? s.Substring(0, 80) + "…" : s;
+        }
+
+        /// <summary>
+        /// The index of the first line of the deprecation notice whose last line is <paramref name="lines"/>[<paramref name="last"/>],
+        /// or -1 when no notice ends there.
+        /// </summary>
+        /// <remarks>
+        /// RouterOS 7.25 writes the notice at its idle prompt about 0.7 s after a line that used a deprecated word
+        /// (<c>ppk=psk</c>), and repaints the prompt: <c>Deprecation warning:</c>, the words indented by two spaces, one a
+        /// line, <c>Preceding keywords will be removed in future versions, …</c>. By then the next command may have been
+        /// answered, and the notice lands behind that answer. It never comes while a command runs (Docs/findings-cli.md §7),
+        /// so it always follows a prompt line; the same text with no prompt in front of it is data.
+        /// </remarks>
+        internal static int DeprecationNoticeStart(string[] lines, int last)
+        {
+            if (!lines[last].StartsWith("Preceding keywords will be removed", StringComparison.Ordinal))
+                return -1;
+            int at = last - 1;
+            while (at >= 0 && lines[at].StartsWith("  ", StringComparison.Ordinal))
+                at--;
+            if (at < 0 || at == last - 1 || lines[at].Trim() != "Deprecation warning:")
+                return -1;
+            int before = at - 1;
+            while (before >= 0 && string.IsNullOrWhiteSpace(lines[before]))
+                before--;
+            return before >= 0 && CliPromptText.IsPromptLine(lines[before]) ? at : -1;
         }
 
         /// <summary>
