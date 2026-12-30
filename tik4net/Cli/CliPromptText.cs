@@ -47,12 +47,18 @@ namespace tik4net.Cli
             return CliOutputCleaner.CleanOutput(strippedSoFar, sentCommand).Length == 0 ? PromptVerdict.NotYet : PromptVerdict.Settle;
         }
 
-        // The last line that is not blank, a prompt or a console log line.
+        // The last line that is not blank, a prompt, a console log line or part of a deprecation notice.
         private static string? LastContentLine(string stripped)
         {
             string[] lines = stripped.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
             for (int i = lines.Length - 1; i >= 0; i--)
             {
+                int notice = CliOutputCleaner.DeprecationNoticeStart(lines, i);
+                if (notice >= 0)
+                {
+                    i = notice;
+                    continue;
+                }
                 string line = lines[i].Trim();
                 if (line.Length > 0 && !IsPromptLine(line) && !CliOutputCleaner.IsRouterLogLine(line))
                     return line;

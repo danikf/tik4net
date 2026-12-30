@@ -31,6 +31,39 @@ namespace tik4net.unittests.Cli
             Assert.AreEqual("row1\n#n=1/num", CliOutputCleaner.CleanOutput(raw, sent));
         }
 
+        // RouterOS 7.25 prints this at its idle prompt about 0.7 s after a line that used a deprecated word, so it can
+        // land behind the answer of the NEXT command. Bytes measured over Telnet on 7.25.3.
+        private const string DeprecationNotice = "\rDeprecation warning:\r\n  psk\r\nPreceding keywords will be removed in "
+            + "future versions, please update your syntax\r\n\r" + Prompt;
+
+        [TestMethod]
+        [DataRow(DeprecationNotice, DisplayName = "one notice")]
+        [DataRow(DeprecationNotice + DeprecationNotice, DisplayName = "two notices")]
+        public void ADeprecationNoticeBehindTheAnswerIsNotPartOfIt(string notice)
+        {
+            const string sent = ":local d [/ip tftp settings print as-value]; :put $d; :put (\"#n=\" . [:len $d])";
+            string raw = sent + "\r\n\rrow1\r\n#n=1/num\r\n\r\r\r" + Prompt + notice;
+
+            Assert.AreEqual("row1\n#n=1/num", CliOutputCleaner.CleanOutput(raw, sent));
+            Assert.AreEqual(CliPromptText.PromptVerdict.Complete, CliPromptText.JudgePrompt(raw, sent));
+        }
+
+        [TestMethod]
+        public void ADeprecationNoticeBehindASilentWriteDoesNotLookLikeAnError()
+        {
+            const string sent = "/ip ipsec profile set [find .id=*2] ppk=psk";
+            Assert.AreEqual(string.Empty, CliOutputCleaner.CleanOutput(sent + "\r\n\r\r\r\r" + Prompt + DeprecationNotice, sent));
+        }
+
+        [TestMethod]
+        public void TheTextOfADeprecationNoticeInsideAnAnswerIsKept()
+        {
+            const string sent = ":put [/system script get 0 source]";
+            const string text = "Deprecation warning:\r\n  psk\r\nPreceding keywords will be removed in future versions, please update your syntax";
+            Assert.AreEqual(text.Replace("\r\n", "\n"), CliOutputCleaner.CleanOutput(sent + "\r\n" + text + "\r\n\r" + Prompt, sent),
+                "no prompt in front of it: it is the value");
+        }
+
         [TestMethod]
         public void CleanOutput_StripsTheEchoOfASlashPrefixedCommand()
         {
