@@ -139,6 +139,8 @@ jobs:
             - **Commands with no entity** — `ExecuteScript(":put …")` returns a script's output; `RunScript`, `SaveBackup`, `Reboot`, `Shutdown`
             - **Typed options and live monitors for commands** — `ToolPingOptions`, `ToolTracerouteOptions`, `ToolTorchOptions`, monitors to a callback, several interfaces in one call
             - **Only some fields, create if not exists** — `LoadAll<T>(x => x.List, x => x.Address)`, `LoadOrCreate(filter, create)`
+            - **Files, backup and export** — `DownloadFile`, `UploadFile`, delete, rename, directories; `Export()` returns the configuration as text, `Link.Ip.Firewall.ExportToFile("firewall")` writes it on the router
+            - **List merge with a plan** — `CreatePlan()` shows each row and field that would change, `Apply()` sends exactly that
             - **Connection string builder** — a desktop app, attached below, and `TikConnectionStringBuilder` in the library
 
             ### Breaking changes (from 5.0)
@@ -149,6 +151,7 @@ jobs:
             - **`Ping`, `Traceroute`, `RomonPing` and `RomonDiscover` return `IList<T>`**; `Ping`'s parameter `cnt` is `count`
             - **`ToolTorch.SrcPort` and `DstPort` are `TikServicePort`**, not `string`
             - **`IpsecProfile.Ppk` is an enum**, `IpsecProfile.PpkType`, not `bool`
+            - **An update of a list merge sends only the fields that differ**, not every `Field(…)` of the row
             - **JSON on netstandard2.0**: a `TikField` is written as its value, as the net8.0 build of 5.0 wrote it
             - **REST refuses a ping or traceroute monitor without a count**
             - **A transport of your own overrides `CloseInternal` / `DisposeInternal`**, not `Close` / `Dispose`
