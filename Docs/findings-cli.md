@@ -843,8 +843,33 @@ The console puts a missing value below every other one, whatever the field's typ
 :put [:len [/interface find (l2mtu~"." && l2mtu<9999)]]   → 0, as the API's ?<l2mtu=9999
 ```
 
-The same for a date, an address, a duration and a text. `CliCommandBuilder` writes `?<name=value` as
-`(name~"." && name<value)`; `>` needs nothing.
+The same for a date, an address, a duration and a text. `CliCommandBuilder` therefore asks for `name~"."` as well.
+
+### The console orders numbers and durations, and no text
+
+`where name<value` and `where name>value` against the API's `?<name=value` and `?>name=value` (2026-12-31), by the
+`:typeof` of the field:
+
+| Field | 7.25.3, 7.21.5 | 6.49.21 |
+|---|---|---|
+| `num` (`mtu`, `tx-byte`, `port`) with a number | as the API | as the API |
+| `time` (a connection's `timeout`) with a duration or a number | as the API | as the API |
+| `str` (`name`, `type`, `mac-address`, `/log message`), value bare | no row; every row when the value is a number | no row |
+| `str`, value quoted, or `[:tostr $name]` | **every row, for `<` and `>` alike** | no row |
+| `/ip address address` with an address | every row, for `<` and `>` alike | no row |
+
+`message>a-b-` bare is refused with "missing value for where". So quoting repairs nothing, and the library decides:
+`CliCommandBuilder.BuildWhereClause` asks the console for every row that may match, and `CliComparisonFilter` keeps the
+rows the API would return, by the order in the next section.
+
+```
+?>mtu=1400    → where (mtu~"." && ([:typeof $"mtu"]!="num" || mtu>1400))
+?>name=eth    → where name~"."
+?<name=eth #! → where !(false)
+```
+
+A comparison of text thus reads every row that has the field, and one of a number only the rows it selects. Text compared
+on a field the console knows but does not print is refused: neither side could decide it.
 
 ### How the router orders the values of a query
 
@@ -853,7 +878,7 @@ library:
 
 | Values | Order |
 |---|---|
-| durations | by length; a word (`none`) is above every length |
+| durations | by length, a bare number being seconds; a word (`none`) is above every length |
 | prefixes | by address, then by prefix length: `0.0.0.0/0` < `30.0.0.0/8` < `192.168.4.0/16` < `192.168.4.0/24`. 6.49.21 answers `?>dst-address=30.0.0.0/8` on `/ip/route` with no row, `192.168.4.0/24` included |
 | dates | by time, when the value is spelled as 7.x prints it (`2026-10-01`, `2026-10-01 05:00:00`); the 6.x spelling matches nothing over the API and REST. 6.49.21 compares a date as text, in either spelling |
 

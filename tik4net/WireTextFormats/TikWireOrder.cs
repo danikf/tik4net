@@ -28,6 +28,9 @@ namespace tik4net.WireTextFormats
             // At least one a real length: two words have no length to compare. Before the rates, as '1m' reads as either.
             if (TikDuration.TryParse(a, out TikDuration da) && TikDuration.TryParse(b, out TikDuration db) && (da.HasValue || db.HasValue))
                 return da.CompareTo(db);
+            // A bare number asked of a duration is seconds: '?>timeout=5' selects what '?>timeout=5s' does (7.25.3, 6.49.21).
+            if (TryNumber(b!, out double seconds) && TikDuration.TryParse(a, out da) && da.HasValue)
+                return da.Value!.Value.TotalSeconds.CompareTo(seconds);
             if (TikDataRate.TryParse(a, out TikDataRate ra) && TikDataRate.TryParse(b, out TikDataRate rb) && (ra.HasValue || rb.HasValue))
                 return ra.CompareTo(rb);
             if (TryAddress(a!, out byte[] aa, out int pa) && TryAddress(b!, out byte[] ab, out int pb))
