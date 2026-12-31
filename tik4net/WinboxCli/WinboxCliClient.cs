@@ -547,6 +547,12 @@ namespace tik4net.WinboxCli
 
         bool ICliConsoleCarrier.WriteRefusedByClose => false;
 
+        Task ICliConsoleCarrier.SendLineAsync(string line, CancellationToken ct)
+        {
+            SendInput(_encoding.GetBytes(line + Cli.CliTerminalText.Enter));
+            return Task.CompletedTask;
+        }
+
         Task ICliConsoleCarrier.SendAsync(byte[] keys, CancellationToken ct)
         {
             SendInput(keys);

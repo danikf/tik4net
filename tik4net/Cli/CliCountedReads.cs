@@ -12,23 +12,15 @@ namespace tik4net.Cli
     internal sealed class CliCountedReads
     {
         private int _depth;
-        private int _retakeable;
 
         /// <summary>Whether a counted read is on the wire.</summary>
         internal bool InFlight => Volatile.Read(ref _depth) > 0;
 
-        /// <summary>Whether the read on the wire is a window of more than one row, which its reader takes again with fewer
-        /// when the answer is refused as incomplete.</summary>
-        internal bool RetakeableWindowInFlight => Volatile.Read(ref _retakeable) > 0;
-
         /// <summary>Marks a counted read on the wire until the result is disposed.</summary>
-        /// <param name="retakeableWindow">See <see cref="RetakeableWindowInFlight"/>.</param>
-        internal Scope Enter(bool retakeableWindow = false)
+        internal Scope Enter()
         {
             Interlocked.Increment(ref _depth);
-            if (retakeableWindow)
-                Interlocked.Increment(ref _retakeable);
-            return new Scope(this, retakeableWindow);
+            return new Scope(this);
         }
 
         /// <summary>One counted read; disposing it ends it.</summary>
@@ -36,20 +28,9 @@ namespace tik4net.Cli
         {
             private readonly CliCountedReads _owner;
 
-            private readonly bool _retakeableWindow;
+            internal Scope(CliCountedReads owner) => _owner = owner;
 
-            internal Scope(CliCountedReads owner, bool retakeableWindow)
-            {
-                _owner = owner;
-                _retakeableWindow = retakeableWindow;
-            }
-
-            public void Dispose()
-            {
-                Interlocked.Decrement(ref _owner._depth);
-                if (_retakeableWindow)
-                    Interlocked.Decrement(ref _owner._retakeable);
-            }
+            public void Dispose() => Interlocked.Decrement(ref _owner._depth);
         }
     }
 }

@@ -935,9 +935,6 @@ namespace tik4net.Cli
         /// </summary>
         private protected bool IsCountedReadInFlight => _countedReads.InFlight;
 
-        /// <inheritdoc cref="CliCountedReads.RetakeableWindowInFlight"/>
-        private protected bool IsRetakeableWindowInFlight => _countedReads.RetakeableWindowInFlight;
-
         // The reads above, counted by the collaborators that send them; for the connection's lifetime.
         private readonly CliCountedReads _countedReads = new CliCountedReads();
 

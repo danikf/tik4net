@@ -93,12 +93,15 @@ namespace tik4net.MacTelnet
             return new CliTerminalOpen(terminal, terminal.Login);
         }
 
+        // What the last answer said about the router's echo, handed to a rebuilt session: its first command may be a large read.
+        private volatile bool _repaintsEcho;
+
         // One MAC-Telnet session: a new client, and its login. Through a RoMON agent host/user/password are the agent's
         // and the session continues into the target; a rebuilt session goes through here too, because it is the agent's
         // until it has been relayed again, and a command sent before that would run on the agent.
         private CliTerminalOpen Session(string host, string user, string password)
         {
-            var client = new MacTelnetUdpClient(Encoding, ClientTimeouts, RouterMac);
+            var client = new MacTelnetUdpClient(Encoding, ClientTimeouts, RouterMac) { RepaintsEcho = _repaintsEcho };
             return new CliTerminalOpen(client.Terminal, ct => LoginOrRelayAsync(host, AgentName(host),
                 user, c => client.LoginAsync(host, user, password, c), client.EnterRomonAsync, ct));
         }
@@ -107,15 +110,16 @@ namespace tik4net.MacTelnet
         // command was a counted read. Every print — a window or a whole table — carries the router's own count of its
         // records and is checked against it exactly, so the heuristic, which condemns complete answers now and then,
         // stands down for them. It still vets everything else. A streamed read is not vetted.
-        // The count does not see a value RouterOS 6 dropped out of a row, so a window near that router's limit is refused
-        // as long as its reader can take it again with fewer rows.
+        // The count does not see a value RouterOS 6 dropped or cut, so every answer near that router's limit is refused; a
+        // windowed read takes it again with fewer rows.
         private string Vetted(ICliTerminal session, string command, string answer)
         {
             var client = (MacTelnetUdpClient)((CliConsole)session).Carrier;
             if (!IsCountedReadInFlight)
                 client.ThrowIfResponseLostDatagrams(command, answer);
-            else if (IsRetakeableWindowInFlight)
-                client.ThrowIfValuesMayBeDropped(command, answer);
+            client.NoteEcho(command);
+            _repaintsEcho = client.RepaintsEcho;
+            client.ThrowIfValuesMayBeDropped(command, answer);
             return answer;
         }
     }

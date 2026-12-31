@@ -81,6 +81,7 @@ namespace tik4net.unittests.Cli
             public void End(bool answerSafeModeQuestion) { }
             public void Release() { }
 
+            public Task SendLineAsync(string line, CancellationToken ct) => SendAsync(Encoding.GetBytes(line + Enter), ct);
             public Task SendAsync(byte[] keys, CancellationToken ct)
             {
                 string s = Encoding.GetString(keys);

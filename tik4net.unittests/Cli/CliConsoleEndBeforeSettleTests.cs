@@ -62,6 +62,7 @@ namespace tik4net.unittests.Cli
             public void DiscardResidue(bool beforeCommand) { }
             public void ThrowIfEnded(string what) { }
             public bool WriteRefusedByClose => false;
+            public Task SendLineAsync(string line, CancellationToken ct) => SendAsync(Encoding.GetBytes(line + Enter), ct);
             public Task SendAsync(byte[] keys, CancellationToken ct)
             {
                 _typed = Encoding.GetString(keys).TrimEnd('\r');

@@ -1,6 +1,7 @@
 using System;
 using System.Net;
 using System.Net.Sockets;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -263,44 +264,158 @@ namespace tik4net.MacTelnet
                 lost, response);
         }
 
+        // ── RouterOS 6: 64 KiB of unsent output ───────────────────────────────
+
         /// <summary>
-        /// The terminal output, in characters and with the echo, from which a RouterOS 6 answer may lack values. That router
-        /// holds 64 KiB of unsent output and drops each value that does not fit, leaving <c>message=;</c> and going on, with
-        /// its counts whole (6.49.21, Docs/findings-mactelnet.md 9.6). The margin is one value of 4 KiB.
+        /// The answer, in characters from its command's Enter, from which RouterOS 6 may have dropped part of it. That router
+        /// holds 64 KiB of unsent output and drops or cuts each value that does not fit, with its counts whole and a prompt
+        /// after them (6.49.21, Docs/findings-mactelnet.md 9.6). The smallest such answer was 62 839 characters.
         /// </summary>
         internal const int RouterOs6OutputLimit = (64 - 4) * 1024;
 
-        /// <summary>Refuses a window's answer that came near <see cref="RouterOs6OutputLimit"/> on RouterOS 6.</summary>
-        internal void ThrowIfValuesMayBeDropped(string sentCommand, string response)
+        /// <summary>
+        /// Whether the router repaints the whole line after every typed character: RouterOS 6 does, RouterOS 7 does not. Its
+        /// echo of a long command then fills most of the 64 KiB, so <see cref="TypeLineAsync"/> waits for it before Enter.
+        /// </summary>
+        internal bool RepaintsEcho { get; set; }
+
+        // Where in _rx the answer to the last line starts: after its echo, when TypeLineAsync waited for it.
+        private int _answerStart;
+
+        /// <summary>Learns <see cref="RepaintsEcho"/> from the read of <paramref name="sentCommand"/> that has just ended.</summary>
+        internal void NoteEcho(string sentCommand)
         {
-            string raw;
+            string head;
             lock (_rxLock)
-            {
-                if (_rx.Length < RouterOs6OutputLimit)
-                    return;
-                raw = _rx.ToString();
-            }
-            ThrowIfValuesMayBeDropped(raw, sentCommand, response);
+                head = _rx.ToString(0, Math.Min(_rx.Length, EchoHeadLength));
+            if (EchoIsRepaintedPerCharacter(head, sentCommand))
+                RepaintsEcho = true;
         }
 
-        /// <summary>The decision of <see cref="ThrowIfValuesMayBeDropped(string,string)"/> for the raw text of the read.</summary>
-        internal static void ThrowIfValuesMayBeDropped(string raw, string sentCommand, string response)
-        {
-            if (raw.Length < RouterOs6OutputLimit || !EchoIsRepaintedPerCharacter(raw, sentCommand))
-                return;
-            throw new TikConnectionResponseIncompleteException(
-                Transport + ": the answer to '" + sentCommand.Trim() + "' took " + raw.Length + " characters of terminal "
-                + "output, and RouterOS 6 drops values out of an answer near 64 KiB without a sign. It is refused rather "
-                + "than returned; read fewer rows at a time.",
-                0, response);
-        }
+        // Enough for the prompt and the first repaints of a line; the rest of a large answer is not searched.
+        private const int EchoHeadLength = 4096;
 
-        // RouterOS 6 repaints the prompt and the line so far after every typed character; RouterOS 7 does not.
-        private static bool EchoIsRepaintedPerCharacter(string raw, string sentCommand)
+        // RouterOS 6 writes the prompt and the line so far after every typed character, then clears to the end of the line.
+        internal static bool EchoIsRepaintedPerCharacter(string raw, string sentCommand)
         {
             const int prefix = 8;
             return sentCommand.Length > prefix
                    && raw.IndexOf("> " + sentCommand.Substring(0, prefix) + "\x1b[K", StringComparison.Ordinal) >= 0;
+        }
+
+        /// <summary>Refuses an answer that came near <see cref="RouterOs6OutputLimit"/> on RouterOS 6.</summary>
+        internal void ThrowIfValuesMayBeDropped(string sentCommand, string response)
+        {
+            int length;
+            lock (_rxLock)
+                length = _rx.Length - _answerStart;
+            ThrowIfValuesMayBeDropped(RepaintsEcho, length, sentCommand, response);
+        }
+
+        /// <summary>The decision of <see cref="ThrowIfValuesMayBeDropped(string,string)"/> for an answer of this length.</summary>
+        internal static void ThrowIfValuesMayBeDropped(bool repaintsEcho, int length, string sentCommand, string response)
+        {
+            if (!repaintsEcho || length < RouterOs6OutputLimit || PrintsOverTime(sentCommand))
+                return;
+            throw new TikConnectionResponseIncompleteException(
+                Transport + ": the answer to '" + sentCommand.Trim() + "' took " + length + " characters of terminal "
+                + "output, and RouterOS 6 drops or cuts values in an answer near 64 KiB without a sign. It is refused rather "
+                + "than returned; read fewer rows at a time, or use a transport that is not on the MAC layer.",
+                0, response);
+        }
+
+        // A monitor (torch, ping count=1000) prints as it goes, so its answer is never in the router's buffer as a whole and
+        // its length says nothing. The verb is a word before the first argument; the same word is a menu in '/ppp profile print'.
+        private static bool PrintsOverTime(string sentCommand)
+        {
+            int argument = sentCommand.IndexOf('=');
+            string[] words = (argument < 0 ? sentCommand : sentCommand.Substring(0, argument))
+                .Split(new[] { ' ', '/', '[', ']', '(', ')', '{', '}', ';' }, StringSplitOptions.RemoveEmptyEntries);
+            return words.Any(TikMonitorVerbs.Contains) && !words.Any(w => w == "print" || w == "find" || w == "get");
+        }
+
+        /// <summary>
+        /// Types <paramref name="line"/> and its Enter. On a router that <see cref="RepaintsEcho"/> the line goes in pieces, each
+        /// once the echo of the one before has arrived, and Enter after the last: what this client has acknowledged is out of
+        /// the router's buffer, so the answer has all 64 KiB.
+        /// </summary>
+        /// <remarks>
+        /// The echo grows with the square of the line and comes at 50-100 KB/s, so a line of 1000 characters takes seconds. A
+        /// cancel in that time clears the line with Ctrl-C: Enter was not typed, so the command did not run.
+        /// </remarks>
+        private async Task TypeLineAsync(string line, CancellationToken ct)
+        {
+            _answerStart = 0;
+            _endedAtWrite = _routerEnded;   // an end while the line is typed is the read's to report, as one after Enter is
+            if (RepaintsEcho)
+            {
+                int piece = Math.Max(16, MaxUnseenEcho / (line.Length + PromptAllowance));
+                for (int typed = 0; typed < line.Length; )
+                {
+                    int count = Math.Min(piece, line.Length - typed);
+                    if (char.IsHighSurrogate(line[typed + count - 1]) && typed + count < line.Length)
+                        count++;
+                    Type(line.Substring(typed, count));
+                    typed += count;
+                    await WaitForEchoAsync(line, typed, ct).ConfigureAwait(false);
+                    if (_routerEnded)
+                        return;   // the read that follows reports it, with the text that says why (a relay's end)
+                    if (ct.IsCancellationRequested)
+                    {
+                        SendTerminalBytes(new[] { CliTerminalText.CtrlC });
+                        ct.ThrowIfCancellationRequested();
+                    }
+                }
+                lock (_rxLock)
+                    _answerStart = _rx.Length;
+            }
+            Type(RepaintsEcho ? CliTerminalText.Enter : line + CliTerminalText.Enter);
+        }
+
+        // How much echo may be under way at once (half the router's buffer), and what each repaint adds to the line: the
+        // prompt with a long identity, and the escapes.
+        private const int MaxUnseenEcho = 32 * 1024;
+        private const int PromptAllowance = 80;
+
+        // The echo of a piece is over when the screen ends with the line so far, or once nothing has come for EchoQuietMs
+        // after some of it. Without the echo Enter is typed all the same, as on a router that is not waited for.
+        private const int EchoQuietMs = 300;
+        private const int EchoWaitMs = 5000;
+
+        private async Task WaitForEchoAsync(string line, int typed, CancellationToken ct)
+        {
+            string expected = line.Substring(0, typed).TrimEnd();
+            int before;
+            lock (_rxLock)
+                before = _rx.Length;
+            var total = System.Diagnostics.Stopwatch.StartNew();
+            var quiet = System.Diagnostics.Stopwatch.StartNew();
+            int last = before;
+            while (total.ElapsedMilliseconds < Math.Min(EchoWaitMs, ReceiveTimeoutMs) && !ct.IsCancellationRequested)
+            {
+                ThrowIfPumpFaulted();
+                _rxSignal.Reset();
+                if (_routerEnded)
+                    return;
+                string stripped = Snapshot(out int length);
+                if (length != last)
+                {
+                    last = length;
+                    quiet.Restart();
+                    if (stripped.TrimEnd().EndsWith(expected, StringComparison.Ordinal))
+                        return;
+                }
+                else if (length > before && quiet.ElapsedMilliseconds >= EchoQuietMs)
+                    return;
+                if (length == 0 && LastSendAbandoned)
+                    throw SessionClosed(line);
+                await _rxSignal.WaitAsync(ReadWaitMs).ConfigureAwait(false);
+            }
+        }
+
+        private void Type(string text)
+        {
+            SendTerminalBytes(_encoding.GetBytes(text));
         }
 
         // ── Close ─────────────────────────────────────────────────────────────
@@ -543,6 +658,8 @@ namespace tik4net.MacTelnet
         void ICliConsoleCarrier.ThrowIfEnded(string what) => ThrowIfRouterEnded(what);
 
         bool ICliConsoleCarrier.WriteRefusedByClose => false;
+
+        Task ICliConsoleCarrier.SendLineAsync(string line, CancellationToken ct) => TypeLineAsync(line, ct);
 
         // No Task.Run: the pump owns the socket, so nothing here blocks. The send is a UDP datagram plus its retransmit
         // bookkeeping (MacLayerTransport.Send), and a read only waits for the pump to report progress — awaiting that
