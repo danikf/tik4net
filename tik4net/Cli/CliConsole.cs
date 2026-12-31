@@ -65,14 +65,25 @@ namespace tik4net.Cli
         {
             string cmd = await SendLineAsync(command, ct).ConfigureAwait(false);
             _askedArgument = null;
+            _stalled = false;
             string stripped = await ReadCommandResponseAsync(cmd, ct, onLine).ConfigureAwait(false);
             // The router asked for an argument the command left out, and the read interrupted the question: the answer is
             // its refusal, worded as the router words one, so every caller's error check reports it.
             if (_askedArgument != null)
                 return "failure: the router asked for a value of '" + _askedArgument + "', which the command does not give;"
                     + " the question was interrupted (RouterOS asks on the terminal for an argument it requires there)";
-            return CliOutputCleaner.CleanOutput(stripped, cmd);
+            string answer = CliOutputCleaner.CleanOutput(stripped, cmd);
+            // Its counts may have come and even match: RouterOS 6 drops whole values out of the rows and writes the rest.
+            if (_stalled)
+                throw new TikConnectionResponseIncompleteException(
+                    Transport + ": the router stopped in the middle of its answer and stayed silent until the read was "
+                    + "interrupted. It has dropped output, so the answer is refused rather than returned. Command: '" + cmd + "'.",
+                    0, answer);
+            return answer;
         }
+
+        // Set by ReadCommandResponseAsync when it interrupted a window that had stopped (CliPromptSettle.Outcome.Stalled).
+        private bool _stalled;
 
         // Set by ReadCommandResponseAsync when it interrupted a question for an argument (CliPromptSettle.AskedArgument).
         private string? _askedArgument;
@@ -327,6 +338,13 @@ namespace tik4net.Cli
                             await _carrier.SendAsync(new[] { CliTerminalText.CtrlC }, CancellationToken.None).ConfigureAwait(false);
                             settle.Interrupted();
                             _askedArgument = settle.AskedArgument;
+                            break;
+                        case CliPromptSettle.Outcome.Stalled:
+                            // RouterOS 6 over MAC-Telnet drops the output that does not fit its 64 KiB buffer and prints its
+                            // prompt only at the next key (Docs/findings-mactelnet.md 9.6).
+                            _stalled = true;
+                            await _carrier.SendAsync(new[] { CliTerminalText.CtrlC }, CancellationToken.None).ConfigureAwait(false);
+                            settle.Interrupted();
                             break;
                     }
 

@@ -47,6 +47,9 @@ namespace tik4net.Cli
             return CliOutputCleaner.CleanOutput(strippedSoFar, sentCommand).Length == 0 ? PromptVerdict.NotYet : PromptVerdict.Settle;
         }
 
+        /// <summary>A read of one window of rows (<see cref="CliCommandBuilder.WindowMarker"/>).</summary>
+        internal static bool IsWindowedCommand(string? sentCommand) => HasMarker(sentCommand, CliCommandBuilder.WindowMarker);
+
         // The last line that is not blank, a prompt, a console log line or part of a deprecation notice.
         private static string? LastContentLine(string stripped)
         {
@@ -71,9 +74,10 @@ namespace tik4net.Cli
         // A command whose last statement writes the count line — the literal marker in quotes, as CliCommandBuilder
         // writes it (":put (\"#n=\" . …)").
         private static bool IsCountedCommand(string? sentCommand)
-            => sentCommand != null
-               && (sentCommand.IndexOf("\"" + CliCommandBuilder.CountMarker + "\"", StringComparison.Ordinal) >= 0
-                   || sentCommand.IndexOf("\"" + CliCommandBuilder.WindowMarker + "\"", StringComparison.Ordinal) >= 0);
+            => HasMarker(sentCommand, CliCommandBuilder.CountMarker) || IsWindowedCommand(sentCommand);
+
+        private static bool HasMarker(string? sentCommand, string marker)
+            => sentCommand != null && sentCommand.IndexOf("\"" + marker + "\"", StringComparison.Ordinal) >= 0;
 
         // The last line that is not blank, a prompt or a console log line is the count line: "#n=<len>/<kind>" or "#w=<len>".
         private static bool EndsWithCountLine(string stripped)

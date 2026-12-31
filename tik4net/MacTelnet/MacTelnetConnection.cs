@@ -107,10 +107,15 @@ namespace tik4net.MacTelnet
         // command was a counted read. Every print — a window or a whole table — carries the router's own count of its
         // records and is checked against it exactly, so the heuristic, which condemns complete answers now and then,
         // stands down for them. It still vets everything else. A streamed read is not vetted.
+        // The count does not see a value RouterOS 6 dropped out of a row, so a window near that router's limit is refused
+        // as long as its reader can take it again with fewer rows.
         private string Vetted(ICliTerminal session, string command, string answer)
         {
+            var client = (MacTelnetUdpClient)((CliConsole)session).Carrier;
             if (!IsCountedReadInFlight)
-                ((MacTelnetUdpClient)((CliConsole)session).Carrier).ThrowIfResponseLostDatagrams(command, answer);
+                client.ThrowIfResponseLostDatagrams(command, answer);
+            else if (IsRetakeableWindowInFlight)
+                client.ThrowIfValuesMayBeDropped(command, answer);
             return answer;
         }
     }

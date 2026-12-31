@@ -119,11 +119,16 @@ namespace tik4net.unittests.Cli
                 conn.LoadList<PagedProbe>().ToList();
                 CollectionAssert.AreEqual(new[] { true, true, true }, conn.CountedAtSend,
                     "each window carries its own count: " + string.Join(" | ", conn.Sent));
+                CollectionAssert.AreEqual(new[] { true, true, true }, conn.RetakeableAtSend, "windows of two rows can be halved");
 
                 conn.CliReadPageSize = 0;
                 conn.LoadList<PagedProbe>().ToList();
                 Assert.AreEqual(4, conn.CountedAtSend.Count, string.Join(" | ", conn.Sent));
                 Assert.IsTrue(conn.CountedAtSend[3], "the single-command read is counted too");
+                Assert.IsFalse(conn.RetakeableAtSend[3], "nothing takes a single-command read again");
+                conn.CliReadPageSize = 1;
+                conn.LoadList<PagedProbe>().ToList();
+                Assert.IsFalse(conn.RetakeableAtSend.Skip(4).Any(r => r), "a window of one row cannot be halved");
 
                 Assert.IsFalse(conn.CountedReadInFlight, "the heuristic is back once the reads are done");
             }
@@ -785,6 +790,7 @@ namespace tik4net.unittests.Cli
             public readonly List<bool> CountedAtSend = new List<bool>();
 
             public bool CountedReadInFlight => IsCountedReadInFlight;
+            public readonly List<bool> RetakeableAtSend = new List<bool>();
             public bool OmitMarker;
 
             /// <summary>When set, the whole answer to every window request, as the router refuses one.</summary>
@@ -828,6 +834,7 @@ namespace tik4net.unittests.Cli
                     return Task.FromResult("str");
                 Sent.Add(cliText);
                 CountedAtSend.Add(IsCountedReadInFlight);
+                RetakeableAtSend.Add(IsRetakeableWindowInFlight);
 
                 // The clause is optional and lives INSIDE the find's parentheses, exactly as a filtered
                 // window spells it — 'find (name=r3)'. The double honours it, so a filtered read's window

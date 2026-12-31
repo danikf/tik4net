@@ -16,8 +16,8 @@ namespace tik4net
     /// over MAC-Telnet — six runs at slice sizes 100, 50 and 25, all 1672 rows, where the single-command read
     /// had never once succeeded.</para>
     /// <para>Every slice ends with the router's own count of the rows it holds, and the rows read back are
-    /// checked against it. A slice that came back short is taken again with half the rows, down to one, and the rest of
-    /// that read keeps the smaller size; only a single row that still does not arrive whole is refused, with
+    /// checked against it. A slice that came back short, or stopped half-way, is taken again with half the rows, down to one,
+    /// and the rest of that read keeps the smaller size; only a single row that still does not arrive whole is refused, with
     /// <see cref="TikConnectionResponseIncompleteException"/>.</para>
     /// </remarks>
     public interface ITikCliPagedReadConnection

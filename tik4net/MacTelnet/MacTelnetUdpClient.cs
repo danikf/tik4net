@@ -263,6 +263,46 @@ namespace tik4net.MacTelnet
                 lost, response);
         }
 
+        /// <summary>
+        /// The terminal output, in characters and with the echo, from which a RouterOS 6 answer may lack values. That router
+        /// holds 64 KiB of unsent output and drops each value that does not fit, leaving <c>message=;</c> and going on, with
+        /// its counts whole (6.49.21, Docs/findings-mactelnet.md 9.6). The margin is one value of 4 KiB.
+        /// </summary>
+        internal const int RouterOs6OutputLimit = (64 - 4) * 1024;
+
+        /// <summary>Refuses a window's answer that came near <see cref="RouterOs6OutputLimit"/> on RouterOS 6.</summary>
+        internal void ThrowIfValuesMayBeDropped(string sentCommand, string response)
+        {
+            string raw;
+            lock (_rxLock)
+            {
+                if (_rx.Length < RouterOs6OutputLimit)
+                    return;
+                raw = _rx.ToString();
+            }
+            ThrowIfValuesMayBeDropped(raw, sentCommand, response);
+        }
+
+        /// <summary>The decision of <see cref="ThrowIfValuesMayBeDropped(string,string)"/> for the raw text of the read.</summary>
+        internal static void ThrowIfValuesMayBeDropped(string raw, string sentCommand, string response)
+        {
+            if (raw.Length < RouterOs6OutputLimit || !EchoIsRepaintedPerCharacter(raw, sentCommand))
+                return;
+            throw new TikConnectionResponseIncompleteException(
+                Transport + ": the answer to '" + sentCommand.Trim() + "' took " + raw.Length + " characters of terminal "
+                + "output, and RouterOS 6 drops values out of an answer near 64 KiB without a sign. It is refused rather "
+                + "than returned; read fewer rows at a time.",
+                0, response);
+        }
+
+        // RouterOS 6 repaints the prompt and the line so far after every typed character; RouterOS 7 does not.
+        private static bool EchoIsRepaintedPerCharacter(string raw, string sentCommand)
+        {
+            const int prefix = 8;
+            return sentCommand.Length > prefix
+                   && raw.IndexOf("> " + sentCommand.Substring(0, prefix) + "\x1b[K", StringComparison.Ordinal) >= 0;
+        }
+
         // ── Close ─────────────────────────────────────────────────────────────
 
         /// <summary>

@@ -35,7 +35,20 @@ namespace tik4net.Cli
             /// stayed last for the settle window: it waits for a value no caller will type. The read interrupts it.
             /// </summary>
             ArgumentQuestion,
+
+            /// <summary>
+            /// A windowed read's output started and then stopped for <see cref="StallMs"/> with no prompt: the router has
+            /// dropped the rest and waits for a key. Reported once per silence; the read interrupts it and refuses the answer, and
+            /// the window is taken again with fewer rows (<see cref="CliPagedReader"/>).
+            /// </summary>
+            Stalled,
         }
+
+        /// <summary>
+        /// How long a windowed read may be silent once its output has started. The router collects the window's rows before it
+        /// writes the first one, so a slow menu is silent before its output, not inside it.
+        /// </summary>
+        internal const int StallMs = 3000;
 
         private readonly string? _sentCommand;
         private readonly int _settleMs;
@@ -44,6 +57,8 @@ namespace tik4net.Cli
         private bool _echoSeen;
         private bool _interrupted;
         private long? _settleUntilMs;
+        private long _lastDataMs;
+        private bool _stallJudged;
 
         /// <param name="sentCommand">The command being answered; <c>null</c> for a control key.</param>
         /// <param name="settleMs">How long the prompt has to stay last.</param>
@@ -85,7 +100,12 @@ namespace tik4net.Cli
         /// <param name="rawLength">Raw bytes so far, for the trace notes only.</param>
         internal Outcome Observe(string stripped, bool newData, long elapsedMs, int rawLength)
         {
-            if (newData) _settleUntilMs = null;
+            if (newData)
+            {
+                _settleUntilMs = null;
+                _lastDataMs = elapsedMs;
+                _stallJudged = false;
+            }
             if (!_echoSeen) _echoSeen = _interrupted || CliOutputCleaner.ContainsEcho(stripped, _sentCommand);
             // A question the command is known to ask ends the read once this command's echo is on screen: no prompt
             // follows it until it is answered. It settles like a prompt, so a repaint that is still coming is waited for.
@@ -97,7 +117,7 @@ namespace tik4net.Cli
             if (!_echoSeen || (!atQuestion && !CliPromptText.EndsWithCompletionPrompt(stripped, _interrupted ? null : _sentCommand)))
             {
                 _settleUntilMs = null;
-                return Outcome.Reading;
+                return HasStalled(stripped, elapsedMs, rawLength) ? Outcome.Stalled : Outcome.Reading;
             }
 
             switch (_interrupted || atQuestion ? CliPromptText.PromptVerdict.Settle : CliPromptText.JudgePrompt(stripped, _sentCommand))
@@ -127,6 +147,19 @@ namespace tik4net.Cli
             }
             _note?.Invoke("settled -> return @" + elapsedMs + "ms");
             return Outcome.Settled;
+        }
+
+        // Judged once per silence: the text does not change during it, and it may be large. Only a windowed read: it changes
+        // nothing on the router and its reader can take a cut window again.
+        private bool HasStalled(string stripped, long elapsedMs, int rawLength)
+        {
+            if (_stallJudged || _interrupted || !_echoSeen || elapsedMs - _lastDataMs < StallMs)
+                return false;
+            _stallJudged = true;
+            if (!CliPromptText.IsWindowedCommand(_sentCommand) || CliOutputCleaner.CleanOutput(stripped, _sentCommand).Length == 0)
+                return false;
+            _note?.Invoke("output stopped without a prompt -> interrupt @" + elapsedMs + "ms (bytes=" + rawLength + ")");
+            return true;
         }
 
         /// <summary>The read ends without a settled prompt: <paramref name="why"/> is "TIMEOUT" or "CLOSED".</summary>
