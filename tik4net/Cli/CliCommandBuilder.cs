@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using tik4net.Connection;
 using tik4net.WireTextFormats;
@@ -854,7 +855,9 @@ namespace tik4net.Cli
             //
             // The same evaluation the WinBox-native transport does in memory (TikQueryStack), rendered as
             // text instead of applied to a row, so a query means the same thing on both.
-            var stack = new List<string>();
+            // A comparison the console orders differently from the API is rendered twice (CliComparisonFilter): so that it
+            // finds every row the API would (Any), and, for under a negation, no row the API would not (Sure).
+            var stack = new List<Condition>();
             foreach (var p in parameters)
             {
                 if (p.ParameterFormat != TikCommandParameterFormat.Filter)
@@ -868,13 +871,15 @@ namespace tik4net.Cli
 
                 if (name == "#|" || name == "#&")
                 {
-                    string b = PopCondition(stack, name), a = PopCondition(stack, name);
-                    stack.Add("(" + a + (name == "#|" ? " || " : " && ") + b + ")");
+                    Condition b = PopCondition(stack, name), a = PopCondition(stack, name);
+                    string op = name == "#|" ? " || " : " && ";
+                    stack.Add(new Condition("(" + a.Any + op + b.Any + ")", "(" + a.Sure + op + b.Sure + ")"));
                     continue;
                 }
                 if (name == "#!")
                 {
-                    stack.Add("!(" + PopCondition(stack, name) + ")");
+                    Condition negated = PopCondition(stack, name);
+                    stack.Add(new Condition("!(" + negated.Sure + ")", "!(" + negated.Any + ")"));
                     continue;
                 }
                 // Any other '#…' is a stack word this does not implement. Left alone rather than treated
@@ -883,33 +888,39 @@ namespace tik4net.Cli
                 if (name.StartsWith("#"))
                     continue;
 
-                string condition = BuildCondition(name, val);
-                if (!string.IsNullOrEmpty(condition))
-                    stack.Add(condition);
+                stack.Add(BuildCondition(name, val));
             }
 
             // Whatever is left unconsumed is ANDed, which is what a query with no operators at all means.
-            return string.Join(" && ", stack);
+            return string.Join(" && ", stack.Select(c => c.Any));
+        }
+
+        private readonly struct Condition
+        {
+            internal Condition(string any, string sure) { Any = any; Sure = sure; }
+            internal string Any { get; }
+            internal string Sure { get; }
+            public static implicit operator Condition(string both) => new Condition(both, both);
         }
 
         /// <summary>
         /// Pops the operand an operator needs, or refuses: an operator with nothing under it cannot be
         /// rendered, and guessing would send the router a clause the caller did not write.
         /// </summary>
-        private static string PopCondition(List<string> stack, string op)
+        private static Condition PopCondition(List<Condition> stack, string op)
         {
             if (stack.Count == 0)
                 throw new ArgumentException(
                     $"query operator '?{op}' has no predicate to apply it to. The filters form a postfix "
                     + "stack: the operands come first, then the operator.", nameof(op));
-            string top = stack[stack.Count - 1];
+            Condition top = stack[stack.Count - 1];
             stack.RemoveAt(stack.Count - 1);
             return top;
         }
 
         // ── Helpers ───────────────────────────────────────────────────────────
 
-        private static string BuildCondition(string name, string? val)
+        private static Condition BuildCondition(string name, string? val)
         {
             // The field name is typed unquoted; its operator prefix ('-', '>', '<') is the builder's to spell.
             RequireName(name.Length > 1 && (name[0] == '-' || name[0] == '>' || name[0] == '<') ? name.Substring(1) : name,
@@ -930,9 +941,8 @@ namespace tik4net.Cli
             if (name.Length > 1 && name[0] == '-')
                 return "!(" + name.Substring(1) + "~\".\")";
 
-            // A comparison is named by the filter, as on the binary API: '?>count=100' is 'count>100'.
-            if (name.Length > 1 && (name[0] == '>' || name[0] == '<'))
-                return name.Substring(1) + name[0] + QuoteForWhere(val!);
+            if (CliComparisonFilter.IsComparison(name))
+                return BuildComparison(name.Substring(1), name[0], val!);
 
             // An id is '*' and hex digits. The API compares '.id' with the value as given, so '?.id=ether1' matches
             // no row; the CLI resolves a name there from 7.25 on ('find where .id=ether1' finds ether1, where 7.21.5
@@ -983,6 +993,26 @@ namespace tik4net.Cli
         /// therefore shared with <see cref="QuoteIfNeeded"/>.
         /// </para>
         /// </summary>
+        /// <summary>
+        /// A comparison, named by the filter as on the binary API: <c>?&gt;count=100</c> is <c>count&gt;100</c>. The console
+        /// orders numbers and durations as the API does and nothing else: it finds every row by <c>name&gt;"eth"</c> and by
+        /// <c>name&lt;"eth"</c> alike on RouterOS 7, and none on 6. So it compares only a field that holds the kind of value
+        /// asked about, and every other row that has the field is left to <see cref="CliComparisonFilter"/>.
+        /// </summary>
+        /// <remarks>A row without the field is on neither side of the API's comparison, but below everything in the console's
+        /// (<c>l2mtu&lt;9999</c> finds every interface that has no l2mtu; 7.25.3 and 6.49.21), so the field is asked for.</remarks>
+        private static Condition BuildComparison(string field, char op, string value)
+        {
+            string isSet = field + "~\".\"";
+            string? type = CliComparisonFilter.ConsoleTypeOf(value);
+            if (type == null)
+                return new Condition(isSet, "false");
+            string typed = "[:typeof $\"" + field + "\"]", compared = field + op + value;
+            return new Condition(
+                "(" + isSet + " && (" + typed + "!=\"" + type + "\" || " + compared + "))",
+                "(" + isSet + " && " + typed + "=\"" + type + "\" && " + compared + ")");
+        }
+
         internal static string QuoteForWhere(string value)
         {
             // Empty → the explicit empty literal, for the same reason as in QuoteIfNeeded: a bare

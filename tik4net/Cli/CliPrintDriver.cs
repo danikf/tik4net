@@ -150,6 +150,7 @@ namespace tik4net.Cli
 
         private async Task<IList<TikRecordSentence>> RunTablePrintAsync(TikCommandDescriptor descriptor, CancellationToken cancellationToken)
         {
+            descriptor = CliComparisonFilter.WithFieldsItReads(descriptor);
             bool needStats = descriptor.Hints.MergeStats;
             bool wantJson = descriptor.Hints.SerializeRead;
 
@@ -215,7 +216,8 @@ namespace tik4net.Cli
             if (wantJson && _host.Knowledge.Features.SerializeJson == false)
                 records = await RereadFreeTextAsync(descriptor, records, cancellationToken).ConfigureAwait(false);
 
-            return await _flags.SupplyFlagsAsync(descriptor, records, cancellationToken).ConfigureAwait(false);
+            records = await _flags.SupplyFlagsAsync(descriptor, records, cancellationToken).ConfigureAwait(false);
+            return CliComparisonFilter.Apply(records, descriptor.Parameters, _host.CommandFor(descriptor));
         }
 
         /// <summary>

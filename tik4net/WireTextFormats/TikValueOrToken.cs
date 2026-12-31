@@ -7,7 +7,7 @@ namespace tik4net.WireTextFormats
     /// one, or neither (the type's default). Two of them are equal on the value, and on the word ignoring its case.
     /// </summary>
     internal readonly struct TikValueOrToken<TValue> : IEquatable<TikValueOrToken<TValue>>
-        where TValue : struct
+        where TValue : struct, IComparable<TValue>
     {
         internal readonly TValue? Value;
         internal readonly string? Token;
@@ -27,6 +27,17 @@ namespace tik4net.WireTextFormats
         public bool Equals(TikValueOrToken<TValue> other)
             => Nullable.Equals(Value, other.Value)
             && string.Equals(Token, other.Token, StringComparison.OrdinalIgnoreCase);
+
+        public int CompareTo(TikValueOrToken<TValue> other)
+        {
+            if (Value.HasValue && other.Value.HasValue)
+                return Value.Value.CompareTo(other.Value.Value);
+            if (Token != null && other.Token != null)
+                return StringComparer.OrdinalIgnoreCase.Compare(Token, other.Token);
+            return Rank.CompareTo(other.Rank);
+        }
+
+        private int Rank => Value.HasValue ? 1 : Token != null ? 2 : 0;
 
         public override bool Equals(object? obj) => obj is TikValueOrToken<TValue> other && Equals(other);
 

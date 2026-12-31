@@ -79,6 +79,9 @@ namespace tik4net
         /// <summary>Whether this is a real length of time rather than a word.</summary>
         public bool HasValue => _core.Value.HasValue;
 
+        // The router's order: by the value, and a word above every value (TikWireOrder).
+        internal int Order(TikDuration other) => _core.CompareTo(other._core);
+
         /// <summary>
         /// What this actually holds: a <see cref="Value"/>, a <see cref="Special"/> word the library
         /// recognises, or <see cref="TikValueKind.Unknown"/> text it does not (only <see cref="FromToken"/> makes one).

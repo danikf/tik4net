@@ -91,6 +91,8 @@ namespace tik4net.unittests.Cli
                 (".id", "*1"), ("-comment", ""), (">mtu", "1500")));
             StringAssert.Contains(where, "!(comment~\".\")");
             StringAssert.Contains(where, "mtu>1500");
+            Assert.ThrowsException<ArgumentException>(() => CliCommandBuilder.BuildWhereClause(Params(TikCommandParameterFormat.Filter,
+                (">mtu\"]; /system reboot; :put [x", "1500"))));
         }
 
         [DataTestMethod]
