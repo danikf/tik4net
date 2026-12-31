@@ -47,6 +47,9 @@ namespace tik4net.Winbox
                     "integer" => FormatInteger(value),
                     "bigdecimal" when string.Equals(jf.Postfix, "us", StringComparison.Ordinal)
                         => FormatMicroseconds(value),
+                    // A disk's I/O times: 20 on the wire, active-time=20ms over the API (7.25.3).
+                    "bigdecimal" when jf.IsMillisecondsPostfix && WinboxValueFormat.TryToInt64(value, out long millis)
+                        => TikDurationText.Format(millis, jf.TicksPerSecond, jf.DurationZeroUnit),
                     "kbytes" => FormatKbytes(value),
                     "fixedpoint" => FormatFixedPoint(jf, value),
                     "age" => FormatAge(jf, value),

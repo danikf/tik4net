@@ -319,7 +319,7 @@ namespace tik4net.Objects.Routing.Bgp
         [TikProperty("remote.allowed-as")]
         public TikField<string?> RemoteAllowedAs { get; set; }
 
-        /// <summary>remote.as — Autonomous System number of the remote BGP peer.</summary>
+        /// <summary>remote.as — Autonomous System number of the remote BGP peer, with its confederation sub-AS after a slash (<c>65010/65003</c>).</summary>
         [TikProperty("remote.as")]
         public TikField<string?> RemoteAs { get; set; }
 

@@ -47,5 +47,35 @@ namespace tik4net.integrationtests
                 catch { /* best-effort cleanup */ }
             }
         }
+
+        [TestMethod]
+        public void ReadingWindowSize_IsWrittenAndReadAsItsWord()
+        {
+            EnsureCommandAvailable("/ip/tftp");
+            EnsureRouterOsHas<IpTftp>();
+            EnsureMinRouterOsVersion(7, "reading-window-size");
+            var row = new IpTftp
+            {
+                ReqFilename = "t4nwindow.*",
+                RealFilename = "t4nwindow.bin",
+                Disabled = true,
+                ReadingWindowSize = "pipelining",
+            };
+            SaveTracked(row);
+            try
+            {
+                var loaded = Connection.LoadById<IpTftp>(row.Id);
+                Assert.AreEqual("pipelining", loaded.ReadingWindowSize.Value);
+
+                loaded.ReadingWindowSize = "none";
+                Connection.Save(loaded);
+                Assert.AreEqual("none", Connection.LoadById<IpTftp>(row.Id).ReadingWindowSize.Value);
+            }
+            finally
+            {
+                try { Connection.Delete(row); }
+                catch { /* best-effort cleanup */ }
+            }
+        }
     }
 }

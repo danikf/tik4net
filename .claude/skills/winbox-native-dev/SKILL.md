@@ -234,7 +234,7 @@ only the **stable text** (apiPath↔menu-label aliases, apiName↔label) is ship
   marker on a `def:4294967295` field can be a printed word (`certificate=none`, `trust-store=all`).
 - **An `X/Y rest` tuple of two unnamed parts is two API fields** ('Orig./Repl. Bytes' → `orig-bytes`/`repl-bytes`,
   'Tx/Rx BPDU's' → `tx-bpdu`/`rx-bpdu`). **One key can carry a bool and a number** (`b1f` flag + `q1f` counter on
-  `/ip/firewall/connection`): duplicates are qualified by kind — array, bool, other scalar (`TypedKey.KindOf`).
+  `/ip/firewall/connection`): duplicates are qualified by kind — array, bool, text, other scalar (`TypedKey.KindOf`).
 - **A key that "does not move" may be hidden, not absent.** vrrp `connection-tracking-mode` looked unsent until the
   parser kept a u32 beside the bool on `0x17`; a raw dump from an older parser cannot show it. A constant read-only
   flag (tracking `active-ipv4`, `managed`) still cannot be paired until a row shows the other value.

@@ -77,13 +77,14 @@ namespace tik4net.unittests.Winbox
         }
 
         [TestMethod]
-        public void TheKindOfAType_IsArrayBoolIp6OrScalar()
+        public void TheKindOfAType_IsArrayBoolIp6TextOrScalar()
         {
             foreach (var type in AllTypes)
             {
                 int expected = type.IsArray() ? WinboxM2Protocol.TypedKey.Array
                     : type == M2Type.Bool ? WinboxM2Protocol.TypedKey.Bool
-                    : type == M2Type.Addr6 ? WinboxM2Protocol.TypedKey.Address6 : WinboxM2Protocol.TypedKey.Scalar;
+                    : type == M2Type.Addr6 ? WinboxM2Protocol.TypedKey.Address6
+                    : type == M2Type.String ? WinboxM2Protocol.TypedKey.Text : WinboxM2Protocol.TypedKey.Scalar;
                 Assert.AreEqual(expected, WinboxM2Protocol.TypedKey.KindOf(type), type.ToString());
             }
         }

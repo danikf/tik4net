@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace tik4net.Winbox
 {
@@ -104,6 +105,8 @@ namespace tik4net.Winbox
             "tls|Remote Log Protocol",  // /system/logging/action check-certificate
             "bsd|BSD Syslog",           // the same, in the catalogs before remote-log-format replaced the bool
             "https|Login By",           // /ip/hotspot/profile ssl-certificate (7.25: printed with https in login-by)
+            "raid_and_type|RAID Type",  // /disk raid-chunk-size (7.25.3: printed for RAID 5, not for RAID 1)
+            "raid_and_master|RAID Master", // /disk raid-role (7.25.3: printed on a RAID's member only)
             "conntrack|Sync. Connection Tracking", // /interface/vrrp remote-address (7.25: printed once it is yes)
         };
 
@@ -169,7 +172,9 @@ namespace tik4net.Winbox
                     if (!(pred.TryGetValue("value", out var vv) && vv is List<object> candidates)) return false;
                     foreach (var cand in candidates)
                         if (cand is int ci && ci == n) return true;
-                        else if (cand is long cl && cl == n) return true;
+                        // A number past int.MaxValue is the parser's bare token: the all-ones 4294967295.
+                        else if (cand is string token && long.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out long cl)
+                                 && cl == n) return true;
                     return false;
                 }
                 case "bitmap":

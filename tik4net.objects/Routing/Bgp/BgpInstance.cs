@@ -20,10 +20,11 @@ namespace tik4net.Objects.Routing.Bgp
         public TikField<string?> Name { get; set; }
 
         /// <summary>
-        /// Gets or sets the autonomuous system that this instance belongs to.
+        /// Gets or sets the autonomous system number of this instance, with its confederation sub-AS after a slash:
+        /// <c>65030</c> or <c>65030/65005</c>.
         /// </summary>
         [TikProperty("as", WinboxLabel = "AS")]
-        public TikField<long?> As { get; set; }
+        public TikField<string?> As { get; set; }
 
         /// <summary>
         /// Gets or sets the ID of the router.

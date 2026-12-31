@@ -121,7 +121,7 @@ namespace tik4net.WinboxNative
                         : descriptor.With(parameters: descriptor.Parameters.Except(byAction).ToList());
                     if (byAction.Count == 0 || plain.Parameters.Any(p => p.Name != TikSpecialProperties.Id))
                         await WriteFieldsAsync(handler, resolver, plain,
-                            () => EncodeNameValueFieldsAsync(handler, plain, resolver, skipId: true, cancellationToken),
+                            () => EncodeSetFieldsAsync(handler, plain, resolver, cancellationToken),
                             cancellationToken).ConfigureAwait(false);
                     foreach (var parameter in byAction)
                     {
@@ -242,6 +242,19 @@ namespace tik4net.WinboxNative
             var resolveRef = await _host.References.ResolveReferencesAsync(requests, cancellationToken).ConfigureAwait(false);
             return EncodeNameValueFields(handler, descriptor, resolver, skipId, resolveRef,
                 allowReadOnly, includeFilters, skipSnapshotModifier);
+        }
+
+        // A set's fields, and the clearing of every tuple part its values leave out (WinboxFieldResolver.PartsLeftOut).
+        private async Task<List<byte[]>> EncodeSetFieldsAsync(WinboxHandler handler, TikCommandDescriptor descriptor,
+            WinboxFieldResolver resolver, CancellationToken cancellationToken)
+        {
+            var fields = await EncodeNameValueFieldsAsync(handler, descriptor, resolver, skipId: true, cancellationToken)
+                .ConfigureAwait(false);
+            var leftOut = descriptor.Parameters
+                .Where(p => p.ParameterFormat != TikCommandParameterFormat.Filter && !p.Name.StartsWith("."))
+                .SelectMany(p => resolver.PartsLeftOut(p.Name, p.Value)).ToArray();
+            if (leftOut.Length > 0) fields.Add(M2Message.U32ArraySys(WinboxM2Protocol.SysKey.UnsetFields, leftOut));
+            return fields;
         }
 
         /// <inheritdoc cref="EncodeUnsetFields"/>

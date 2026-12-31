@@ -40,7 +40,7 @@ namespace tik4net.Objects.Ip
         [TikProperty("read-only", DefaultValue = "yes", WinboxLabel = "Read Only")]
         public TikField<bool?> ReadOnly { get; set; }
 
-        /// <summary>reading-window-size — the read window: <c>none</c>, <c>pipelining</c> or a number of blocks (RFC 7440).</summary>
+        /// <summary>reading-window-size — the read window: <c>none</c> or <c>pipelining</c>.</summary>
         [TikProperty("reading-window-size")]
         public TikField<string?> ReadingWindowSize { get; set; }
 

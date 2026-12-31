@@ -57,6 +57,8 @@ namespace tik4net.Cli
         /// SET to 0 at all (range 1500..16384), which is what makes 0 unambiguously the disabled state.</item>
         /// <item><c>max-mtu=1480</c> and <c>max-mru=1470</c> of a PPPoE client read back unchanged, and
         /// <c>auto</c> reads <c>0</c> (7.25.3, 7.21.5, 6.49.21).</item>
+        /// <item><c>raid-max-component-size=16777216</c> of a RAID disk reads back unchanged, and the unset <c>none</c>
+        /// reads <c>0</c> (7.25.3).</item>
         /// </list>
         /// <para>WinBox has its own list, <see cref="Winbox.WinboxRecordCodec.ZeroSpelledAsWord"/>, and the two
         /// differ on purpose: each lists what its own wire carries as a number. The four fields only WinBox lists
@@ -74,6 +76,7 @@ namespace tik4net.Cli
                 { "mrru",         new KeyValuePair<string, string>("0",   "disabled") },
                 { "max-sessions", new KeyValuePair<string, string>("0",   "unlimited") },
                 { "dscp",         new KeyValuePair<string, string>("256", "inherit") },
+                { "raid-max-component-size", new KeyValuePair<string, string>("0", "none") },
             };
 
         /// <summary>

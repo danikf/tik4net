@@ -33,7 +33,7 @@ namespace tik4net.Objects
         public TikField<bool?> Disabled { get; set; }
 
         /// <summary>encryption-key — the key of an encrypted disk.</summary>
-        [TikProperty("encryption-key", WinboxLabel = "Encryption Key", MinRouterOs = "7")]
+        [TikProperty("encryption-key", IsSensitive = true, WinboxLabel = "Encryption Key", MinRouterOs = "7")]
         public TikField<string?> EncryptionKey { get; set; }
 
         /// <summary>file-offset — the offset into the backing file of a file-backed disk.</summary>
@@ -121,7 +121,7 @@ namespace tik4net.Objects
         public TikField<string?> NvmeTcpNqn { get; set; }
 
         /// <summary>nvme-tcp-password — the NVMe/TCP password.</summary>
-        [TikProperty("nvme-tcp-password", WinboxLabel = "NVMe TCP Password", MinRouterOs = "7")]
+        [TikProperty("nvme-tcp-password", IsSensitive = true, WinboxLabel = "NVMe TCP Password", MinRouterOs = "7")]
         public TikField<string?> NvmeTcpPassword { get; set; }
 
         /// <summary>nvme-tcp-port — the NVMe/TCP target's port.</summary>
@@ -137,7 +137,7 @@ namespace tik4net.Objects
         public TikField<string?> NvmeTcpServerNqn { get; set; }
 
         /// <summary>nvme-tcp-server-password — the NVMe/TCP export's password.</summary>
-        [TikProperty("nvme-tcp-server-password", WinboxLabel = "NVMe TCP Server Password", MinRouterOs = "7")]
+        [TikProperty("nvme-tcp-server-password", IsSensitive = true, WinboxLabel = "NVMe TCP Server Password", MinRouterOs = "7")]
         public TikField<string?> NvmeTcpServerPassword { get; set; }
 
         /// <summary>nvme-tcp-server-port — the port the NVMe/TCP export listens on.</summary>
@@ -193,7 +193,7 @@ namespace tik4net.Objects
         public TikField<long?> RamdiskSize { get; set; }
 
         /// <summary>self-encryption-password — the password of a self-encrypting drive.</summary>
-        [TikProperty("self-encryption-password", WinboxLabel = "Self Encryption Password", MinRouterOs = "7")]
+        [TikProperty("self-encryption-password", IsSensitive = true, WinboxLabel = "Self Encryption Password", MinRouterOs = "7")]
         public TikField<string?> SelfEncryptionPassword { get; set; }
 
         /// <summary>slot — the disk's name (<c>usb1</c>, <c>nvme1</c>, <c>sata1-part1</c>), which file paths start with.</summary>
@@ -209,7 +209,7 @@ namespace tik4net.Objects
         public TikField<bool?> SmbEncryption { get; set; }
 
         /// <summary>smb-password — the SMB password.</summary>
-        [TikProperty("smb-password", WinboxLabel = "SMB Password", MinRouterOs = "7")]
+        [TikProperty("smb-password", IsSensitive = true, WinboxLabel = "SMB Password", MinRouterOs = "7")]
         public TikField<string?> SmbPassword { get; set; }
 
         /// <summary>smb-server-encryption — whether the SMB export requires encryption.</summary>
@@ -217,7 +217,7 @@ namespace tik4net.Objects
         public TikField<bool?> SmbServerEncryption { get; set; }
 
         /// <summary>smb-server-password — the SMB export's password.</summary>
-        [TikProperty("smb-server-password", WinboxLabel = "SMB Server Password", MinRouterOs = "7")]
+        [TikProperty("smb-server-password", IsSensitive = true, WinboxLabel = "SMB Server Password", MinRouterOs = "7")]
         public TikField<string?> SmbServerPassword { get; set; }
 
         /// <summary>smb-server-user — the SMB export's user.</summary>
@@ -241,7 +241,7 @@ namespace tik4net.Objects
         public TikField<string?> SshfsAddress { get; set; }
 
         /// <summary>sshfs-password — the SSHFS password.</summary>
-        [TikProperty("sshfs-password", WinboxLabel = "SSHFS Password", MinRouterOs = "7")]
+        [TikProperty("sshfs-password", IsSensitive = true, WinboxLabel = "SSHFS Password", MinRouterOs = "7")]
         public TikField<string?> SshfsPassword { get; set; }
 
         /// <summary>sshfs-path — the path on the SSHFS server.</summary>
@@ -349,11 +349,11 @@ namespace tik4net.Objects
         public TikField<bool?> Mounted { get; private set; }
 
         /// <summary>nvme-tcp-secret — the NVMe/TCP secret.</summary>
-        [TikProperty("nvme-tcp-secret", IsReadOnly = true, WinboxLabel = "NVMe TCP Secret", MinRouterOs = "7")]
+        [TikProperty("nvme-tcp-secret", IsSensitive = true, IsReadOnly = true, WinboxLabel = "NVMe TCP Secret", MinRouterOs = "7")]
         public TikField<string?> NvmeTcpSecret { get; private set; }
 
         /// <summary>nvme-tcp-server-secret — the NVMe/TCP export's secret.</summary>
-        [TikProperty("nvme-tcp-server-secret", IsReadOnly = true, WinboxLabel = "NVMe TCP Server Secret", MinRouterOs = "7")]
+        [TikProperty("nvme-tcp-server-secret", IsSensitive = true, IsReadOnly = true, WinboxLabel = "NVMe TCP Server Secret", MinRouterOs = "7")]
         public TikField<string?> NvmeTcpServerSecret { get; private set; }
 
         /// <summary>partition — whether the row is a partition.</summary>

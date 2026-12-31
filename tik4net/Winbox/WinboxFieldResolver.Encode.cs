@@ -54,8 +54,36 @@ namespace tik4net.Winbox
             // u32 form its sibling does.
             if (jg.MaskKey != 0) unsetIds.Add((1 << 27) | jg.MaskKey);
 
+            // A tuple is several keys, and each part left behind is a value the row keeps.
+            if (string.Equals(jg.UiType, WinboxJgCatalog.TupleUiType, StringComparison.OrdinalIgnoreCase)
+                && jg.ExtraRegistrations != null)
+                foreach (var part in jg.ExtraRegistrations) unsetIds.Add(part.TypedFieldId);
+
             return result;
         }
+
+        /// <summary>
+        /// The type-tagged ids of the optional parts of a tuple field that <paramref name="value"/> names no token for —
+        /// what a <c>set</c> of it has to clear. Empty for any other field, and for a value that names every part.
+        /// </summary>
+        /// <remarks>
+        /// The API's <c>set as=65030</c> on a BGP instance holding <c>65030/65005</c> drops the sub-AS; a write of the AS key
+        /// alone left the row at <c>65030/65005</c> (7.25.3).
+        /// </remarks>
+        internal IReadOnlyList<int> PartsLeftOut(string apiName, string? value)
+        {
+            WinboxJgField? jg = null;
+            JgFields?.TryGetValue(AliasToJg(CanonicalInputName(apiName)), out jg);
+            if (jg?.ElementParts == null || jg.ReadOnly || string.IsNullOrEmpty(value)
+                || !string.Equals(jg.UiType, WinboxJgCatalog.TupleUiType, StringComparison.OrdinalIgnoreCase))
+                return Array.Empty<int>();
+            int named = value!.Split(new[] { TupleSeparator(jg) }, StringSplitOptions.None).Length;
+            return jg.ElementParts.Skip(named).Where(p => p.IsOptional && p.Key != 0)
+                .Select(p => (M2Type.U32.FType() << 27) | p.Key).ToList();
+        }
+
+        private static string TupleSeparator(WinboxJgField jg)
+            => string.IsNullOrEmpty(jg.ElementSeparator) ? "/" : jg.ElementSeparator!;
 
         /// <summary>
         /// The <c>allow</c> mask of a field that is an <c>addr</c> compound (<see cref="EncodeAddr"/>), or <c>null</c> for a
@@ -1370,8 +1398,7 @@ namespace tik4net.Winbox
         private static bool TryEncodeNumericTuple(WinboxJgField jg, string value, List<byte[]> result)
         {
             var parts = jg.ElementParts!;
-            string sep = string.IsNullOrEmpty(jg.ElementSeparator) ? "/" : jg.ElementSeparator!;
-            string[] tokens = value.Split(new[] { sep }, StringSplitOptions.None);
+            string[] tokens = value.Split(new[] { TupleSeparator(jg) }, StringSplitOptions.None);
             // Fewer tokens than parts leaves the trailing parts unset only where they are optional, as types.tuple.fromstr
             // stops at an opt part with no token: the BGP template's as=65001 is the AS alone, as=65001/65002 the AS and its
             // sub-AS. A required part left out would keep whatever the router held there.

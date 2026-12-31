@@ -1264,11 +1264,16 @@ namespace tik4net.Winbox
             // field in its own right whatever the tuple says, so both tests are applied.
             // Under an option the label is the option's, and the tunnels' 'Keepalive' is a separate:1 tuple
             // of two unnamed parts the API prints joined — so there only the name test applies.
+            // The exception to the name test is an AS and its confederation sub-AS: the BGP windows' 'Remote AS' is
+            // {opt,c:[{tuple,separate:1,c:[{name:'AS',opt → as u2c2011},{name:'Sub AS',opt → as u2c2012}]}]}, and the API
+            // prints one field, remote.as=65010/65003 (7.25.3).
+            bool asPair = underOption && IsAsPair(children);
             if (!underOption && tuple.TryGetValue("separate", out var sepv) && sepv is int sepi && sepi != 0) return;
-            foreach (var c0 in children)
-                if (c0 is Dictionary<string, object> cd0 && cd0.TryGetValue("name", out var cn)
-                    && cn is string cns && cns.Length > 0)
-                    return;
+            if (!asPair)
+                foreach (var c0 in children)
+                    if (c0 is Dictionary<string, object> cd0 && cd0.TryGetValue("name", out var cn)
+                        && cn is string cns && cns.Length > 0)
+                        return;
 
             var parts = new List<WinboxJgElementPart>();
             var keys = new List<Tuple<int, M2Type>>();
@@ -1276,8 +1281,12 @@ namespace tik4net.Winbox
             {
                 if (!(c is Dictionary<string, object> cd)) continue;
                 if (PartOf(cd) is WinboxJgElementPart part) parts.Add(part);
-                if (cd.TryGetValue("id", out var idv) && idv is string ids && DecodeId(ids) is var d && d != null)
+                // An optional part has its id on the one child under its opt, as PartOf reads it.
+                var leaf = cd.TryGetValue("type", out var cty) && cty as string == "opt" && !cd.ContainsKey("id")
+                    ? FirstChildDict(cd) ?? cd : cd;
+                if (leaf.TryGetValue("id", out var idv) && idv is string ids && DecodeId(ids) is var d && d != null)
                     keys.Add(Tuple.Create(d.Value.key, d.Value.type));
+                if (asPair) _flagOnlyNodes.Add(cd);   // part of this field, so not a field of its own
             }
             if (parts.Count == 0 || keys.Count == 0) return;
 
@@ -1315,6 +1324,13 @@ namespace tik4net.Winbox
                 elementParts: parts, elementSeparator: sep,
                 extraRegistrations: extra.Count > 0 ? extra : null, prefix: prefix);
         }
+
+        // Whether a tuple's parts are an AS number and its optional sub-AS, each a {opt,c:[{type:'as'}]}.
+        private static bool IsAsPair(List<object> children)
+            => children.Count == 2 && children.All(c => c is Dictionary<string, object> node
+                && node.TryGetValue("type", out var t) && t as string == "opt"
+                && FirstChildDict(node) is Dictionary<string, object> leaf
+                && leaf.TryGetValue("type", out var lt) && lt as string == "as");
 
         // The two halves of an 'X/Y rest' tuple, each an API field of its own.
         private void AddTupleHalves(JgOwner handlerKey, string[] halves, List<Tuple<int, M2Type>> keys,

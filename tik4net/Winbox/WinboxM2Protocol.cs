@@ -221,13 +221,18 @@ namespace tik4net.Winbox
             /// <summary>Marks a key qualified as carrying an IPv6 address, beside another scalar on the same key.</summary>
             internal const int Address6 = 0x08000000;
 
+            /// <summary>Marks a key qualified as carrying a scalar STRING, beside a number on the same key.</summary>
+            internal const int Text = 0x10000000;
+
             /// <summary>
-            /// The qualifier for a type: an array, a scalar bool, an IPv6 address, or any other scalar. Two fields on one
-            /// key are told apart when their kinds differ — <c>U12</c> beside <c>u12</c>, <c>b1f</c> beside <c>q1f</c> (a
-            /// flag and a counter), and <c>ae</c> beside <c>se</c> (a ping reply's IPv6 host and its status text).
+            /// The qualifier for a type: an array, a scalar bool, an IPv6 address, a text, or any other scalar. Two fields on
+            /// one key are told apart when their kinds differ — <c>U12</c> beside <c>u12</c>, <c>b1f</c> beside <c>q1f</c> (a
+            /// flag and a counter), <c>ae</c> beside <c>se</c> (a ping reply's IPv6 host and its status text), and
+            /// <c>s64</c> beside <c>q64</c> (a disk's RAID member state and its tmpfs size).
             /// </summary>
             internal static int KindOf(M2Type type)
-                => type.IsArray() ? Array : type == M2Type.Bool ? Bool : type == M2Type.Addr6 ? Address6 : Scalar;
+                => type.IsArray() ? Array : type == M2Type.Bool ? Bool : type == M2Type.Addr6 ? Address6
+                 : type == M2Type.String ? Text : Scalar;
 
             /// <summary><paramref name="wireKey"/> qualified by the kind of <paramref name="type"/>.</summary>
             internal static int Qualify(int wireKey, M2Type type)

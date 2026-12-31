@@ -252,7 +252,7 @@ aliases. Only stable text/keys are shipped — types still come live from `.jg`.
 - the responder is at `0x1` (IPv4), `0xE` (IPv6, FT_ADDR6) or `0x8` (a MAC: the reply to an ARP or MAC ping). An ARP reply
   has both `0x1`, the address pinged, and `0x8`, the MAC that answered, and the API's `host` is the MAC
   (`FieldAliasSet.PreferredKeys`). `0xE` is also the status text, and an unanswered IPv6 echo carries **both on the one
-  key**: the parser files the second under a key qualified by its kind (`TypedKey.Address6`). Measured on 6.49.21, 7.21.5
+  key**: the parser files the second under a key qualified by its kind (`TypedKey.Address6`, `TypedKey.Text`). Measured on 6.49.21, 7.21.5
   and 7.25.3.
 - `time` (`0x7`) and min/avg/max (`0x64`–`0x66`) are microseconds on the wire, and the API prints them as a
   compact duration down to the microsecond: `135` is `135us`, `105488` is `105ms488us` (7.25). Min/Avg/Max are
@@ -2932,6 +2932,27 @@ not taken as a hint: it read `/ipv6/route active=4`.
 A path with no entry of its own uses its nearest ancestor's whole set, key aliases included: `/ip/smb`'s `0x3 → comment`
 took the name from the real comment of every `/ip/smb/users` row until that path got an (empty) entry of its own. A
 child path on the same handler (`/tool/sms/inbox`) inherits the ancestor's synthetic fields too.
+
+### 36.11 Text and a number on one key
+
+A tmpfs row of `/disk` sends `0x64` twice, once as a string (RAID Member State) and once as a number. The parser files a
+duplicate of another kind under a key qualified by that kind, and text has its own (`WinboxM2Protocol.TypedKey.Text`), so
+neither value hides the other.
+
+### 36.12 An AS and its sub-AS are one field
+
+`{opt, c:[{tuple, c:[{name:'AS', opt → as}, {name:'Sub AS', opt → as}]}]}` is a confederation's AS, which the API prints
+as one value: `/routing/bgp/connection` `remote.as=65010/65003` is `0x2C2011` and `0x2C2012`, `/routing/bgp/instance`
+`as=65031/65005` is `0x2C3005` and `0x2C3006` (`WinboxJgCatalog.IsAsPair`). A `set` to a value without the sub-AS lists the
+second key among the unset fields (`0xFF0014`); left out of the request, the old sub-AS stays on the row. A connection's
+own `as` carries its instance's sub-AS at `0x2C3006`, and the API leaves it out of that field.
+
+### 36.13 `/disk` sends fields the API leaves out
+
+A disk row carries every key of the window, whatever the disk is. The API leaves out the server fields of a sharing
+protocol while that sharing is off, the RAID fields of a disk outside a RAID, and an empty label, model, serial or state.
+The catalog states some of it (`raid_and_type`, `raid_and_master` in `WinboxJgCondition`); the rest is in the path's
+`FieldAliasSet` (`shownOnlyWith`, `omittedWhen`).
 
 ## Settled questions — do not re-investigate
 

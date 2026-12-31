@@ -126,6 +126,7 @@ namespace tik4net.unittests.Cli
             Assert.AreEqual("disabled", N("mrru", "0"));
             Assert.AreEqual("unlimited", N("max-sessions", "0"));
             Assert.AreEqual("inherit", N("dscp", "256"));
+            Assert.AreEqual("none", N("raid-max-component-size", "0"));
         }
 
         /// <summary>
@@ -137,6 +138,7 @@ namespace tik4net.unittests.Cli
         {
             Assert.AreEqual("1400", N("mtu", "1400"));
             Assert.AreEqual("5", N("horizon", "5"));
+            Assert.AreEqual("16777216", N("raid-max-component-size", "16777216"));
             Assert.AreEqual("64", N("ttl", "64"));
             Assert.AreEqual("1600", N("mrru", "1600"));
             Assert.AreEqual("10", N("max-sessions", "10"));

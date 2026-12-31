@@ -475,7 +475,7 @@ namespace tik4net.Winbox
         };
 
         private const int PingReplyHost6 = 0xE | WinboxM2Protocol.TypedKey.Address6;
-        private const int PingReplyStatus = 0xE | WinboxM2Protocol.TypedKey.Scalar;
+        private const int PingReplyStatus = 0xE | WinboxM2Protocol.TypedKey.Text;
 
         // /ping and /tool/ping. 'address'/'host' both ride the WinBox 'ping-to' field; the result row decodes it to the
         // API 'host'. count/size/seq/min/avg/max are likewise relabelled. The reply's responder address rides at key 0x1
@@ -1418,17 +1418,16 @@ namespace tik4net.Winbox
                 // field that has one.
                 // input.filter / output.filter-chain: the API's names for the window's Input Filter / Output Filter,
                 // confirmed by value (both lab-bgp-in on the lab's connection, 7.25).
-                // remote.as: the window's 'Remote AS' is {opt,c:[{tuple,separate:1,c:[{name:'AS',opt → as u2c2011},
-                // {name:'Sub AS',opt → as u2c2012}]}]}, and its parts' names are the LOCAL AS's ('AS' u2c3005, 'Sub AS'
-                // u2c3006), which claim them first: the remote AS reached no name at all. The key is the same in every
-                // 7.x catalog at hand (7.24, 7.25) and reads 65002 where the API prints remote.as=65002 (7.25.1). Its
-                // Sub AS is left out: no lab connection carries one, so the API's spelling of the pair is unmeasured.
+                // remote.as: the window's 'Remote AS', one field of an AS and its sub-AS (WinboxJgCatalog.IsAsPair):
+                // 0x2C2011=65010 with 0x2C2012=65003 where the API prints remote.as=65010/65003 (7.25.3).
+                // as: the window draws a sub-AS beside it too, but the row carries the instance's there (0x2C3006), which the API
+                // does not print, and `add` and `set` refuse as=65030/65005 (7.25.3).
                 // The dotted input./output./local./remote. names the window spells flat: see BgpFilterPairs. Each pairing
                 // written natively on a t4n connection and read back over the API (7.25.3).
                 ["/routing/bgp/connection"] = new FieldAliasSet(
                     both: Ci(BgpFilterPairs.Concat(new[]
                     {
-                        ("remote.address", "remote-address"), ("local.role", "local-role"),
+                        ("remote.address", "remote-address"), ("remote.as", "remote-as"), ("local.role", "local-role"),
                         ("output.network-blackhole", "network-blackhole"),
                         ("local.address", "local-address"), ("local.port", "local-port"), ("local.ttl", "tx-ttl"),
                         ("remote.port", "remote-port"), ("remote.ttl", "rx-min-ttl"), ("remote.allowed-as", "remote-allow-as"),
@@ -1437,8 +1436,9 @@ namespace tik4net.Winbox
                     fallbackFields: BgpUnwindowedFields(),
                     syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
                     {
-                        ["remote.as"] = new WinboxJgField("remote.as", 0x2C2011, M2Type.U32, false, uiType: "as"),
+                        ["as"] = new WinboxJgField("as", 0x2C3005, M2Type.U32, false, uiType: "as"),
                     },
+                    notReportedKeys: new[] { 0x2C3006 },
                     // The state flag, as the routing tables name it (see RoutingInactive): a connection with no
                     // local address reads inactive=true over the API and 0xFE0008=true natively (7.24.2).
                     // local.default-address: 0x2C2106, an addr the window leaves unnamed — the connection's own address
@@ -2045,11 +2045,15 @@ namespace tik4net.Winbox
                         ["arp-accept"] = new WinboxJgField("arp-accept", 0x3EB, M2Type.Bool, false, uiType: "bool"),
                     }),
                 // /ip/tftp allow-overwrite 0xD and allow-rollover 0xC, bools the window does not draw; each moved alone (7.25.3).
+                // reading-window-size 0xE, a number the window does not draw either: 0 for none, all ones for pipelining, the
+                // only two values the router takes (7, 16 and 1024 are refused, 7.25.3).
                 ["/ip/tftp"] = new FieldAliasSet(
                     fallbackFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
                     {
                         ["allow-overwrite"] = new WinboxJgField("allow-overwrite", 0xD, M2Type.Bool, false, uiType: "bool"),
                         ["allow-rollover"] = new WinboxJgField("allow-rollover", 0xC, M2Type.Bool, false, uiType: "bool"),
+                        ["reading-window-size"] = new WinboxJgField("reading-window-size", 0xE, M2Type.U32, false, uiType: "enm",
+                            enumMap: new Dictionary<int, string> { [0] = "none", [unchecked((int)WinboxJgField.UnsetSentinel)] = "pipelining" }),
                     }),
                 // dont-fragment: 0x7D8, a bool the gre6 window does not draw; dont-fragment=inherit moved it false→true, and
                 // the GRE window declares the same key as {enm, b7d8, ['no','inherit']} (7.25.3).
@@ -2068,7 +2072,45 @@ namespace tik4net.Winbox
                         ["reauth-timeout"] = new[] { "reauth-period" },
                     },
                     renames: new[] { new FieldRename("reauth-timeout", new Version(7, 21, 5), "reauth-period", new Version(7, 25)) }),
-                ["/disk"] = new FieldAliasSet(both: Ci(("compress", "mount-compress"), ("ramdisk-size", "ram-disk-size"))),
+                // Measured on 7.25.3 with a RAM disk, a partition of it, a formatted and shared disk, a tmpfs, and two RAIDs with
+                // a member, each read over the API and natively. RouterOS 6's /disk calls the label `label`.
+                ["/disk"] = new FieldAliasSet(
+                    both: Ci(("compress", "mount-compress"), ("ramdisk-size", "ram-disk-size"), ("slot-default", "default-slot"),
+                             ("fs-uuid", "uuid")),
+                    apiToJgOnly: Ci(("fs-label", "label")),
+                    alsoKnownAs: new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["label"] = new[] { "fs-label" },
+                    },
+                    renames: new[] { new FieldRename("label", new Version(6, 49, 21), "fs-label", new Version(7, 21, 5)) },
+                    syntheticFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        // The 7.25 window declares the key a second time, as a nonpublic 'Parent ID' number, and first.
+                        ["parent"] = new WinboxJgField("parent", 0x19, M2Type.U32, false, uiType: "enm",
+                            refHandler: new WinboxHandler(79, 1),
+                            enumMap: new Dictionary<int, string> { [unchecked((int)WinboxJgField.UnsetSentinel)] = "" }),
+                        // In the window's RAID pane, but the API prints it on the member, a disk of any type.
+                        ["raid-member-state"] = new WinboxJgField("raid-member-state", 0x64, M2Type.String, true, uiType: "string"),
+                    },
+                    // Not drawn by the window.
+                    fallbackFields: new Dictionary<string, WinboxJgField>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["sector-size"] = new WinboxJgField("sector-size", 0x1E, M2Type.U32, true, uiType: "number"),
+                        ["total-inodes"] = new WinboxJgField("total-inodes", 0xC8, M2Type.U64, true, uiType: "bignumber"),
+                        ["free-inodes"] = new WinboxJgField("free-inodes", 0xC9, M2Type.U64, true, uiType: "bignumber"),
+                        ["raid-uuid"] = new WinboxJgField("raid-uuid", 0x2A, M2Type.String, true, uiType: "string"),
+                    },
+                    notReportedNames: new[] { "default" },
+                    omittedWhen: Ci(("fs-label", ""), ("fs-uuid", ""), ("fw-version", ""), ("interface", ""), ("last-seen", ""),
+                                    ("model", ""), ("mount-point", ""), ("raid-member-state", ""), ("raid-uuid", ""), ("serial", ""),
+                                    ("state", ""), ("interface-speed", "0"), ("sector-size", "0"), ("size", "0")),
+                    shownOnlyWith: Ci(("iscsi-server-iqn", "iscsi-export"), ("iscsi-server-port", "iscsi-export"),
+                                      ("nvme-tcp-server-allow-host-name", "nvme-tcp-export"), ("nvme-tcp-server-nqn", "nvme-tcp-export"),
+                                      ("nvme-tcp-server-password", "nvme-tcp-export"), ("nvme-tcp-server-port", "nvme-tcp-export"),
+                                      ("nvme-tcp-server-secret", "nvme-tcp-export"),
+                                      ("smb-server-encryption", "smb-sharing"), ("smb-server-password", "smb-sharing"),
+                                      ("smb-server-user", "smb-sharing")),
+                    valueWords: Words(("fs", WinboxJgField.UnsetSentinel, "-"))),
                 ["/user-manager"] = new FieldAliasSet(notReportedNames: new[] { "active-sessions" }),
                 // The window names the rate limits direction first ('Rx Rate Limit'), the API last (rate-limit-rx), and calls
                 // uptime-limit 'Session Limit'. Each paired by a t4n row whose every rate held a different number, and the
