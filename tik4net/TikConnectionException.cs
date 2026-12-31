@@ -491,7 +491,8 @@ namespace tik4net
     /// CLI transport ends with the router's count of the records in its answer — a window of a paged read
     /// (<see cref="ITikCliPagedReadConnection"/>) with the ids it held, any other read with its record count
     /// — and the records read back must match it. When they do not, or the count never arrived, rows were
-    /// lost on the way (or one was split), and the read is refused. This check is exact.
+    /// lost on the way (or one was split), and the read is refused — a window that came back short only after it was
+    /// taken again with fewer rows, down to one. This check is exact.
     /// <see cref="LostDatagrams"/> is <c>0</c> here; the message names the read and both counts, and
     /// <see cref="PartialResponse"/> holds the answer that was refused.</para>
     /// <para><b>A MAC-layer response, other than a read, delivered across datagram loss.</b> The MAC-layer

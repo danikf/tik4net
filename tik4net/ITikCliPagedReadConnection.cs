@@ -16,8 +16,9 @@ namespace tik4net
     /// over MAC-Telnet — six runs at slice sizes 100, 50 and 25, all 1672 rows, where the single-command read
     /// had never once succeeded.</para>
     /// <para>Every slice ends with the router's own count of the rows it holds, and the rows read back are
-    /// checked against it: a slice that disagrees is refused with
-    /// <see cref="TikConnectionResponseIncompleteException"/> rather than returned.</para>
+    /// checked against it. A slice that came back short is taken again with half the rows, down to one, and the rest of
+    /// that read keeps the smaller size; only a single row that still does not arrive whole is refused, with
+    /// <see cref="TikConnectionResponseIncompleteException"/>.</para>
     /// </remarks>
     public interface ITikCliPagedReadConnection
     {
@@ -29,9 +30,10 @@ namespace tik4net
         /// transports, where a large single-command read is not merely slow but wrong, and to <c>0</c>
         /// everywhere else, where it would only be slower: a paged read costs one round trip per slice.</para>
         /// <para>A table smaller than one page is answered by the first slice, so a small read still costs a
-        /// single command. A read that names a row by <c>.id</c>, or filters by field, is never paged: the
-        /// slices are taken over the unfiltered table, so filtering inside them would multiply the work
-        /// instead of shrinking it. A menu with no <c>find</c> (a singleton) is read in one command too.</para>
+        /// single command. A filtered read is paged over the matching rows only. A read that names a row by
+        /// <c>.id</c> is never paged, and a menu with no <c>find</c> (a singleton) is read in one command too.</para>
+        /// <para>It is the size a read starts with: a slice that comes back short is read again with fewer rows. This
+        /// property keeps its value.</para>
         /// </remarks>
         int CliReadPageSize { get; set; }
     }

@@ -135,17 +135,38 @@ namespace tik4net.integrationtests
         [TestCategory(TestCategories.AnyRouter)]
         public void AWholeLogIsRead()
         {
-            // An upload over a terminal logs its content, about 1 kB a row: 100 such rows are past the 69 kB a MAC-layer
-            // answer survives a lost datagram with (Docs/findings-mactelnet.md 9.6), and the read is refused.
-            if (Connection is ITikMacLayerConnection && Connection is ITikCliPagedReadConnection paged)
-                paged.CliReadPageSize = 50;
-
             var rows = Connection.CreateCommand("/log/print").ExecuteList().ToList();
             int apiCount;
             using (var api = LabSetup(TikConnectionType.Api).Create(TikConnectionType.Api))
                 apiCount = api.CreateCommand("/log/print").ExecuteList().Count();
             Assert.IsTrue(Math.Abs(rows.Count - apiCount) < 100, $"{rows.Count} rows here, {apiCount} on the API");
             Assert.AreEqual(rows.Count, rows.Select(r => r.GetId()).Distinct().Count(), "a row read twice");
+        }
+
+        /// <summary>
+        /// Log rows of about 1 kB: a MAC-layer window of 100 of them is past the 69 kB up to which RouterOS 7.21.5 sends an
+        /// answer whole across a lost datagram, and is taken again with fewer rows (Docs/findings-mactelnet.md 9.6).
+        /// </summary>
+        [TestMethod]
+        [TestCategory(TestCategories.AnyRouter)]
+        public void ALogOfLongRowsIsRead()
+        {
+            // The rows would stay in the log and stop AWholeLogIsRead of the next MAC-Telnet run too.
+            if (Connection.CreateCommand("/system/resource/print").ExecuteScalar("version").StartsWith("6."))
+                Assert.Inconclusive("RouterOS 6 stops a MAC-Telnet answer at 64 KiB and holds the prompt back (Docs/findings-mactelnet.md 9.6).");
+
+            const int count = 150;
+            string tag = "t4n-long-" + Guid.NewGuid().ToString("N").Substring(0, 8) + "-";
+            using (var api = LabSetup(TikConnectionType.Api).Create(TikConnectionType.Api))
+                for (int i = 0; i < count; i++)
+                    api.CreateCommandAndParameters("/log/info", "message", tag + i + "-" + new string('x', 1000)).ExecuteNonQuery();
+
+            var read = Connection.CreateCommand("/log/print").ExecuteList()
+                .Select(r => r.GetResponseFieldOrDefault("message", ""))
+                .Where(m => m.StartsWith(tag)).ToList();
+
+            CollectionAssert.AreEqual(Enumerable.Range(0, count).Select(i => tag + i + "-" + new string('x', 1000)).ToList(), read,
+                read.Count + " of " + count + " rows");
         }
 
         /// <summary>The same unformatted parameter through a scalar and through a list is the same filter.</summary>

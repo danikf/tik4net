@@ -401,7 +401,8 @@ command.
 **The router's own count detects it, on every print.** The stream cannot show the loss, but the router can
 say how many records it meant to send: every window ends with the number of ids it held, and every
 single-command read — a menu with no `find`, or any read with paging off — with `#n=`, its
-record count ([findings-cli.md](findings-cli.md) §1). The records read back must match, or the answer is
+record count ([findings-cli.md](findings-cli.md) §1). The records read back must match. A window that came back short is
+taken again with half the rows (see *A short window is halved* below); a single row, or a single-command read, is
 refused with `TikConnectionResponseIncompleteException`. This is exact, and it is not specific to the MAC
 layer: it runs on all five CLI transports.
 
@@ -466,8 +467,28 @@ routers puts the boundary in the same place:
 | CHR3, 7.21.5 (1 700 + 700 seeded rows) | 74.2 KB | 77.5 KB | 90 (85) |
 
 On RouterOS 6 the large windows mostly stall rather than come back short, and the stall ends in a receive timeout,
-which is refused like a short answer. On every router no answer under about 69 KB came back short. A 3.4 KB answer
+which is refused like a short answer. On every router no answer under about 69 KB came back short.
+RouterOS 7.25.3 did not lose output at all: `MacLayerLargeReadProbe` at pages 600, 300 and 100 (36 reads, 2026-12-31,
+part of them with one datagram in 60 dropped in the client) read windows of ~200 KB whole across dozens of wide gaps. A 3.4 KB answer
 that crossed three wide gaps is twenty times below that, and the 32 KiB floor lets it through.
+
+A monitor's answer grows with its count, because the terminal redraws the whole table for every sample: `/ping` with 20
+echoes is about 66 KB, 3.3 KB an echo (7.25.3). So ten echoes or more are over the floor, and a run that loses datagrams
+under load is refused; 12 such pings on an idle router all came back.
+
+**A short window is halved.** The page size counts rows, and what decides the loss is bytes: 100 rows of a `/log` that
+holds a terminal upload (about 1 kB a row) are 75–108 KB, and the same rows are as long the next time. So
+`CliPagedReader` takes a short window again with half the rows it held, down to one, and keeps the smaller size for the
+rest of that read. Short means fewer rows than the router counted, a missing `#w=` or `#n=`, or a record the parser
+refuses because it was cut. On 7.21.5 with 150 such rows in the log, the read of the whole log over MAC-Telnet was
+refused 4 of 4 times without this and came back whole 4 of 4 with it, each after one step from 100 rows to 50 (two of
+each four with one datagram in 60 dropped in the client; `ALogOfLongRowsIsRead`). A window that times out is not halved: that ends the read.
+
+**RouterOS 6 stops at 64 KiB.** On 6.49.21 a `/log` window of 1 kB rows ended after 65 536 bytes of terminal
+output (one read traced; all 8 of 8, at 100 rows and at 50, stopped at the same ~64 740 characters, 2026-12-31): the output breaks off inside a row, the `#n=` and `#w=` lines
+follow it, and the prompt is held back until the next key. The Ctrl-C the client types at the receive timeout brings
+the prompt at once. So the read ends in `TikConnectionReceiveTimeoutException` after 30 s, not in a short window. The
+same read over the WinBox terminal came back whole.
 
 Paging also settles throughput for reads. A single command of this size moves 7–15 KB/s, because the loss
 episodes it provokes are recovered by backlog replay, and it cannot finish inside the 30 s receive deadline.

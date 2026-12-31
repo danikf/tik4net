@@ -169,8 +169,9 @@ Three consequences for the command shape:
 - **The window states its own size**, `:put ("#w=" . [:len $w])`, and that number does two jobs. It ends
   the loop, and it is the router's own count of the rows the answer must carry: the window's print never
   carries a filter of its own (see below), so every id in it names one row, and the records parsed from the
-  answer are checked against it — a mismatch is refused as `TikConnectionResponseIncompleteException`. That
-  is an exact completeness check, like the whole-table count below. It holds only because the print is
+  answer are checked against it — a short window is taken again with half the rows, down to one
+  ([findings-mactelnet.md](findings-mactelnet.md) §9.6), and any other mismatch is refused as
+  `TikConnectionResponseIncompleteException`. That is an exact completeness check, like the whole-table count below. It holds only because the print is
   unfiltered: a `where` applied inside a window legitimately prints fewer rows than ids (a 3-id window
   answered 2 records under a filter), which is why a filtered read puts its clause in the window's `find`
   instead. A `/file` or `/log` window is the exception: its `where` over ids skips a vanished row, so its
@@ -1448,7 +1449,8 @@ A counted or windowed read has a positional rule of its own. Its answer always e
 so an answer without one that consists of a single `(line N column M)` line is the router refusing the
 command, not an answer that lost its end: it is raised as the router's error rather than
 `TikConnectionResponseIncompleteException`, and a window at offset 0 does not take it for a menu without
-`find` (which would switch paging off for the path). Because the check only runs when the marker is
+`find` (which would switch paging off for the path). Rows without the marker are an answer that lost its end, and that
+window is taken again with half the rows. Because the check only runs when the marker is
 missing, a record whose text happens to end the same way cannot trigger it.
 
 One parse error is the menu rather than the caller: `bad parameter from (line 1 column N)` is what a window

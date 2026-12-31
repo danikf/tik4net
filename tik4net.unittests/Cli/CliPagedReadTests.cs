@@ -301,8 +301,9 @@ namespace tik4net.unittests.Cli
                 var rows = conn.LoadList<PagedProbe>().ToList();
 
                 Assert.AreEqual(5, rows.Count, "the fallback must return the whole table");
-                Assert.AreEqual(2, conn.Sent.Count, string.Join(" | ", conn.Sent));
-                Assert.AreEqual(CountedProbeRead, conn.Sent[1], "plain single-command read");
+                // Rows without a count could be an answer that lost its end, so one row is tried before giving windows up.
+                Assert.AreEqual(3, conn.Sent.Count, string.Join(" | ", conn.Sent));
+                Assert.AreEqual(CountedProbeRead, conn.Sent[2], "plain single-command read");
             }
         }
 
@@ -390,7 +391,7 @@ namespace tik4net.unittests.Cli
                     () => conn.LoadList<PagedProbe>().ToList());
 
                 StringAssert.Contains(ex.Message, "offset 2");
-                StringAssert.Contains(ex.Message, "held 2 row(s)");
+                StringAssert.Contains(ex.Message, "held 1 row(s)", "halved to one row before it is given up");
                 StringAssert.Contains(ex.Message, "0 record(s)");
             }
         }
@@ -408,9 +409,107 @@ namespace tik4net.unittests.Cli
                 var ex = Assert.ThrowsException<TikConnectionResponseIncompleteException>(
                     () => conn.LoadList<PagedProbe>().ToList());
 
-                StringAssert.Contains(ex.Message, "held 2 row(s)");
-                StringAssert.Contains(ex.Message, "1 record(s)");
+                StringAssert.Contains(ex.Message, "held 1 row(s)", "halved to one row before it is given up");
+                StringAssert.Contains(ex.Message, "0 record(s)");
                 Assert.IsNotNull(ex.PartialResponse, "the answer that was refused is kept for diagnosis");
+            }
+        }
+
+        // ── A short window is taken again with half the rows ─────────────────
+        //
+        // Past about 69 KB of an answer RouterOS drops output when a datagram is lost (Docs/findings-mactelnet.md
+        // 9.6). The rows are as long the second time, so the same window again fails the same way; half of it fits.
+
+        [TestMethod]
+        [DataRow(Loss.Rows, DisplayName = "rows missing from the middle")]
+        [DataRow(Loss.Tail, DisplayName = "the end and its #w= missing")]
+        public void AShortWindowIsTakenAgainWithHalfTheRows(Loss loss)
+        {
+            using (var conn = new PagingCliConnection(rowCount: 20) { MaxRowsPerAnswer = 3, LossShape = loss })
+            {
+                conn.OpenScripted();
+                conn.CliReadPageSize = 8;
+
+                var rows = conn.LoadList<PagedProbe>().ToList();
+
+                CollectionAssert.AreEqual(Enumerable.Range(0, 20).Select(i => "r" + i).ToList(),
+                    rows.Select(r => r.Name.Value).ToList(), string.Join(" | ", conn.Sent));
+                StringAssert.Contains(conn.Sent[0], "find] 0 8");
+                StringAssert.Contains(conn.Sent[1], "find] 0 4");
+                StringAssert.Contains(conn.Sent[2], "find] 0 2");
+                StringAssert.Contains(conn.Sent[3], "find] 2 4", "the rest of the read keeps the size that fits");
+                Assert.AreEqual(8, conn.CliReadPageSize, "the caller's setting is not touched");
+
+                conn.Sent.Clear();
+                conn.LoadList<PagedProbe>(new FakeParam("name", "r3")).ToList();
+                StringAssert.Contains(conn.Sent[0], " 0 8]", "the next read starts at the page size, in windows");
+            }
+        }
+
+        [TestMethod]
+        [DataRow(Loss.Rows)]
+        [DataRow(Loss.Tail)]
+        [DataRow(Loss.PrintCount)]
+        public void AShortLogWindowIsTakenAgainWithHalfTheRows(Loss loss)
+        {
+            using (var conn = new PagingCliConnection(rowCount: 9) { MaxRowsPerAnswer = 2, LossShape = loss })
+            {
+                conn.OpenScripted();
+                conn.CliReadPageSize = 4;
+
+                var names = conn.CreateCommand("/log/print").ExecuteList().Select(r => r.GetResponseField("name")).ToList();
+
+                CollectionAssert.AreEqual(Enumerable.Range(0, 9).Select(i => "r" + i).ToList(), names, string.Join(" | ", conn.Sent));
+                Assert.IsTrue(conn.Sent.All(s => s.Contains(":pick")), "never as one command: " + string.Join(" | ", conn.Sent));
+            }
+        }
+
+        [TestMethod]
+        public void AShortLastWindowIsHalvedFromTheRowsItHeld()
+        {
+            // Five rows in a window of 100: 50 would name the same five again.
+            using (var conn = new PagingCliConnection(rowCount: 5) { MaxRowsPerAnswer = 2 })
+            {
+                conn.OpenScripted();
+                conn.CliReadPageSize = 100;
+
+                Assert.AreEqual(5, conn.LoadList<PagedProbe>().Count());
+
+                StringAssert.Contains(conn.Sent[1], "find] 0 2", string.Join(" | ", conn.Sent));
+            }
+        }
+
+        [TestMethod]
+        public void AWindowWithARecordCutByTheLossIsTakenAgainWithHalfTheRows()
+        {
+            // The DSV read refuses a row whose names and values disagree before anything is counted.
+            using (var conn = new PagingCliConnection(rowCount: 5) { MaxRowsPerAnswer = 2, LossShape = Loss.CutRecord })
+            {
+                conn.CliFieldSeparator = "~^~";
+                conn.OpenScripted();
+                conn.CliReadPageSize = 4;
+
+                var rows = conn.LoadList<PagedProbe>().ToList();
+
+                CollectionAssert.AreEqual(new[] { "r0", "r1", "r2", "r3", "r4" }, rows.Select(r => r.Name.Value).ToList(),
+                    string.Join(" | ", conn.Sent));
+            }
+        }
+
+        [TestMethod]
+        public void AShortWindowOfOneRowIsRefused()
+        {
+            using (var conn = new PagingCliConnection(rowCount: 5) { MaxRowsPerAnswer = 0, LossShape = Loss.Tail })
+            {
+                conn.OpenScripted();
+                conn.CliReadPageSize = 4;
+                conn.LossFromOffset = 4;
+
+                var ex = Assert.ThrowsException<TikConnectionResponseIncompleteException>(
+                    () => conn.LoadList<PagedProbe>().ToList());
+
+                StringAssert.Contains(ex.Message, "offset 4");
+                StringAssert.Contains(conn.Sent.Last(), "find] 4 5", "halved to one row before it is given up");
             }
         }
 
@@ -482,8 +581,8 @@ namespace tik4net.unittests.Cli
                 var ex = Assert.ThrowsException<TikConnectionResponseIncompleteException>(
                     () => conn.CreateCommand("/log/print").ExecuteList().ToList());
 
-                StringAssert.Contains(ex.Message, "held 2 row(s)");
-                StringAssert.Contains(ex.Message, "1 record(s)");
+                StringAssert.Contains(ex.Message, "held 1 row(s)", "halved to one row before it is given up");
+                StringAssert.Contains(ex.Message, "0 record(s)");
             }
         }
 
@@ -665,6 +764,9 @@ namespace tik4net.unittests.Cli
             public TikField<string?> Name { get; set; }
         }
 
+        /// <summary>What a MAC-layer answer that lost output is missing.</summary>
+        public enum Loss { Rows, Tail, PrintCount, CutRecord }
+
         /// <summary>
         /// Answers <c>:len</c> with a row count and every <c>print</c> with the rows its <c>from=</c> names,
         /// so the test can assert on what was asked for as well as on what came back.
@@ -672,6 +774,11 @@ namespace tik4net.unittests.Cli
         private sealed class PagingCliConnection : ScriptedCliConnectionBase
         {
             private readonly int _rowCount;
+
+            /// <summary>An answer of more rows than this loses output, the way <see cref="LossShape"/> says.</summary>
+            public int MaxRowsPerAnswer = int.MaxValue;
+            public int LossFromOffset;
+            public Loss LossShape = Loss.Rows;
             public readonly List<string> Sent = new List<string>();
 
             /// <summary>Per request in <see cref="Sent"/>: whether the MAC-layer loss heuristic stood down for it.</summary>
@@ -717,6 +824,8 @@ namespace tik4net.unittests.Cli
                 // so the check stands aside, and the counts below are the read's own requests.
                 if (cliText.Contains("/console inspect"))
                     return Task.FromResult(string.Empty);
+                if (CliFieldSeparator != null && cliText == CliCommandBuilder.BuildDsvProbe(CliFieldSeparator))
+                    return Task.FromResult("str");
                 Sent.Add(cliText);
                 CountedAtSend.Add(IsCountedReadInFlight);
 
@@ -750,6 +859,7 @@ namespace tik4net.unittests.Cli
                     .ToList();
                 var ids = matching.Skip(from).Take(Math.Max(0, to - from)).ToList();
                 int window = ids.Count;
+                bool lossy = from >= LossFromOffset && window > MaxRowsPerAnswer;
 
                 // A window selected by 'where' (/log, /file) binds its print and counts it; a row that vanished after
                 // the 'find' is skipped by that print, as RouterOS does, and is gone for every later 'find'.
@@ -762,18 +872,30 @@ namespace tik4net.unittests.Cli
                             Gone.Add(r);
                     }
                     var printedIds = ids.Where(r => !Gone.Contains(r)).ToList();
-                    string printedBody = from == DropOneRecordForOffset ? Rows(printedIds.Skip(1)) : Rows(printedIds);
+                    string printedBody = from == DropOneRecordForOffset || (lossy && LossShape == Loss.Rows) ? Rows(printedIds.Skip(1)) : Rows(printedIds);
                     // The count line only when the window asked for one: it is the print bound to '$d'.
-                    string countLine = cliText.Contains(":local d [")
+                    string countLine = cliText.Contains(":local d [") && !(lossy && LossShape == Loss.PrintCount)
                         ? ((char)10) + "#n=" + printedIds.Count + "/" + (printedIds.Count == 0 ? "nil" : "num")
                         : string.Empty;
                     string counted = window == 0 ? string.Empty : printedBody + countLine + ((char)10);
+                    if (lossy && LossShape == Loss.Tail)
+                        return Task.FromResult(printedBody);
                     return Task.FromResult(counted + "#w=" + window);
                 }
 
+                if (cliText.Contains("to=dsv"))
+                {
+                    var lines = ids.SelectMany(r => new[] { ".id~^~name", "*" + r + "~^~r" + r }).ToList();
+                    if (lossy)
+                        lines[lines.Count - 1] = "*" + ids.Last();   // the value line lost its end
+                    return Task.FromResult(string.Join("\n", lines) + "\n#w=" + window);
+                }
+                if (lossy && LossShape == Loss.Tail)
+                    return Task.FromResult(Rows(ids.Take(Math.Max(1, window - 1))));
+
                 bool perRow = cliText.Contains(":foreach i in=$w do={");
                 string body = from == DropRecordsForOffset ? string.Empty
-                    : from == DropOneRecordForOffset ? Rows(ids.Skip(1))
+                    : from == DropOneRecordForOffset || lossy ? Rows(ids.Skip(1))
                     : from == ExtraRecordForOffset ? Rows(ids) + ";.id=*99;name=split"
                     // RouterOS 6.49.13 on /system/package and /ip/ipsec/policy: 'print as-value from=$w' names no
                     // row, and the id-per-row form writes each id in front (the policy row keeps its '.nextid').

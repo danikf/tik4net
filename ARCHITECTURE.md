@@ -455,7 +455,7 @@ heuristic consults:
 - `CliPrintDriver` — what a read method runs: the verb's shape (`CliVerbs.ReadShapeOf`), a table read with `detail` and
   its stats and flags, `get`, the argument reads.
 - `CliPagedReader` — the counted and windowed print reads: a window of rows at a time where the read may be
-  windowed, else one counted command, each answer held to the router's own count; its `RunPrintQueryAsync` picks.
+  windowed, else one counted command, each answer held to the router's own count, a short window halved; its `RunPrintQueryAsync` picks.
 - `CliMonitorDriver` — the monitor loops: a snapshot polled on a timer, a self-terminating monitor streamed once,
   torch frame by frame, and the monitor snapshot a one-shot read takes too. The connection stays `PollingMonitorEngine`'s host for the table shapes.
 

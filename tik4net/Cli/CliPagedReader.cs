@@ -80,6 +80,11 @@ namespace tik4net.Cli
         /// list, so a row inserted or removed part-way through shifts the ones after it and can be seen twice
         /// or missed. A single-command read cannot do that, which is why paging is off unless a transport or
         /// a caller asks for it.</para>
+        /// <para><b>A window whose answer lost output is taken again with half the rows.</b> On the MAC layer RouterOS
+        /// drops output past about 69 KB of an answer when a datagram is lost (Docs/findings-mactelnet.md §9.6), and
+        /// the same rows are as long the second time. The rest of the read keeps the smaller size, since its rows are
+        /// probably as long; the next read starts at the page size again. One row that still does not arrive whole is
+        /// refused.</para>
         /// </remarks>
         internal async Task<IList<TikRecordSentence>?> RunPagedPrintQueryAsync(
             TikCommandDescriptor descriptor, bool wantJson,
@@ -89,8 +94,10 @@ namespace tik4net.Cli
             var all = new List<TikRecordSentence>();
             int interruptions = 0;
             bool tryJson = wantJson;
+            int size = pageSize;   // rows per window; halved when an answer comes back short
+            int offset = 0;
 
-            for (int offset = 0; ; offset += pageSize)
+            while (true)   // 'continue' takes the window at the same offset again
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -98,7 +105,7 @@ namespace tik4net.Cli
                 var counted = _countedReads.Enter();
                 try
                 {
-                    window = await RunOneWindowAsync(descriptor, tryJson, buildExpression, offset, pageSize,
+                    window = await RunOneWindowAsync(descriptor, tryJson, buildExpression, offset, size,
                         cancellationToken).ConfigureAwait(false);
                 }
                 catch (TikCommandException) when (offset == 0 && tryJson && _host.Knowledge.Features.SerializeJson == null)
@@ -108,7 +115,11 @@ namespace tik4net.Cli
                     TikWireTrace.Emit("cli.json", TikWireDir.Note,
                         "a window with ':serialize to=json' was refused — taking it again as-value");
                     tryJson = false;
-                    offset = -pageSize;   // the loop's increment puts it back to 0
+                    continue;
+                }
+                catch (TikConnectionException ex) when (size > 1 && IsDamagedAnswer(ex))
+                {
+                    size = HalfOf(size, size, offset, descriptor, ex.Message);
                     continue;
                 }
                 catch (TikNoSuchCommandException) when (offset == 0)
@@ -144,7 +155,6 @@ namespace tik4net.Cli
                     TikWireTrace.Emit("cli.page", TikWireDir.Note,
                         "window at offset " + offset + " of '" + descriptor.CommandText
                             + "' interrupted (a row vanished under it) — taking it again");
-                    offset -= pageSize;   // the loop's increment brings it back to the same window
                     continue;
                 }
                 interruptions = 0;
@@ -157,7 +167,7 @@ namespace tik4net.Cli
                             + "reading as-value for the rest of this connection");
                 }
 
-                if (window.PrintedCount > 0 && !_host.Knowledge.MenuFacts.WindowPrintsNoId.Contains(descriptor.CommandText)
+                if (window.PrintedCount > 0 && window.Records.Count > 0 && !_host.Knowledge.MenuFacts.WindowPrintsNoId.Contains(descriptor.CommandText)
                     && window.Records.All(r => !r.Words.ContainsKey(TikSpecialProperties.Id)))
                 {
                     // The window held rows and its print named none of them — the menu's 'print from=' leaves
@@ -166,17 +176,25 @@ namespace tik4net.Cli
                     _host.Knowledge.LearnFact(_host.Knowledge.MenuFacts.WindowPrintsNoId, CliRouterKnowledge.FactWindowPrintsNoId, descriptor.CommandText);
                     TikWireTrace.Emit("cli.page", TikWireDir.Note,
                         "'" + descriptor.CommandText + "' prints no .id for a window — taking it one id at a time");
-                    offset -= pageSize;   // the loop's increment brings it back to the same window
                     continue;
                 }
 
                 if (window.WindowSize < 0)
                 {
-                    // No '#w=' came back, so there is no way to know when to stop. Same treatment.
+                    // Rows without the '#w=' that ends every window: the answer lost its end. A menu that cannot be
+                    // windowed answers with a refusal and no rows.
+                    if (size > 1 && HoldsRows(window.Response))
+                    {
+                        size = HalfOf(size, size, offset, descriptor, "the answer has no window count");
+                        continue;
+                    }
+                    // No way to know when to stop.
                     if (offset > 0)
-                        throw new TikSentenceException(
-                            "A paged read must be able to tell how many rows the window held, and the window "
-                            + "at offset " + offset + " of '" + descriptor.CommandText + "' did not say.", null);
+                        throw new TikConnectionResponseIncompleteException(
+                            _host.TransportName + ": the window at offset " + offset + " of '" + descriptor.CommandText
+                                + "' ended without the router's count of the rows it held, which it always writes last. "
+                                + "The answer is incomplete, so it is refused rather than returned. Retry the read.",
+                            0, window.Response);
                     _host.Knowledge.MenuFacts.PagingUnavailable.Add(descriptor.CommandText);
                     TikWireTrace.Emit("cli.page", TikWireDir.Note,
                         "'" + descriptor.CommandText + "' did not report a window size — reading it in a single command");
@@ -190,6 +208,12 @@ namespace tik4net.Cli
                 // check a window gets. With 'from=' a vanished id is not a way to get here: the print answers
                 // 'interrupted' for it rather than skipping it (measured on 7.24). A window selected by 'where'
                 // (/log, /file) does skip it, so there the count is the rows the router says it printed.
+                if (window.Records.Count < window.PrintedCount && window.WindowSize > 1)
+                {
+                    size = HalfOf(size, window.WindowSize, offset, descriptor,
+                        window.PrintedCount + " row(s) by the router's count, " + window.Records.Count + " read");
+                    continue;
+                }
                 if (window.Records.Count != window.PrintedCount)
                     throw new TikConnectionResponseIncompleteException(
                         _host.TransportName + ": the window at offset " + offset + " of '" + descriptor.CommandText
@@ -201,24 +225,45 @@ namespace tik4net.Cli
                 foreach (var record in window.Records)
                     all.Add(record);
 
-                if (window.PrintedCount < window.WindowSize)
+                int vanished = window.WindowSize - window.PrintedCount;
+                if (vanished > 0)
                 {
                     // Rows of this window vanished before its print — on a full /log, the oldest lines rotating out
                     // as new ones are logged. Every row after them has moved up by as many places, so the next
                     // window starts that much earlier, or it would skip as many rows it has not read.
-                    int vanished = window.WindowSize - window.PrintedCount;
                     TikWireTrace.Emit("cli.page", TikWireDir.Note,
                         vanished + " row(s) of the window at offset " + offset + " of '" + descriptor.CommandText
                             + "' vanished before its print — the next window starts " + vanished + " earlier");
-                    offset -= vanished;
                 }
 
                 // The window's OWN size ends the loop — the two are equal by now, but the size is what the
                 // router stated and the record count is only what we made of it.
-                if (window.WindowSize < pageSize)
+                if (window.WindowSize < size)
                     return all;
+                offset += size - vanished;
             }
         }
+
+        /// <summary>
+        /// Half of the rows the short window held: a last window of 10 rows at a size of 100 would name the same 10
+        /// again at 50.
+        /// </summary>
+        private static int HalfOf(int size, int held, int offset, TikCommandDescriptor descriptor, string why)
+        {
+            int half = Math.Max(1, Math.Min(size, held) / 2);
+            TikWireTrace.Emit("cli.page", TikWireDir.Note,
+                "window at offset " + offset + " of '" + descriptor.CommandText + "' came back short (" + why
+                    + ") — taking it again with " + half + " row(s)");
+            return half;
+        }
+
+        // An answer that lost output: its '#n=' is missing, or a record was cut and the parser refused it.
+        private static bool IsDamagedAnswer(TikConnectionException ex)
+            => ex is TikConnectionResponseIncompleteException || ex is TikSentenceException;
+
+        // Every form of a windowed print names its rows by '.id': 'as-value' and DSV as a field, JSON as a property.
+        private static bool HoldsRows(string? answer)
+            => answer != null && answer.IndexOf(TikSpecialProperties.Id, StringComparison.Ordinal) >= 0;
 
         /// <summary>The one-command read worked where the window was refused: remember, so the next read does not pay for it.</summary>
         internal void NoteWindowRefused(TikCommandDescriptor descriptor)
