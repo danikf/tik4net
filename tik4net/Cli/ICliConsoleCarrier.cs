@@ -70,6 +70,9 @@ namespace tik4net.Cli
         /// write rather than as the carrier's own exception.</summary>
         bool WriteRefusedByClose { get; }
 
+        /// <summary>Types a command line and its <see cref="Enter"/>.</summary>
+        Task SendLineAsync(string line, CancellationToken ct);
+
         /// <summary>Writes keys as they are.</summary>
         Task SendAsync(byte[] keys, CancellationToken ct);
 

@@ -74,7 +74,7 @@ namespace tik4net.Cli
             // reported as the read a close ends is, and the command was never written.
             try
             {
-                await _carrier.SendAsync(_carrier.Encoding.GetBytes(cmd + _carrier.Enter), ct).ConfigureAwait(false);
+                await _carrier.SendLineAsync(cmd, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (!(ex is OperationCanceledException) && _carrier.WriteRefusedByClose)
             {

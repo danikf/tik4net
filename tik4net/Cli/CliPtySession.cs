@@ -193,6 +193,8 @@ namespace tik4net.Cli
 
         bool ICliConsoleCarrier.WriteRefusedByClose => _stream.ClosedAndDrained;
 
+        Task ICliConsoleCarrier.SendLineAsync(string line, CancellationToken ct) => SendBytesAsync(_encoding.GetBytes(line + _enter), ct);
+
         Task ICliConsoleCarrier.SendAsync(byte[] keys, CancellationToken ct) => SendBytesAsync(keys, ct);
 
         // Never asked: a TCP carrier delivers what is written or fails the write.

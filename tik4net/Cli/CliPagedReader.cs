@@ -102,7 +102,7 @@ namespace tik4net.Cli
                 cancellationToken.ThrowIfCancellationRequested();
 
                 PagedWindow window;
-                var counted = _countedReads.Enter(retakeableWindow: size > 1);
+                var counted = _countedReads.Enter();
                 try
                 {
                     window = await RunOneWindowAsync(descriptor, tryJson, buildExpression, offset, size,
@@ -119,7 +119,7 @@ namespace tik4net.Cli
                 }
                 catch (TikConnectionException ex) when (size > 1 && IsDamagedAnswer(ex))
                 {
-                    size = HalfOf(size, size, offset, descriptor, ex.Message);
+                    size = HalfOf(size, HeldBy(ex, size), offset, descriptor, ex.Message);
                     continue;
                 }
                 catch (TikNoSuchCommandException) when (offset == 0)
@@ -255,6 +255,17 @@ namespace tik4net.Cli
                 "window at offset " + offset + " of '" + descriptor.CommandText + "' came back short (" + why
                     + ") — taking it again with " + half + " row(s)");
             return half;
+        }
+
+        // The rows a refused window held, when its '#w=' still came; without it the size asked for. Halving a window of 100
+        // that held one long row would otherwise name that row seven times.
+        private static int HeldBy(TikConnectionException refusal, int size)
+        {
+            string? partial = (refusal as TikConnectionResponseIncompleteException)?.PartialResponse;
+            if (partial == null)
+                return size;
+            SplitOffWindowMarker(partial, out int held);
+            return held > 0 ? held : size;
         }
 
         // An answer that lost output: its '#n=' is missing, it stalled, or a record was cut and the parser refused it.

@@ -56,19 +56,25 @@ namespace tik4net.unittests.MacTelnet
             MacTelnetUdpClient.ThrowIfResponseLostDatagrams(3, Command, Answer);
         }
 
-        /// <summary>RouterOS 6 blanks values near 64 KiB and still writes whole counts; RouterOS 7 is told by its echo.</summary>
+        /// <summary>RouterOS 6 drops or cuts values near 64 KiB and still writes whole counts; it is told by its echo.</summary>
         [TestMethod]
         public void AnAnswerNearTheRouterOs6Limit_IsCondemnedOnlyOnRouterOs6()
         {
             const string window = ":local w [:pick [/log find] 0 100]";
             const string repaint = "\r[admin@CHR2] > :local w\x1b[K \r[admin@CHR2] > :local w ";
-            string Raw(string echo, int length) => echo + new string('x', length - echo.Length);
             int limit = MacTelnetUdpClient.RouterOs6OutputLimit;
+            Assert.IsTrue(MacTelnetUdpClient.EchoIsRepaintedPerCharacter(repaint, window));
+            Assert.IsFalse(MacTelnetUdpClient.EchoIsRepaintedPerCharacter("[admin@CHR] > " + window, window));
 
-            MacTelnetUdpClient.ThrowIfValuesMayBeDropped(Raw(repaint, limit - 1), window, "");
-            MacTelnetUdpClient.ThrowIfValuesMayBeDropped(Raw("[admin@CHR] > " + window, limit * 3), window, "");
+            MacTelnetUdpClient.ThrowIfValuesMayBeDropped(true, limit - 1, window, "");
+            MacTelnetUdpClient.ThrowIfValuesMayBeDropped(false, limit * 3, window, "");
+            // A monitor prints as it goes: its answer is long and never in the router's buffer as a whole.
+            MacTelnetUdpClient.ThrowIfValuesMayBeDropped(true, limit * 3, ":put [/tool torch interface=ether1 duration=4]", "");
+            MacTelnetUdpClient.ThrowIfValuesMayBeDropped(true, limit * 3, "/ping address=192.0.2.1 count=1000", "");
+            Assert.ThrowsException<TikConnectionResponseIncompleteException>(
+                () => MacTelnetUdpClient.ThrowIfValuesMayBeDropped(true, limit, ":put [/ppp profile print detail as-value]", ""));
             var ex = Assert.ThrowsException<TikConnectionResponseIncompleteException>(
-                () => MacTelnetUdpClient.ThrowIfValuesMayBeDropped(Raw(repaint, limit), window, "rows"));
+                () => MacTelnetUdpClient.ThrowIfValuesMayBeDropped(true, limit, window, "rows"));
             Assert.AreEqual("rows", ex.PartialResponse);
         }
 
