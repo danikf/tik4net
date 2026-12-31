@@ -482,13 +482,33 @@ holds a terminal upload (about 1 kB a row) are 75–108 KB, and the same rows ar
 rest of that read. Short means fewer rows than the router counted, a missing `#w=` or `#n=`, or a record the parser
 refuses because it was cut. On 7.21.5 with 150 such rows in the log, the read of the whole log over MAC-Telnet was
 refused 4 of 4 times without this and came back whole 4 of 4 with it, each after one step from 100 rows to 50 (two of
-each four with one datagram in 60 dropped in the client; `ALogOfLongRowsIsRead`). A window that times out is not halved: that ends the read.
+each four with one datagram in 60 dropped in the client; `ALogOfLongRowsIsRead`). A window that times out is not halved: that ends the
+read.
 
-**RouterOS 6 stops at 64 KiB.** On 6.49.21 a `/log` window of 1 kB rows ended after 65 536 bytes of terminal
-output (one read traced; all 8 of 8, at 100 rows and at 50, stopped at the same ~64 740 characters, 2026-12-31): the output breaks off inside a row, the `#n=` and `#w=` lines
-follow it, and the prompt is held back until the next key. The Ctrl-C the client types at the receive timeout brings
-the prompt at once. So the read ends in `TikConnectionReceiveTimeoutException` after 30 s, not in a short window. The
-same read over the WinBox terminal came back whole.
+**RouterOS 6 drops values at 64 KiB.** 6.49.21 holds 64 KiB of unsent terminal output, and what does not fit is dropped
+piece by piece: a long value goes, the short pieces around it stay. So a `/log` row arrives as
+`.id=*f780;message=;time=…`, where the API reads 1 kB of message for the same id. The echo counts too: this router repaints
+the line for every typed character, which is about 40 KB for a window's command. Measured over traced log reads with
+1 kB rows (2026-12-31), an answer that lost something ends in one of three ways:
+
+| End of the answer | Bytes received |
+|---|---|
+| breaks off inside a row or before `#w=`, no prompt | 65 530–65 536 |
+| `#n=` and `#w=` whole and equal, values blank, no prompt | 65 519–68 859 |
+| `#n=` and `#w=` whole and equal, values blank, prompt | 64 884, 64 902, 91 296 |
+
+Without a prompt the router waits for a key; a Ctrl-C brings the prompt and nothing else. The row count sees none of the
+last two. So the client does not rely on it here:
+
+- A window whose output has started and then stays silent for 3 s is interrupted and refused, whatever its counts say
+  (`CliPromptSettle.Outcome.Stalled`, on every CLI transport).
+- A MAC-Telnet window of 60 KiB or more, echo included, is refused on a router that repaints its echo per character
+  (`MacTelnetUdpClient.ThrowIfValuesMayBeDropped`).
+
+`CliPagedReader` takes either again with half the rows. With both, `ALogOfLongRowsIsRead` compared 150 messages of 1 kB with
+what was logged and found them whole in 4 of 4 reads. A window of one row that ends at a prompt is accepted at any size,
+because nothing smaller can be asked for. A value over 4 KiB can also be dropped from an answer below the 60 KiB; neither
+rule sees that.
 
 Paging also settles throughput for reads. A single command of this size moves 7–15 KB/s, because the loss
 episodes it provokes are recovered by backlog replay, and it cannot finish inside the 30 s receive deadline.

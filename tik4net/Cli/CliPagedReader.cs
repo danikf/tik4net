@@ -102,7 +102,7 @@ namespace tik4net.Cli
                 cancellationToken.ThrowIfCancellationRequested();
 
                 PagedWindow window;
-                var counted = _countedReads.Enter();
+                var counted = _countedReads.Enter(retakeableWindow: size > 1);
                 try
                 {
                     window = await RunOneWindowAsync(descriptor, tryJson, buildExpression, offset, size,
@@ -257,7 +257,7 @@ namespace tik4net.Cli
             return half;
         }
 
-        // An answer that lost output: its '#n=' is missing, or a record was cut and the parser refused it.
+        // An answer that lost output: its '#n=' is missing, it stalled, or a record was cut and the parser refused it.
         private static bool IsDamagedAnswer(TikConnectionException ex)
             => ex is TikConnectionResponseIncompleteException || ex is TikSentenceException;
 

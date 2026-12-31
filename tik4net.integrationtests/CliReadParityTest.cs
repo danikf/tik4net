@@ -145,16 +145,15 @@ namespace tik4net.integrationtests
 
         /// <summary>
         /// Log rows of about 1 kB: a MAC-layer window of 100 of them is past the 69 kB up to which RouterOS 7.21.5 sends an
-        /// answer whole across a lost datagram, and is taken again with fewer rows (Docs/findings-mactelnet.md 9.6).
+        /// answer whole across a lost datagram, and is taken again with fewer rows; RouterOS 6 cuts one at 64 KiB and goes silent (Docs/findings-mactelnet.md 9.6).
+        /// The router is held exclusive: a windowed read is not a snapshot, and lines another run logs into a full log rotate
+        /// the older ones out between two windows, which moves rows past the read.
         /// </summary>
         [TestMethod]
+        [TestLock(TestLockScope.Router)]
         [TestCategory(TestCategories.AnyRouter)]
         public void ALogOfLongRowsIsRead()
         {
-            // The rows would stay in the log and stop AWholeLogIsRead of the next MAC-Telnet run too.
-            if (Connection.CreateCommand("/system/resource/print").ExecuteScalar("version").StartsWith("6."))
-                Assert.Inconclusive("RouterOS 6 stops a MAC-Telnet answer at 64 KiB and holds the prompt back (Docs/findings-mactelnet.md 9.6).");
-
             const int count = 150;
             string tag = "t4n-long-" + Guid.NewGuid().ToString("N").Substring(0, 8) + "-";
             using (var api = LabSetup(TikConnectionType.Api).Create(TikConnectionType.Api))

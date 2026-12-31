@@ -63,6 +63,7 @@ namespace tik4net.Cli
         /// editor acts on a control byte, and on a C1 byte inside a UTF-8 character, even there.</remarks>
         public async Task<string> SendCommandAndReadAsync(string command, Action<string>? onLine, CancellationToken ct)
         {
+            _stalled = false;
             ct.ThrowIfCancellationRequested();
             string cmd = CliTerminalLine.ForTerminal(CliEndMarker.InjectWithoutPaging(command), _carrier.Encoding);
             _interrupt.Clear();
@@ -81,8 +82,18 @@ namespace tik4net.Cli
             }
 
             string stripped = await ReadCommandResponseAsync(cmd, ct, onLine).ConfigureAwait(false);
-            return CliOutputCleaner.CleanOutput(stripped, cmd);
+            string answer = CliOutputCleaner.CleanOutput(stripped, cmd);
+            // Its counts may have come and even match: RouterOS 6 drops whole values out of the rows and writes the rest.
+            if (_stalled)
+                throw new TikConnectionResponseIncompleteException(
+                    Transport + ": the router stopped in the middle of its answer and stayed silent until the read was "
+                    + "interrupted. It has dropped output, so the answer is refused rather than returned. Command: '" + cmd + "'.",
+                    0, answer);
+            return answer;
         }
+
+        // Set by ReadCommandResponseAsync when it interrupted a window that had stopped (CliPromptSettle.Outcome.Stalled).
+        private bool _stalled;
 
         /// <summary>
         /// Sends raw bytes (a control key such as Ctrl+X — no line terminator, no paging injection) and returns the
@@ -244,6 +255,13 @@ namespace tik4net.Cli
                             return stripped;
                         case CliPromptSettle.Outcome.Settled when !poll.EndSeen:
                             return stripped;
+                        case CliPromptSettle.Outcome.Stalled:
+                            // RouterOS 6 over MAC-Telnet drops the output that does not fit its 64 KiB buffer and prints its
+                            // prompt only at the next key (Docs/findings-mactelnet.md 9.6).
+                            _stalled = true;
+                            await _carrier.SendAsync(new[] { CliTerminalText.CtrlC }, CancellationToken.None).ConfigureAwait(false);
+                            settle.Interrupted();
+                            break;
                     }
 
                     // Reached WITHOUT a settled prompt: the response is whatever arrived so far and may end mid-record.

@@ -56,6 +56,22 @@ namespace tik4net.unittests.MacTelnet
             MacTelnetUdpClient.ThrowIfResponseLostDatagrams(3, Command, Answer);
         }
 
+        /// <summary>RouterOS 6 blanks values near 64 KiB and still writes whole counts; RouterOS 7 is told by its echo.</summary>
+        [TestMethod]
+        public void AnAnswerNearTheRouterOs6Limit_IsCondemnedOnlyOnRouterOs6()
+        {
+            const string window = ":local w [:pick [/log find] 0 100]";
+            const string repaint = "\r[admin@CHR2] > :local w\x1b[K \r[admin@CHR2] > :local w ";
+            string Raw(string echo, int length) => echo + new string('x', length - echo.Length);
+            int limit = MacTelnetUdpClient.RouterOs6OutputLimit;
+
+            MacTelnetUdpClient.ThrowIfValuesMayBeDropped(Raw(repaint, limit - 1), window, "");
+            MacTelnetUdpClient.ThrowIfValuesMayBeDropped(Raw("[admin@CHR] > " + window, limit * 3), window, "");
+            var ex = Assert.ThrowsException<TikConnectionResponseIncompleteException>(
+                () => MacTelnetUdpClient.ThrowIfValuesMayBeDropped(Raw(repaint, limit), window, "rows"));
+            Assert.AreEqual("rows", ex.PartialResponse);
+        }
+
         [TestMethod]
         public void TheFloorIsTheFirstLengthCondemned()
         {
