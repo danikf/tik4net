@@ -274,6 +274,15 @@ the bare `TimeoutException` is the truer answer — and it keeps `TikOpenRetry` 
 and gives up after the connect budget (at least 2 s) — letting authentication fail on its own deadline, since
 a second error there would only hide the first.
 
+**Every resend carries a new session key.** RouterOS starts a session for every SESSIONSTART it reads, whether or not it has
+one under that key. A router that is busy for longer than 300 ms (7.25.3, while another client reads a 680-row table) reads
+the original and the resend together; with one key for both it opens the login twice, sends two different challenges at
+counter 0, and checks the client's proof against the later one: `invalid user name or password (6)` for a correct password.
+So the client keeps every key it has sent, takes the session the router acknowledges first, also when that is the answer to
+an earlier SESSIONSTART, and sends END for the others. The NIC probe of a MAC-only open does the same on every NIC. Measured
+under that load on WinBox CLI over MAC: with one key, 11 refusals, all in sessions with more than one SESSIONSTART; with a key
+each, none in 160 logins.
+
 A router can also **refuse** the session: it answers SESSIONSTART with END (type `0xFF`, our session key) at
 once, and again for every resend. Over MAC-WinBox that is how RouterOS refuses a session while it holds its
 100 WinBox/Dude sessions — the MAC-layer form of the TCP reset in [findings-romon.md](findings-romon.md), "The

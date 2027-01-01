@@ -30,6 +30,20 @@ a user the test suite had just added was refused three times in a row — on Win
 (WinBox native, WinBox native over MAC, MAC-Telnet): none refused.
 
 
+### "A busy router refuses correct WinBox logins" — our second SESSIONSTART (§13.1)
+
+**Symptom (RouterOS 7.25.3, 2027-01-01):** while another client read a 680-row table in a loop, a few per cent of correct
+WinBox logins were refused as `invalid user name or password (6)`, several in a row, and none without the load.
+
+**First diagnosis (wrong, same day):** the router refuses logins while it is busy, and the retry's pauses are too short. It was
+recorded as a refusal over TCP. Pauses of 1 s and 2.5 s changed nothing.
+
+**Actual cause:** every refusal was over the MAC layer. The client resent SESSIONSTART after 300 ms with the same session key, and
+the router opened the login twice under it ([findings-mactelnet.md](findings-mactelnet.md) §9.1).
+
+**What gave it away:** logging the transport of every refusal (0 in 283 over TCP), and then the packets: every refused session had
+more than one SESSIONSTART, and most had received two or three different challenges.
+
 ### WinBox mepty SESSION_ID — misdiagnosed as terminal drain timing (§1)
 
 **Symptom:** the mepty terminal wouldn't open — `OpenTerminalSession` threw `InvalidOperationException:

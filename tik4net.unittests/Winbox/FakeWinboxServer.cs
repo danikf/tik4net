@@ -163,6 +163,18 @@ namespace tik4net.unittests.Winbox
             _stream.Flush();
         }
 
+        /// <summary>Sends a whole raw frame, pausing in the middle of it, as a busy router's TCP does.</summary>
+        public void SendRawFrameInTwoPieces(byte[] m2, int pauseMs)
+        {
+            byte[] frame = WinboxChunkFraming.BuildRawFrame(m2);
+            int cut = frame.Length / 2;
+            _stream.Write(frame, 0, cut);
+            _stream.Flush();
+            System.Threading.Thread.Sleep(pauseMs);
+            _stream.Write(frame, cut, frame.Length - cut);
+            _stream.Flush();
+        }
+
         /// <summary>
         /// Writes the first chunk of a frame and stops, leaving the client parked mid-frame with real bytes
         /// already in hand. A full 0xFF chunk always implies a continuation, so the client reads the payload

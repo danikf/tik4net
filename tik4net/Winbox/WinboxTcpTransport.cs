@@ -77,16 +77,42 @@ namespace tik4net.Winbox
         /// this carrier the EC-SRP5 handshake is read through <see cref="ReadExact"/> instead, so every 0x06 frame that
         /// reaches here is encrypted.
         /// </summary>
-        public byte[] RecvChunked(byte expectedFirstTag)
+        /// <param name="expectedFirstTag">The tag the frame's first chunk has to carry.</param>
+        /// <param name="startTimeoutMs">
+        /// How long to wait for the frame to begin, when that differs from the socket's receive timeout. It does not
+        /// bound the rest of the frame: a frame given up half-read leaves the stream inside it.
+        /// </param>
+        public byte[] RecvChunked(byte expectedFirstTag, int? startTimeoutMs = null)
         {
-            byte[] result = WinboxChunkFraming.ReadChunkedFrame(ReadExact, expectedFirstTag,
-                encrypted: expectedFirstTag == WinboxChunkFraming.EncryptedTag);
+            AtFrameStart = true;
+            byte[] result = WinboxChunkFraming.ReadChunkedFrame(
+                count => AtFrameStart ? ReadFrameStart(count, startTimeoutMs ?? Client.ReceiveTimeout) : ReadExact(count),
+                expectedFirstTag, encrypted: expectedFirstTag == WinboxChunkFraming.EncryptedTag);
+            AtFrameStart = true;
 
             if (TikWireTrace.Enabled)
                 TikWireTrace.Emit("wbxtcp.frame", TikWireDir.Recv, result, 0, result.Length,
                     "tag=0x" + expectedFirstTag.ToString("x2", CultureInfo.InvariantCulture));
 
             return result;
+        }
+
+        /// <summary>
+        /// True while the next byte on the stream begins a frame: after a read that failed, whether the channel can
+        /// still be read from.
+        /// </summary>
+        internal bool AtFrameStart { get; private set; } = true;
+
+        // The header a frame begins with. Its first byte may take startTimeoutMs; from there on the frame has begun and
+        // the socket's own timeout holds. A previous frame's terminator leaves the stream at a frame start.
+        private byte[] ReadFrameStart(int count, int startTimeoutMs)
+        {
+            byte[] header = new byte[count];
+            header[0] = WithReceiveTimeout(startTimeoutMs, () => ReadExact(1))[0];
+            AtFrameStart = false;
+            ReadExact(count - 1).CopyTo(header, 1);
+            AtFrameStart = header[0] == 0 && header[1] == WinboxChunkFraming.ContinuationTag;
+            return header;
         }
 
         // Unencrypted raw send (tag 0x01)

@@ -210,19 +210,15 @@ namespace tik4net.Winbox
         private void DrainStaleFrames()
         {
             if (!_channel.SupportsStaleDrain) return;
-            try
+            // A leftover frame has begun to arrive already, so the short timeout only covers a DataAvailable with no
+            // frame behind it. A receive that throws means the stream is broken, and the request would fail on it less
+            // clearly.
+            for (int i = 0; i < 64 && _channel.DataAvailable; i++)
             {
-                // A leftover frame is already buffered, so it reads back immediately — use a short timeout so
-                // a spurious DataAvailable (e.g. a partial chunk on the wire) cannot stall each operation for
-                // the full command timeout.
-                for (int i = 0; i < 64 && _channel.DataAvailable; i++)
-                {
-                    byte[]? stale = _channel.Receive(DrainTimeoutMs);
-                    OnResponse?.Invoke(stale); // keep the diagnostics trace honest about discarded frames
-                    if (stale == null) break;
-                }
+                byte[]? stale = _channel.Receive(DrainTimeoutMs);
+                OnResponse?.Invoke(stale); // keep the diagnostics trace honest about discarded frames
+                if (stale == null) break;
             }
-            catch { /* best-effort drain */ }
         }
 
         private const int DrainTimeoutMs = 250;

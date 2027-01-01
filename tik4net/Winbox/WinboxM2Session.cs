@@ -144,25 +144,27 @@ namespace tik4net.Winbox
 
         /// <summary>Receives and decodes one M2 frame, or <c>null</c> when none began within the timeout.</summary>
         /// <remarks>
-        /// The socket's receive timeout (SO_RCVTIMEO) is the only deadline TCP has, and where it fires decides what it
-        /// means. Before the first byte of a frame the stream is still on a frame boundary, so the timeout is "nothing
-        /// arrived" and the channel is as usable as before. Once part of a frame has been read it is not: the next read
-        /// would start inside that frame, so the timeout keeps throwing, as does a frame that does not decrypt
-        /// (<see cref="DecryptOrThrow"/>).
+        /// The timeout is for a frame to begin. Before its first byte the stream is on a frame boundary, so running out
+        /// is "nothing arrived" and the channel is as usable as before. A frame that has begun is read to its end under
+        /// the session's receive timeout: a busy router sends a 2 KB frame as two TCP segments more than 250 ms apart,
+        /// and a read given up between them starts the next one inside the frame. Running out there throws, as does a
+        /// frame that does not decrypt (<see cref="DecryptOrThrow"/>).
         /// </remarks>
         public byte[]? Receive(int timeoutMs)
         {
-            long before = _transport.BytesRead;
+            // A frame that has begun gets the socket's own timeout, or this one where it is longer (0 is no limit).
+            int socketMs = _transport.GetReceiveTimeout();
+            int frameMs = socketMs <= 0 ? socketMs : Math.Max(socketMs, timeoutMs);
             try
             {
                 if (IsEncrypted)
-                    return _transport.WithReceiveTimeout(timeoutMs,
-                        () => DecryptOrThrow(_transport.RecvChunked(WinboxChunkFraming.EncryptedTag), Keys));
+                    return _transport.WithReceiveTimeout(frameMs,
+                        () => DecryptOrThrow(_transport.RecvChunked(WinboxChunkFraming.EncryptedTag, timeoutMs), Keys));
 
-                return _transport.WithReceiveTimeout(timeoutMs,
-                    () => WinboxChunkFraming.StripRawLength(_transport.RecvChunked(WinboxChunkFraming.RawTag)));
+                return _transport.WithReceiveTimeout(frameMs,
+                    () => WinboxChunkFraming.StripRawLength(_transport.RecvChunked(WinboxChunkFraming.RawTag, timeoutMs)));
             }
-            catch (IOException ex) when (_transport.BytesRead == before && IsReceiveTimeout(ex))
+            catch (IOException ex) when (_transport.AtFrameStart && IsReceiveTimeout(ex))
             {
                 return null;
             }

@@ -188,9 +188,8 @@ namespace tik4net.MacTelnet
             _clientType = clientType;
             _routerMac  = GetRouterMacAddress(host);
 
-            byte[] kb = new byte[2];
-            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(kb);
-            _sessionKey = BitConverter.ToUInt16(kb, 0);
+            _sessionKey = NewSessionKey();
+            lock (SendGate) _startKeys.Clear();
 
             // Two ways in, and they differ only in how the local NIC is chosen.
             //
@@ -311,8 +310,13 @@ namespace tik4net.MacTelnet
             }
             finally
             {
-                // Everything not adopted is disposed; Adopt takes the winner out of the list first.
-                foreach (var probe in probes) probe.Dispose();
+                // Everything not adopted is ended and disposed; Adopt takes the winner out of the list first. A router
+                // reached through two NICs has started a session for each.
+                foreach (var probe in probes)
+                {
+                    probe.EndSessions(RouterMac, _clientType, keep: null);
+                    probe.Dispose();
+                }
             }
         }
 
@@ -320,6 +324,7 @@ namespace tik4net.MacTelnet
         private void Adopt(CandidateProbe winner, List<CandidateProbe> probes)
         {
             probes.Remove(winner);          // so the caller's finally does not dispose the socket we keep
+            winner.EndSessions(RouterMac, _clientType, keep: winner.SessionKey);
 
             _udp?.Dispose();
             _udp        = winner.Udp;
@@ -337,7 +342,22 @@ namespace tik4net.MacTelnet
                     + " bcast=" + RouterEp.Address + TraceTag);
         }
 
-        // A NIC being tried: its own socket, source MAC, broadcast address and session key. Deliberately
+        private static ushort NewSessionKey()
+        {
+            byte[] kb = new byte[2];
+            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(kb);
+            return BitConverter.ToUInt16(kb, 0);
+        }
+
+        // A key none of the earlier SESSIONSTARTs of this open carries.
+        private static ushort NewSessionKey(List<ushort> taken)
+        {
+            ushort key;
+            do key = NewSessionKey(); while (taken.Contains(key));
+            return key;
+        }
+
+        // A NIC being tried: its own socket, source MAC, broadcast address and session keys. Deliberately
         // NOT sharing the session's fields — several of these are alive at once, and the whole point is
         // that they cannot be confused for one another.
         private sealed class CandidateProbe : IDisposable
@@ -353,11 +373,34 @@ namespace tik4net.MacTelnet
             internal readonly byte[] LocalMac;
             internal readonly IPEndPoint Broadcast;
             internal string? NicName;
+            /// <summary>The key the router acknowledged; until then, the one sent last.</summary>
             internal ushort SessionKey;
             internal Action<string>? Trace;
 
+            // Every SESSIONSTART has a key of its own, see StartSession.
+            private readonly List<ushort> _keys = new List<ushort>();
+
+            /// <summary>Ends the sessions of every SESSIONSTART sent from here except <paramref name="keep"/>.</summary>
+            internal void EndSessions(byte[] routerMac, ushort clientType, ushort? keep)
+            {
+                try
+                {
+                    foreach (ushort key in _keys.Where(k => k != keep))
+                    {
+                        byte[] pkt = MacLayerPacket.Build(PktEnd, LocalMac, routerMac, key, clientType, 0);
+                        Udp.Send(pkt, pkt.Length, Broadcast);
+                        Trace?.Invoke("PROBE END key=" + key.ToString("x4", CultureInfo.InvariantCulture));
+                    }
+                }
+                catch (SocketException) { /* this NIC sends nothing, so it started nothing either */ }
+                _keys.Clear();
+            }
+
             internal void SendSessionStart(byte[] routerMac, ushort clientType)
             {
+                if (_keys.Count > 0)
+                    SessionKey = NewSessionKey(_keys);
+                _keys.Add(SessionKey);
                 byte[] pkt = MacLayerPacket.Build(PktSessionStart, LocalMac, routerMac, SessionKey, clientType, 0);
                 // A NIC that refuses to send is simply not the one; the others are still being tried.
                 try
@@ -399,9 +442,10 @@ namespace tik4net.MacTelnet
                         // the key where a request carries the client type (MacLayerPacket reads it by
                         // direction): read at a request's offset it is 0x0015 — the client type — and every
                         // ACK the router sends would be rejected.
-                        if (reply.SessionKey != SessionKey) continue;
+                        if (reply.SessionKey != SessionKey && !_keys.Contains(reply.SessionKey)) continue;
                         if (!reply.SrcMac.SequenceEqual(routerMac)) continue;
 
+                        SessionKey = reply.SessionKey;
                         counter = reply.Counter;
                         return true;
                     }
@@ -425,14 +469,11 @@ namespace tik4net.MacTelnet
                 udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
                 udp.Client.Bind(new IPEndPoint(nic.LocalIp ?? IPAddress.Any, 0));
 
-                byte[] kb = new byte[2];
-                using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(kb);
-
                 return new CandidateProbe(udp, nic.Mac ?? GetLocalMac(null),
                     new IPEndPoint(nic.Broadcast ?? IPAddress.Broadcast, MacLayerPacket.Port))
                 {
                     NicName    = nic.Name,
-                    SessionKey = BitConverter.ToUInt16(kb, 0),
+                    SessionKey = NewSessionKey(),
                     Trace      = Diagnostics.TikWireTrace.Enabled
                         ? new Action<string>(line => Diagnostics.TikWireTrace.Emit(
                             WireTraceChannel, Diagnostics.TikWireDir.Note, line))
@@ -990,6 +1031,13 @@ namespace tik4net.MacTelnet
         /// of them within 80 ms — so on a healthy link this waits less than a blind sleep would, not more.
         /// </para>
         /// <para>
+        /// Each SESSIONSTART carries a <b>session key of its own</b>, and whichever one the router acknowledges is the
+        /// session; the others are ended. RouterOS starts a session for every SESSIONSTART it reads, the same key or
+        /// not: a busy router that took longer than <see cref="SessionStartRetryMs"/> read two with one key, sent two
+        /// different login challenges, checked the proof against the later one and refused a correct password
+        /// (Docs/findings-mactelnet.md §9.1).
+        /// </para>
+        /// <para>
         /// It is also where a MAC-only session works out which local NIC to use: with nothing naming one,
         /// every candidate is asked at once and the one the router answers is adopted — see
         /// <see cref="ProbeCandidatesInParallel"/>.
@@ -1023,7 +1071,7 @@ namespace tik4net.MacTelnet
             {
                 if (DateTime.UtcNow >= resendAt)
                 {
-                    Send(PktSessionStart, null);
+                    SendSessionStart();
                     resendAt = DateTime.UtcNow.AddMilliseconds(SessionStartRetryMs);
                 }
 
@@ -1039,7 +1087,10 @@ namespace tik4net.MacTelnet
                         return true;
                     });
                 if (acked)
+                {
+                    EndOtherStarts();
                     return;
+                }
                 if (SessionStartRefused)
                 {
                     if (Diagnostics.TikWireTrace.Enabled)
@@ -1062,6 +1113,49 @@ namespace tik4net.MacTelnet
         }
 
         private const int SessionStartRetryMs = 300;
+
+        // The keys of the SESSIONSTARTs sent while none is acknowledged yet; empty once one is. Guarded by SendGate.
+        private readonly List<ushort> _startKeys = new List<ushort>();
+
+        private void SendSessionStart()
+        {
+            lock (SendGate)
+            {
+                if (_startKeys.Count > 0)
+                    _sessionKey = NewSessionKey(_startKeys);
+                _startKeys.Add(_sessionKey);
+                Send(PktSessionStart, null);
+            }
+        }
+
+        // While the session is starting, a reply to any of its SESSIONSTARTs makes that one the session.
+        private bool TakeStartedKey(ushort key)
+        {
+            lock (SendGate)
+            {
+                if (_ended || !_startKeys.Contains(key)) return false;
+                _sessionKey = key;
+                return true;
+            }
+        }
+
+        // Ends the sessions the router starts for the SESSIONSTARTs that did not become this one.
+        private void EndOtherStarts()
+        {
+            lock (SendGate)
+            {
+                foreach (ushort key in _startKeys)
+                {
+                    if (key == _sessionKey) continue;
+                    byte[] pkt = MacLayerPacket.Build(PktEnd, LocalMac, RouterMac, key, _clientType, 0);
+                    Udp.Send(pkt, pkt.Length, RouterEp);
+                    if (Diagnostics.TikWireTrace.Enabled)
+                        Diagnostics.TikWireTrace.Emit(WireTraceChannel, Diagnostics.TikWireDir.Send,
+                            "type=0xff of an unused start key=" + key.ToString("x4", CultureInfo.InvariantCulture));
+                }
+                _startKeys.Clear();
+            }
+        }
 
         /// <summary>
         /// The router answered SESSIONSTART with END: it refused the session. <see cref="StartSession"/> returns at once
@@ -1123,7 +1217,11 @@ namespace tik4net.MacTelnet
                     if (type == PktEnd) return;
                     throw new ObjectDisposedException(GetType().Name, "The MAC-layer session has ended.");
                 }
-                if (type == PktEnd) _ended = true;
+                if (type == PktEnd)
+                {
+                    _ended = true;
+                    EndOtherStarts();
+                }
                 if (type == PktData && payload != null && payload.Length > MaxDataPayload)
                 {
                     // DATA is a byte stream, so where it is cut means nothing to the receiver; every piece has the
@@ -1366,7 +1464,7 @@ namespace tik4net.MacTelnet
             // Another session's packet: another MikroTik's on the segment, or a session that held this ephemeral port
             // before. Taking it appended its data to ours, acknowledged it in our stream, and let its PktEnd end this
             // session. The router puts our key in every packet of the session, as in the open race.
-            if (reply.SessionKey != _sessionKey)
+            if (reply.SessionKey != _sessionKey && !TakeStartedKey(reply.SessionKey))
             {
                 if (Diagnostics.TikWireTrace.Enabled)
                     Diagnostics.TikWireTrace.Emit(WireTraceChannel, Diagnostics.TikWireDir.Note,

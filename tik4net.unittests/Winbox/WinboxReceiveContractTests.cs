@@ -80,6 +80,25 @@ namespace tik4net.unittests.Winbox
             });
         }
 
+        /// <summary>
+        /// The timeout of a receive says how long to wait for a frame, not how long its parts may take. A busy
+        /// router sends a 2 KB frame as two TCP segments more than 250 ms apart; the drain before an open-phase request
+        /// gave up between them, and the next read took the rest of that frame for a header.
+        /// </summary>
+        [TestMethod]
+        public async Task Tcp_AFrameThatArrivesInPieces_IsReadWhole_PastTheTimeout()
+        {
+            await WithSession(server =>
+            {
+                server.SendRawFrameInTwoPieces(Frame(7), 800);
+                server.SendRawFrame(Frame(8));
+            }, (session, server) =>
+            {
+                Assert.AreEqual(7, M2Message.ParseSysU32(session.Receive(250), 0x2));
+                Assert.AreEqual(8, M2Message.ParseSysU32(session.Receive(3000), 0x2), "the stream is still aligned");
+            });
+        }
+
         [TestMethod]
         public async Task Tcp_SendReceive_NothingWithinTheTimeout_IsNull()
         {
