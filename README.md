@@ -59,7 +59,7 @@ Step by step: [Getting started](https://github.com/danikf/tik4net/wiki/Getting-s
 
 ## What's new
 
-**5.1** — in development; `5.1.0-alpha3` is the current prerelease ([what changed](https://github.com/danikf/tik4net/wiki/History#510-alpha3-2026-12), [Upgrading from 5.0](https://github.com/danikf/tik4net/wiki/Upgrading-from-5.0-to-5.1)):
+**5.1** — in development; `5.1.0-alpha4` is the current prerelease ([what changed](https://github.com/danikf/tik4net/wiki/History#510-alpha4-2027-01), [Upgrading from 5.0](https://github.com/danikf/tik4net/wiki/Upgrading-from-5.0-to-5.1)):
 * [Typed filters](https://github.com/danikf/tik4net/wiki/High-level-API-reading-data#filters) — `LoadList<T>(x => x.List == "blocked" && x.Disabled == false)`, filtered on the router
 * [TikLink](https://github.com/danikf/tik4net/wiki/TikLink) — `connection.Link.Ip.Firewall.Filter.LoadAll()`, `connection.Link.Tool.Ping.Execute(…)`: the router's menus and commands as typed properties
 * [New entities](https://github.com/danikf/tik4net/wiki/Entity-reference) — IPv6 (addresses, routes, firewall, DHCPv6, ND), [User Manager](https://github.com/danikf/tik4net/wiki/User-Manager-with-TikLink), BGP templates, sessions and VPN, 802.1X, MACsec, VRF, SMB, TFTP, Kid Control, the IPv6 tunnels, disks, SMS and MQTT brokers — about 70 menus more
