@@ -4,7 +4,7 @@ SSH transport satellite — drives the RouterOS CLI over an SSH shell (TCP 22).
 
 | | |
 |---|---|
-| Target | `netstandard2.0` |
+| Target | `netstandard2.0;net10.0` |
 | Ships as | the **`tik4net.ssh`** NuGet package |
 | Dependencies | `tik4net` (via [`tik4net.package`](../tik4net.package/README.md)), `Renci.SshNet` |
 | Capabilities | `Crud`, `Listen` (polled), `SafeMode`, `RawCommand`, `AsyncCommands` |

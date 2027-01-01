@@ -882,7 +882,7 @@ Tests are split by whether they need hardware.
 
 ### `tik4net.unittests/` — router-free
 
-MSTest, **net10.0**, runs on Linux and Windows, gated by CI on every push and PR. Everything that
+MSTest, **net10.0** on Linux and Windows plus **net48** on Windows (it executes the `netstandard2.0` build), gated by CI on every push and PR. Everything that
 can be tested without a router belongs here: the sentence/word codecs, `CliOutputParser`,
 `VtStripper`/`Vt100State`, `EcSrp5`, `M2Message`, property/enum conversion,
 change-tracker diffing, and `TikFakeConnection`-based consumer scenarios.
@@ -892,7 +892,7 @@ so codec-level types can be tested directly without widening the public API.
 
 ### `tik4net.integrationtests/` — live router required
 
-MSTest, **net48 only**, ~410 test methods, nearly all requiring a live router. Not run by CI.
+MSTest, **net48 only**, ~980 test methods, nearly all requiring a live router. Not run by CI.
 
 - Router coordinates and topology assumptions: `App.config` (`host`, `user`, `pass`, `routerMac`,
   `testInterface`, …) and `TestConstants.cs`.

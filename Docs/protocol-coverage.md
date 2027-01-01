@@ -655,9 +655,9 @@ is the signal that one of the three has gone stale.
 Two test projects, split by whether they need hardware — see the top-level `CLAUDE.md` and the
 `mikrotik-tests` skill for the full picture:
 
-- **`tik4net.unittests/`** (MSTest, `net10.0`, router-free, runs in CI) — includes
+- **`tik4net.unittests/`** (MSTest, `net10.0` and, on Windows, `net48`; router-free, runs in CI) — includes
   `ConnectionCapabilityMatrixTests`, which pins the flag set per `TikConnectionType` shown above.
-- **`tik4net.integrationtests/`** (MSTest, `net48`, ~410 methods, requires a live router) — one
+- **`tik4net.integrationtests/`** (MSTest, `net48`, ~980 methods, requires a live router) — one
   `*.runsettings` file per transport (`api`, `apissl`, `rest`, `restssl`, `telnet`, `ssh`,
   `mactelnet`, `winboxcli`, `winboxclimac`, `winboxnative`, `winboxnativemac`). A test that hits a
   capability its transport lacks reports **Inconclusive**, not a failure — that's the capability

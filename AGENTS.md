@@ -14,7 +14,8 @@ as of 4.0 it ships 11 transports (binary API, REST, and a family of CLI/WinBox/M
 behind one connection contract, plus an attribute-driven O/R mapper on top. The five shipping projects
 multi-target `netstandard2.0;net10.0` — netstandard2.0 is kept deliberately (Unity/Xamarin/.NET Framework
 reach), and the net10.0 leg is where the modern surface lives, e.g. the `IAsyncEnumerable` streaming reads.
-The test and tool projects are net10.0 / net48.
+The unit tests run on both (net10.0, and net48 on Windows, which executes the netstandard2.0 build); the
+integration tests are net48 and the tools net10.0.
 
 ## Reference map — read the right file, don't guess
 
@@ -36,7 +37,8 @@ which code is reverse-engineered and must not be refactored opportunistically.
 dotnet build tik4net.sln
 ```
 
-Pack (output to `./Build/`): `tik4net.package`, `tik4net.testing`, `tik4net.ssh`. `tik4net/` and
+Pack (output to `./Build/`): `tik4net.package`, `tik4net.testing`, `tik4net.ssh`; the MCP server
+`Tools/tik4net.mcp` is the fourth published package, a .NET tool. `tik4net/` and
 `tik4net.objects/` are `IsPackable=false` — the single `tik4net` package is assembled by
 `tik4net.package/`, which also carries the `tik4net.analyzers` assembly in `analyzers/dotnet/cs/`. If you
 touch a packaging project, unzip the resulting `.nupkg` and check `lib/`, `analyzers/` and the `.nuspec` dependencies: a wrong `ProjectReference` silently produces a package that depends
@@ -49,8 +51,9 @@ That includes **CA1502 at cyclomatic complexity 40** in the shipping projects (`
 at the method, with the reason. **CA2007 is on there too: every `await` in a shipping project carries
 `ConfigureAwait(false)`**, because each synchronous entry point blocks on its async implementation.
 
-**The language is pinned to C# 14** (`<LangVersion>14</LangVersion>`, not `latest`, which is C# 15 on SDK 11), so a
-local build on a newer SDK compiles the same language as CI, which builds on SDK 10.
+**The language is C# 14, and building needs the .NET 10 SDK or newer.** CI builds on SDK 10. `<LangVersion>14</LangVersion>`
+is pinned, not `latest`, which is C# 15 on SDK 11, so a local build on SDK 11 compiles the same language as CI. A
+project that does not set it targets net10.0 only, where C# 14 is the default.
 
 **Nullable reference types are on** (`<Nullable>enable</Nullable>`)
 in all four shipping projects — `tik4net`, `tik4net.objects`, `tik4net.ssh`, `tik4net.testing`. Every
@@ -63,7 +66,7 @@ disable`.
 Two projects, split by whether they need hardware.
 
 ```bash
-dotnet test tik4net.unittests/tik4net.unittests.csproj          # router-free, net10.0, runs in CI
+dotnet test tik4net.unittests/tik4net.unittests.csproj          # router-free, net10.0 + net48, runs in CI
 dotnet test tik4net.integrationtests/tik4net.integrationtests.csproj   # needs a live router, net48
 ```
 

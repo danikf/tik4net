@@ -6,7 +6,7 @@ Tests that require a **live MikroTik router**. There are no mocks here.
 |---|---|
 | Framework | MSTest |
 | Target | `net48` |
-| Router required | Yes, for nearly all of ~415 test methods |
+| Router required | Yes, for nearly all of ~980 test methods |
 | Runs in CI | **No** |
 
 The full operating guide — running, reading skips, orphan cleanup, writing new tests, current

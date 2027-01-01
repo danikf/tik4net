@@ -6,7 +6,7 @@ hardware.**
 | | |
 |---|---|
 | Framework | MSTest |
-| Target | `net10.0` |
+| Target | `net10.0`, and `net48` on Windows, which executes the `netstandard2.0` build |
 | Router required | No |
 | Runs in CI | **Yes**, on every push and pull request, on Windows and Linux |
 
