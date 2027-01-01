@@ -393,7 +393,10 @@ The router refuses a login by sending **33 bytes of ASCII** where the 32-byte co
 
 — and logs `login failure for user admin … via winbox`. RouterOS 7.25.3 gives the same answer to **correct** credentials
 for a few seconds after a run of failed logins from the same address (about a dozen), or closes the connection without
-one; 6.49.21 and 7.21.5 do not. The text is the same as for a wrong password, so only persistence tells them apart.
+one; 6.49.21 and 7.21.5 do not. A **busy** 7.25.3 does it too, with no failed login before: while another client read a
+680-row `/queue/tree` over and over, 3 of about 70 correct WinBox logins over TCP were refused, two of them in a row 1.2 s
+apart, against none of 188 without that load. The retry covers a load shorter than its three attempts. The text is the same
+as for a wrong password, so only persistence tells them apart.
 `TikOpenRetry` (`tik4net/Connection/TikOpenRetry.cs`), with WinBox's predicate, retries **exclusively** on
 `TikConnectionLoginRefusedException` (and the transient kin listed on the class): 3 attempts, 100 ms apart, each attempt
 opening a **new channel** (a refused handshake leaves the old one unusable). The cost is deliberate: a wrong password

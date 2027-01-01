@@ -145,13 +145,22 @@ namespace tik4net.integrationtests
                 });
                 try
                 {
-                    var rows = Connection.Torch(TestConstants.Interface, TimeSpan.FromSeconds(6));
-                    var icmp = rows.Where(r => r.IpProtocol.Value == "icmp" && r.DstAddress.Value == routerHost).ToList();
+                    // The CLI gives the last second of the run only, and the flow reads 0 there when this host sent no echo in it
+                    // (a busy machine). Such a run is taken again; a counter that is never read stays 0 in every run.
+                    List<ToolTorch> rows, icmp;
+                    int run = 0;
+                    do
+                    {
+                        rows = Connection.Torch(TestConstants.Interface, TimeSpan.FromSeconds(6)).ToList();
+                        icmp = rows.Where(r => r.IpProtocol.Value == "icmp" && r.DstAddress.Value == routerHost).ToList();
+                    }
+                    while (++run < 3 && !icmp.Any(r => r.Rx.Value > 0 && r.RxPackets.Value > 0));
                     Assert.IsTrue(icmp.Count > 0, "no icmp flow to " + routerHost + " among: "
                         + string.Join(", ", rows.Select(r => r.IpProtocol.Value + " " + r.SrcAddress.Value + ">" + r.DstAddress.Value)));
                     Assert.IsTrue(icmp.All(r => !r.SrcPort.Value.HasValue && !r.DstPort.Value.HasValue),
                         "an icmp flow has no ports");
-                    Assert.IsTrue(icmp.Any(r => r.Rx.Value > 0 && r.RxPackets.Value > 0), "the echo requests are received traffic");
+                    Assert.IsTrue(icmp.Any(r => r.Rx.Value > 0 && r.RxPackets.Value > 0), "the echo requests are received traffic: "
+                        + string.Join(", ", icmp.Select(r => "rx=" + r.Rx.Value + " rx-packets=" + r.RxPackets.Value)));
 
                     // Every flow under the API's names. WinBox native read them under its window's (protocol, port, tx-rate).
                     var withPorts = rows.Where(r => r.IpProtocol.Value == "tcp" || r.IpProtocol.Value == "udp").ToList();

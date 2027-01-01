@@ -117,8 +117,9 @@ namespace tik4net.integrationtests
                 if (type == TikConnectionType.RestSsl
                     && admin.CreateCommand("/system/resource/print").ExecuteScalar("version").StartsWith("6.", StringComparison.Ordinal))
                     throw new AssertInconclusiveException("REST needs RouterOS 7.1 or later.");
+                // RouterOS 7 lists every open connection as a dynamic row under its service's name.
                 string certificate = admin.CreateCommandAndParameters("/ip/service/print", TikCommandParameterFormat.Filter, "name", service)
-                    .ExecuteList().Single().GetResponseField("certificate");
+                    .ExecuteList().Single(r => r.GetResponseFieldOrDefault("dynamic", "false") != "true").GetResponseField("certificate");
                 if (string.IsNullOrEmpty(certificate) || certificate == "none")
                     throw new AssertInconclusiveException($"/ip service {service} has no certificate, so {type} cannot open.");
                 return admin.CreateCommandAndParameters("/certificate/print", TikCommandParameterFormat.Filter, "name", certificate)
